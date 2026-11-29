@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Button } from '../components/Button';
-import { Spinner } from '../components/Spinner';
+import { EmptyState } from '../components/states/EmptyState';
+import { PageError } from '../components/states/PageError';
+import { Skeleton } from '../components/states/Skeleton';
+import { CancelAppointmentDialog } from '../features/appointments/components/CancelAppointmentDialog';
 import { QueuePanel } from '../features/appointments/components/QueuePanel';
 import { RescheduleDialog } from '../features/appointments/components/RescheduleDialog';
 import { rescheduleWindow } from '../features/appointments/cutoff';
@@ -65,6 +68,7 @@ export function AppointmentDetailPage() {
   const appointment = detail.data ?? null;
   const clinician = useClinician(appointment?.doctorProfileId);
   const [showReschedule, setShowReschedule] = useState(false);
+  const [showCancel, setShowCancel] = useState(false);
   const showColdStartHint = useSlowRequestHint(detail.isPending);
   const now = new Date();
 
@@ -73,15 +77,15 @@ export function AppointmentDetailPage() {
   // appointment B — it would carry A's picked slot into B's reschedule.
   useEffect(() => {
     setShowReschedule(false);
+    setShowCancel(false);
   }, [key]);
 
   if (detail.isPending) {
     return (
       <div className="container">
         <div className="card" aria-busy="true">
-          <p className={styles.loading}>
-            <Spinner size={16} /> Loading your appointment…
-          </p>
+          <h1 className={styles.title}>Your appointment</h1>
+          <Skeleton lines={5} height="1.75rem" label="Loading your appointment" />
           {showColdStartHint && (
             <p className="slowHint">The server may be waking up — this can take up to a minute.</p>
           )}
@@ -93,17 +97,13 @@ export function AppointmentDetailPage() {
   if (detail.isError) {
     return (
       <div className="container">
-        <div className="card" role="alert">
-          <h1 className={styles.title}>We couldn&apos;t load your appointment.</h1>
-          <p>
-            {detail.error instanceof ApiError ? `${detail.error.message} ` : ''}
-            Nothing about your appointment has changed — please try again.
-          </p>
-          <div className={styles.actions}>
-            <Button onClick={() => detail.refetch()}>Try again</Button>
-            <Link to="/patient">All appointments</Link>
-          </div>
-        </div>
+        <h1 className={styles.title}>Your appointment</h1>
+        <PageError
+          title="We couldn't load your appointment."
+          message={`${detail.error instanceof ApiError ? `${detail.error.message} ` : ''}Nothing about your appointment has changed — please try again.`}
+          onRetry={() => void detail.refetch()}
+          fallback={{ label: 'All appointments', to: '/patient' }}
+        />
       </div>
     );
   }
@@ -113,14 +113,12 @@ export function AppointmentDetailPage() {
       <div className="container">
         <div className="card">
           <h1 className={styles.title}>Your appointment</h1>
-          <p className={styles.loading}>We couldn&apos;t find that appointment on your account.</p>
-          <p>
-            It may have been cancelled, or this link points at an appointment that isn&apos;t yours. Your appointment
-            list is unchanged.
-          </p>
-          <p className={styles.back}>
-            <Link to="/patient">Back to your care summary</Link>
-          </p>
+          <EmptyState
+            title="We couldn't find that appointment on your account."
+            description="It may have been cancelled, or this link points at an appointment that isn't yours. Your appointment list is unchanged."
+            action={{ label: 'Back to your care summary', to: '/patient' }}
+            size="page"
+          />
         </div>
       </div>
     );
@@ -202,6 +200,9 @@ export function AppointmentDetailPage() {
         {window.allowed ? (
           <div className={styles.actions}>
             <Button onClick={() => setShowReschedule(true)}>Reschedule</Button>
+            <Button variant="secondary" onClick={() => setShowCancel(true)}>
+              Cancel appointment
+            </Button>
           </div>
         ) : (
           <div className={styles.actions}>
@@ -211,11 +212,22 @@ export function AppointmentDetailPage() {
             <p id="reschedule-reason" role="status" className={styles.reason}>
               {window.blockedReason}
             </p>
+            {/* Cancelling has its own policy (issue #15) and stays available
+                even when rescheduling has closed — the dialog explains whether
+                it counts as a late cancellation. */}
+            {appointment.status === 'scheduled' && (
+              <Button variant="secondary" onClick={() => setShowCancel(true)}>
+                Cancel appointment
+              </Button>
+            )}
           </div>
         )}
       </div>
 
       {showReschedule && <RescheduleDialog appointment={appointment} onClose={() => setShowReschedule(false)} />}
+      {showCancel && (
+        <CancelAppointmentDialog appointment={appointment} onClose={() => setShowCancel(false)} />
+      )}
 
       <p className={styles.back}>
         <Link to="/patient">Back to your care summary</Link>

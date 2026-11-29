@@ -15,6 +15,7 @@ import { readCsrfToken } from './csrf-storage';
 import type { AuthSession } from './auth-service';
 import { notifyRateLimit } from '../store/rate-limit-store';
 import { markApiReachable, markApiUnreachable } from '../store/api-reachability-store';
+import { signOut } from './sign-out';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:4000';
 
@@ -346,7 +347,9 @@ async function performRefresh(): Promise<string | null> {
     // Render cold start, so keep the local session and let the caller see
     // the original 401; the next protected call will try again.
     if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-      useAuthStore.getState().clearSession();
+      // The session is gone for good: clear every piece of client state, not
+      // just the token (issue #227). A network error keeps the session.
+      await signOut('session-expired');
     }
     return null;
   }
@@ -366,6 +369,7 @@ async function withAuthRetry<T>(
     return await run(options);
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401 || !options.accessToken) throw error;
+    if (error.code === 'INVALID_MFA_TOKEN' || error.code === 'INVALID_TOTP_CODE') throw error;
     const refreshedToken = await refreshSession();
     if (!refreshedToken) throw error;
     return run({ ...options, accessToken: refreshedToken });
@@ -683,6 +687,124 @@ export interface UploadOptions {
   signal?: AbortSignal;
   /** 0–100. Fired as the browser reports upload progress. */
   onProgress?: (percent: number) => void;
+}
+
+/** Raw-body upload for create-once endpoints. Uses XHR only here for upload
+ * progress, sets the exact caller-provided content type, and deliberately
+ * has no replay/retry behavior. */
+export function apiUploadRaw<T>(
+  path: string,
+  body: Blob,
+  contentType: string,
+  options: UploadOptions = {},
+): Promise<T> {
+  const { accessToken, signal, onProgress } = options;
+
+  // Happy DOM and other non-browser runtimes do not implement XMLHttpRequest.
+  // Preserve the shared-transport path and raw body semantics in those runtimes;
+  // browser callers still get real upload progress.
+  if (typeof XMLHttpRequest === 'undefined') {
+    const controller = new AbortController();
+    if (signal) {
+      if (signal.aborted) controller.abort();
+      else signal.addEventListener('abort', () => controller.abort(), { once: true });
+    }
+    return fetch(`${API_BASE_URL}${path}`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': contentType,
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
+      body,
+      signal: controller.signal,
+    }).then(async (response) => {
+      const payload = await response.json().catch(() => undefined);
+      if (response.ok) return payload as T;
+      const envelope = (payload ?? {}) as ApiErrorEnvelope;
+      const source = (envelope.error && typeof envelope.error === 'object')
+        ? (envelope.error as ApiErrorEnvelope)
+        : envelope;
+      throw new ApiError(
+        asString(source.message) ?? response.statusText,
+        response.status,
+        payload,
+        {
+          code: asString(source.code),
+          details: source.details,
+          requestId: asString(source.requestId) ?? response.headers.get('x-request-id'),
+        },
+      );
+    });
+  }
+
+  return new Promise<T>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new ApiError('Upload cancelled', 0, undefined, { cancelled: true }));
+      return;
+    }
+
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${API_BASE_URL}${path}`);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader('Accept', 'application/json');
+    xhr.setRequestHeader('Content-Type', contentType);
+    if (accessToken) xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
+
+    if (onProgress) {
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && event.total > 0) {
+          onProgress(Math.round((event.loaded / event.total) * 100));
+        }
+      };
+    }
+
+    const handleAbort = () => xhr.abort();
+    signal?.addEventListener('abort', handleAbort);
+    const cleanup = () => signal?.removeEventListener('abort', handleAbort);
+
+    xhr.onload = () => {
+      cleanup();
+      const isJson = xhr.getResponseHeader('content-type')?.includes('application/json');
+      let payload: unknown;
+      if (isJson) {
+        try {
+          payload = JSON.parse(xhr.responseText);
+        } catch {
+          payload = undefined;
+        }
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(payload as T);
+        return;
+      }
+      const envelope = (payload ?? {}) as ApiErrorEnvelope;
+      const source = (envelope.error && typeof envelope.error === 'object')
+        ? (envelope.error as ApiErrorEnvelope)
+        : envelope;
+      reject(new ApiError(
+        asString(source.message) ?? xhr.statusText,
+        xhr.status,
+        payload,
+        {
+          code: asString(source.code),
+          details: source.details,
+          requestId: asString(source.requestId) ?? xhr.getResponseHeader('x-request-id'),
+        },
+      ));
+    };
+    xhr.onerror = () => {
+      cleanup();
+      reject(new ApiError('Network error during upload', 0, undefined, { code: NETWORK_ERROR_CODE }));
+    };
+    xhr.onabort = () => {
+      cleanup();
+      reject(new ApiError('Upload cancelled', 0, undefined, { cancelled: true }));
+    };
+
+    xhr.send(body);
+  });
 }
 
 /** Multipart upload with real progress + cancellation. `fetch()` can't
