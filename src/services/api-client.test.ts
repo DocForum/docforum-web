@@ -206,6 +206,7 @@ describe('timeouts', () => {
 
   it('uses the default timeout when none is given', async () => {
     vi.useFakeTimers();
+    abortableHungFetch();
     const attempt = apiFetch('/anything');
     const assertion = expect(attempt).rejects.toMatchObject({
       name: 'ApiTimeoutError',
@@ -222,6 +223,7 @@ describe('timeouts', () => {
 
   it('applies the timeout to mutations too', async () => {
     vi.useFakeTimers();
+    abortableHungFetch();
     const attempt = apiFetch('/things', { method: 'POST', body: { a: 1 }, timeoutMs: 500 });
     const assertion = expect(attempt).rejects.toBeInstanceOf(ApiTimeoutError);
     await vi.advanceTimersByTimeAsync(501);
