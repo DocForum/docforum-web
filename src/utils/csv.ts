@@ -43,7 +43,11 @@ export function csvFilename(prefix: string, now: Date = new Date()): string {
 
 export function downloadCsv(filename: string, csv: string): void {
   // The BOM makes Excel read the file as UTF-8 instead of the system codepage.
-  const blob = new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8' });
+  downloadBlob(filename, new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8' }));
+}
+
+/** Save a file the browser already holds, byte for byte, under `filename`. */
+export function downloadBlob(filename: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
