@@ -9,7 +9,9 @@ import { queryErrorMessage } from '../../../components/states/QueryState';
 import { Skeleton } from '../../../components/states/Skeleton';
 import { useErrorMessage } from '../../../hooks/useErrorText';
 import { ApiError } from '../../../services/api-client';
-import type { AcceptReferralResult, PatientReferral, ReferralStatus } from '../../../types/models';
+import type { AcceptReferralResult, PatientReferral } from '../../../types/models';
+import { paths } from '../../../routes/paths';
+import { PATIENT_REFERRAL_STATUS_LABEL as STATUS_LABEL } from '../patient-referral-status';
 import {
   useAcceptReferral,
   useDeclineReferral,
@@ -17,15 +19,6 @@ import {
 } from '../hooks/usePatientReferrals';
 import styles from './PatientReferralList.module.css';
 import { formatInstant } from '../../../i18n/format';
-
-const STATUS_LABEL: Record<ReferralStatus, string> = {
-  pending: 'Waiting for your answer',
-  accepted: 'Accepted — appointment booked',
-  declined: 'Declined',
-  completed: 'Completed',
-  expired: 'Expired',
-  cancelled: 'Cancelled',
-};
 
 function formatAppointment(value: string): string {
   return formatInstant(value, {
@@ -83,7 +76,9 @@ function ReferralCard({
     <li className={styles.card}>
       <div className={styles.cardHeader}>
         <div>
-          <h3 className={styles.specialty}>{referral.targetSpecialty.name}</h3>
+          <h3 className={styles.specialty}>
+            <Link to={paths.patient.referral(referral.id)}>{referral.targetSpecialty.name}</Link>
+          </h3>
           <p className={styles.referrer}>
             Referred by {referral.referringDoctor.fullName}
           </p>
@@ -115,8 +110,8 @@ function ReferralCard({
           </Button>
         </div>
       ) : (
-        <Link className={styles.cardLink} to="/patient/referrals">
-          {referral.appointment ? 'View appointment details' : 'No action needed'}
+        <Link className={styles.cardLink} to={paths.patient.referral(referral.id)}>
+          See what happened to this referral
         </Link>
       )}
     </li>
