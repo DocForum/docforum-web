@@ -78,7 +78,8 @@ export function refundPaymentIntent(id: string, accessToken: string): Promise<Sc
 }
 
 // --- Pay with wallet (issue #59) -------------------------------------------
-// Assumed contracts, pending docforum-core#80 (prepare) and #81 (submit).
+// `POST /payments/intents/:id/prepare` is real (docforum-core#80, checked at
+// docforum-core@584634c, issue #525); submit is still assumed, pending docforum-core#81.
 // The order→intent lookup itself is issue #61's assumed contract
 // (`getPaymentIntentForOrder` above): one lookup serves the status panel
 // and this flow, so there is no second shape to keep in step.

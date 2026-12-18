@@ -11,7 +11,8 @@ export function isMockOrPreviewMode(): boolean {
 }
 
 /**
- * Assumed contract: `GET /health/live` returns HTTP 200 when docforum-core is live.
+ * `GET /health/live` returns HTTP 200 when docforum-core is live (documented
+ * in core's API docs; checked at docforum-core@584634c, issue #525).
  *
  * Non-blocking ping fired once at boot and on user retry to warm a cold-started
  * backend instance. Mock and preview builds must not ping the real host.
@@ -42,8 +43,9 @@ function isReadinessReport(body: unknown): body is ReadinessReport {
   return typeof candidate.status === 'string' && Array.isArray(candidate.checks);
 }
 
-/** Assumed contract (docforum-core#104): `200` when ready or degraded, `503`
- * when not ready, same body either way. */
+/** `GET /health/ready` is real (docforum-core#104, checked at docforum-core@584634c,
+ * issue #525); the `ReadinessReport` body is still assumed: `200` when ready
+ * or degraded, `503` when not ready, same body either way. */
 export async function getReadiness(accessToken: string, signal?: AbortSignal): Promise<ReadinessReport> {
   try {
     return await apiFetch<ReadinessReport>('/health/ready', { accessToken, signal, retry: false });
