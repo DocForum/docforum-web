@@ -3,6 +3,7 @@ import { useCareThread, useCareThreads } from '../features/care-thread/hooks/use
 import { CareTimeline } from '../features/care-thread/components/CareTimeline';
 import { ActingForBanner } from '../features/dependents/components/ActingForBanner';
 import { useT } from '../i18n/useT';
+import styles from './CareThreadPage.module.css';
 
 export function CareThreadPage() {
   const { threadId } = useParams<{ threadId?: string }>();
@@ -14,15 +15,15 @@ export function CareThreadPage() {
   const { data: thread, isLoading: isLoadingThread } = useCareThread(activeThreadId);
 
   return (
-    <div className="container" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}>
+    <div className={`container ${styles.page}`}>
       <ActingForBanner />
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 'var(--space-4)' }}>
+      <div className={styles.header}>
         <div>
-          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--text-3xl)', margin: '0 0 var(--space-2)' }}>
+          <h1 className={styles.title}>
             {t('care.title', 'Care journey timeline')}
           </h1>
-          <p style={{ color: 'var(--color-text-muted)', margin: 0 }}>
+          <p className={styles.subtitle}>
             {t(
               'care.subtitle',
               'One continuous thread from initial consultation booking to specialist referral, diagnostic lab orders, and escrow settlement.',
@@ -31,25 +32,16 @@ export function CareThreadPage() {
         </div>
 
         {threads && threads.length > 1 && (
-          <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center' }}>
-            <span style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
+          <div className={styles.selector}>
+            <span className={styles.label}>
               {t('care.episode', 'Episode:')}
             </span>
-            <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+            <div className={styles.links}>
               {threads.map((threadItem) => (
                 <Link
                   key={threadItem.id}
                   to={`/care/${threadItem.id}`}
-                  style={{
-                    padding: '0.35rem 0.75rem',
-                    borderRadius: 'var(--radius-sm)',
-                    border: '1px solid var(--color-border)',
-                    fontSize: 'var(--text-xs)',
-                    fontWeight: 600,
-                    textDecoration: 'none',
-                    background: threadItem.id === activeThreadId ? 'var(--color-accent)' : 'var(--color-surface)',
-                    color: threadItem.id === activeThreadId ? '#ffffff' : 'var(--color-text)',
-                  }}
+                  className={threadItem.id === activeThreadId ? styles.activeThread : styles.threadLink}
                 >
                   {threadItem.title}
                 </Link>

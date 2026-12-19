@@ -1,4 +1,5 @@
 import { ALLOWED_EVENTS } from '../utils/analytics';
+import styles from './PrivacyPage.module.css';
 
 /** Privacy page documenting what analytics data DocForum collects (if any),
  *  what it never collects, and how users can opt out. */
@@ -6,10 +7,10 @@ export function PrivacyPage() {
   const isEnabled = import.meta.env.VITE_ANALYTICS_ENDPOINT != null;
 
   return (
-    <div style={{ maxWidth: '48rem', margin: '0 auto', padding: 'var(--space-4)' }}>
+    <div className={styles.page}>
       <h1>Privacy &amp; analytics</h1>
 
-      <section style={{ marginTop: 'var(--space-4)' }}>
+      <section className={styles.section}>
         <h2>What we collect (if analytics is enabled)</h2>
         <p>
           DocForum uses cookieless, self-hostable, privacy-preserving analytics to understand
@@ -17,7 +18,7 @@ export function PrivacyPage() {
           {isEnabled ? ' currently <strong>enabled</strong> on this deployment.' : ' currently <strong>disabled</strong> on this deployment.'}
         </p>
         <p>The only events we track are:</p>
-        <ul style={{ listStyle: 'disc', paddingLeft: 'var(--space-4)' }}>
+        <ul className={styles.list}>
           {ALLOWED_EVENTS.map((event) => (
             <li key={event}>
               <code>{event}</code>
@@ -32,9 +33,9 @@ export function PrivacyPage() {
         </p>
       </section>
 
-      <section style={{ marginTop: 'var(--space-4)' }}>
+      <section className={styles.section}>
         <h2>What we never collect</h2>
-        <ul style={{ listStyle: 'disc', paddingLeft: 'var(--space-4)' }}>
+        <ul className={styles.list}>
           <li>Personal health information (PHI) of any kind</li>
           <li>Medical specialties searched or selected</li>
           <li>Search terms or free-text input</li>
@@ -44,7 +45,7 @@ export function PrivacyPage() {
         </ul>
       </section>
 
-      <section style={{ marginTop: 'var(--space-4)' }}>
+      <section className={styles.section}>
         <h2>How URLs are scrubbed</h2>
         <p>
           Before any pageview is recorded, the URL is stripped of its query string entirely,
@@ -54,7 +55,7 @@ export function PrivacyPage() {
         </p>
       </section>
 
-      <section style={{ marginTop: 'var(--space-4)' }}>
+      <section className={styles.section}>
         <h2>Opting out</h2>
         <p>
           DocForum respects your browser's <strong>Do Not Track</strong> (DNT) and
@@ -63,7 +64,7 @@ export function PrivacyPage() {
         </p>
       </section>
 
-      <section style={{ marginTop: 'var(--space-4)' }}>
+      <section className={styles.section}>
         <h2>No third-party tracking</h2>
         <p>
           DocForum does not use Google Analytics, Facebook Pixel, or any other third-party

@@ -8,6 +8,7 @@ import { PageError } from '../../../components/states/PageError';
 import { Skeleton } from '../../../components/states/Skeleton';
 import { queryErrorMessage } from '../../../components/states/QueryState';
 import { useT, type Translator } from '../../../i18n/useT';
+import { useLocaleStore } from '../../../store/locale-store';
 import { ApiError } from '../../../services/api-client';
 import { OrderWalletPayPanel } from '../../payments/components/OrderWalletPayPanel';
 import type { PatientOrder, QualifiedOrderFacility } from '../../../types/models';
@@ -179,6 +180,12 @@ function FacilitySelectionDialog({ order, onClose, onSelected }: FacilitySelecti
 }
 
 export function OrdersList() {
+  const rtl = useLocaleStore((state) => state.currentDirection() === 'rtl');
+  // Translation placeholders accept strings, so isolate the date only in RTL.
+  const displayDate = (input: string | null | undefined) => {
+    const date = formatOrderDate(input);
+    return rtl ? `\u2066${date}\u2069` : date;
+  };
   const t = useT();
   const orders = useMyOrders();
   const [selecting, setSelecting] = useState<PatientOrder | null>(null);
@@ -247,7 +254,7 @@ export function OrdersList() {
                     <h2 className={styles.title}>{orderTitle(order)}</h2>
                     <p className={styles.meta}>
                       {t('orders.list.issued', 'Issued {date}', {
-                        date: formatOrderDate(order.issuedAt),
+                        date: displayDate(order.issuedAt),
                       })}
                       {order.issuedByDoctorName
                         ? t('orders.list.issuedBy', ' by {doctor}', {
@@ -269,7 +276,7 @@ export function OrdersList() {
                 {order.expiresAt ? (
                   <p className={styles.meta}>
                     {t('orders.list.expiresOn', 'Expires {date}', {
-                      date: formatOrderDate(order.expiresAt),
+                      date: displayDate(order.expiresAt),
                     })}
                   </p>
                 ) : null}

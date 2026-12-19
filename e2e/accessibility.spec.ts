@@ -225,3 +225,43 @@ for (const { path, role } of reflowRoutes) {
     ).toBeLessThanOrEqual(widths.client + 1);
   });
 }
+
+const rtlScreens = [
+  { path: '/patient/book?doctorId=doc-demo-derm-1&slotId=slot-follow-up-1', role: 'patient', target: 'ol[aria-label="Booking steps"]' },
+  { path: '/patient/messages/mth-demo-1', role: 'patient', target: 'main li time' },
+  { path: '/admin/audit', role: 'admin', target: 'main tbody time' },
+  { path: '/admin/users', role: 'admin', target: 'main tbody td bdi' },
+] as const;
+
+for (const { path, role, target } of rtlScreens) {
+  test(`RTL layout mirrors ${path}`, async ({ page, visit }) => {
+    await visit(path, role);
+    const value = page.locator(target).first();
+    await expect(value).toBeVisible();
+    // Exercise the same formatting-locale action as the application.
+    await page.evaluate(async (modulePath) => {
+      const { useLocaleStore } = await import(modulePath);
+      useLocaleStore.getState().setFormattingLocale('ar-EG');
+    }, '/src/store/locale-store.ts');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    if (path.startsWith('/patient/book')) {
+      const steps = value.locator('li');
+      const positions = await steps.evaluateAll(items => items.map(item => item.getBoundingClientRect().x));
+      expect(positions[0]).toBeGreaterThan(positions[1]);
+      await expect(page.locator('main header strong').first()).toHaveCSS('direction', 'ltr');
+    } else {
+      await expect(value).toHaveCSS('direction', 'ltr');
+      if (role === 'admin') {
+        await expect(page.locator('main th').first()).toHaveCSS('text-align', 'start');
+        const cell = value.locator('xpath=ancestor::td[1]');
+        await expect(cell).toHaveCSS('direction', 'rtl');
+        await expect(cell).toHaveCSS('text-align', path === '/admin/users' ? 'end' : 'start');
+      } else {
+        const messages = page.locator('main li').filter({ has: page.locator('time') });
+        await expect(messages.first()).toHaveCSS('direction', 'rtl');
+        await expect(messages.last()).toHaveCSS('direction', 'rtl');
+        await expect(page.locator('main form textarea')).toHaveCSS('direction', 'rtl');
+      }
+    }
+  });
+}

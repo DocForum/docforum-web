@@ -408,7 +408,7 @@
   gap: var(--space-3);
   max-height: 44vh;
   overflow-y: auto;
-  padding-right: var(--space-1);
+  padding-inline-end: var(--space-1);
 }
 
 .modalActions {
@@ -448,4 +448,9 @@
   .modalActions > * {
     width: 100%;
   }
+}
+
+.detailQuantities dd {
+  direction: ltr;
+  unicode-bidi: isolate;
 }

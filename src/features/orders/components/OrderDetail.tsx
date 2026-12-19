@@ -172,7 +172,7 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
                 ? t('orders.detail.labOrder', 'Lab order')
                 : t('orders.detail.prescription', 'Prescription')}
             </span>
-            <h2 className={styles.title}>Order #{order.id.slice(-8).toUpperCase()}</h2>
+            <h2 className={styles.title}>Order <bdi dir="ltr">#{order.id.slice(-8).toUpperCase()}</bdi></h2>
           </div>
           <span
             className={styles.statusPill}
@@ -239,11 +239,11 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
         <section className={styles.meta}>
           <dl className={styles.metaList}>
             <dt>{t('orders.detail.issued', 'Issued')}</dt>
-            <dd>{formattedDate}</dd>
+            <dd><bdi dir="ltr">{formattedDate}</bdi></dd>
             {formattedExpiry && (
               <>
                 <dt>{t('orders.detail.expires', 'Expires')}</dt>
-                <dd>{formattedExpiry}</dd>
+                <dd><bdi dir="ltr">{formattedExpiry}</bdi></dd>
               </>
             )}
             <dt>{t('orders.detail.doctor', 'Doctor')}</dt>

@@ -1,0 +1,46 @@
+.page {
+  max-width: 600px;
+  margin: var(--space-12) auto;
+}
+
+.card {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.icon {
+  font-size: 2.5rem;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  margin: 0;
+}
+
+.description {
+  color: var(--color-text-muted);
+  line-height: var(--leading-normal);
+  margin: 0;
+}
+
+.notice {
+  padding: var(--space-4);
+  background: var(--color-surface-alt);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  text-align: start;
+}
+
+.actions {
+  margin-top: var(--space-2);
+}
+
+.homeLink {
+  text-decoration: none;
+  font-weight: 600;
+  color: var(--color-accent);
+}

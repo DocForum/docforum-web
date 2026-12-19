@@ -333,7 +333,7 @@
 
 .chain {
   padding: var(--space-3) var(--space-4);
-  border-left: 3px solid var(--color-accent-2);
+  border-inline-start: 3px solid var(--color-accent-2);
   border-radius: var(--radius-sm);
   background: var(--color-accent-2-subtle);
 }
@@ -352,12 +352,12 @@
   flex-direction: column;
   gap: var(--space-2);
   margin: 0;
-  padding-left: var(--space-6);
+  padding-inline-start: var(--space-6);
   font-size: var(--text-sm);
 }
 
 .chainLink {
-  padding-left: var(--space-1);
+  padding-inline-start: var(--space-1);
 }
 
 .chainLink[aria-current='step'] .chainHop {
@@ -617,4 +617,11 @@
   .cardActions > :global(*) {
     flex: 1 1 auto;
   }
+}
+
+.referralId,
+.age,
+.chipCount {
+  direction: ltr;
+  unicode-bidi: isolate;
 }
