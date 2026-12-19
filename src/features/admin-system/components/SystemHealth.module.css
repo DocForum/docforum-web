@@ -71,7 +71,7 @@
   flex-direction: column;
   align-items: flex-end;
   gap: var(--space-1);
-  text-align: right;
+  text-align: end;
 }
 
 .refreshText,
@@ -377,7 +377,7 @@
 .checkDuration {
   font-size: var(--text-xs);
   color: var(--color-text-muted);
-  text-align: right;
+  text-align: end;
   font-variant-numeric: tabular-nums;
 }
 
@@ -421,7 +421,7 @@
 }
 
 .job:is([data-tone='warning'], [data-tone='danger']) {
-  border-left: 3px solid var(--tone-fg);
+  border-inline-start: 3px solid var(--tone-fg);
 }
 
 .jobTop {
@@ -504,7 +504,7 @@
   padding: var(--space-3) var(--space-4);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-left: 3px solid var(--color-danger);
+  border-inline-start: 3px solid var(--color-danger);
   border-radius: var(--radius-md);
 }
 
@@ -623,7 +623,7 @@
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
-  border-left: 3px solid var(--tone-fg);
+  border-inline-start: 3px solid var(--tone-fg);
   background: var(--tone-bg);
 }
 
@@ -648,7 +648,7 @@
 
   .refresh {
     align-items: flex-start;
-    text-align: left;
+    text-align: start;
   }
 
   .check {
@@ -671,4 +671,9 @@
   .dialogActions > :global(*) {
     flex: 1 1 auto;
   }
+}
+
+.tileCount {
+  direction: ltr;
+  unicode-bidi: isolate;
 }

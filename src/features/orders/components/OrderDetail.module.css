@@ -205,7 +205,7 @@
 .fullscreenClose {
   position: absolute;
   top: var(--space-4);
-  right: var(--space-6);
+  inset-inline-end: var(--space-6);
   background: none;
   border: none;
   font-size: var(--text-xl);
@@ -259,7 +259,7 @@
   /* Hint text becomes instructions on the printed page */
   .qrHint {
     font-size: 10pt;
-    text-align: left;
+    text-align: start;
   }
 
   /* Tighten meta list for print */

@@ -140,3 +140,68 @@
   gap: var(--space-3);
   margin-top: var(--space-4);
 }
+
+.detailsNote {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.statusText {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.inlineActions {
+  margin-top: 0;
+}
+
+.errorText {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-danger);
+}
+
+.requestGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.requestHint {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.timestamp {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.progressText {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.readyText {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.readyMeta {
+  margin-bottom: var(--space-3);
+}
+
+.errorMessage {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-danger);
+}

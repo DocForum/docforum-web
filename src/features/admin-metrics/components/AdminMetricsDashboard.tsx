@@ -92,12 +92,12 @@ function MetricCard({
             <tbody>
               <tr>
                 <th scope="row">{definition.title}</th>
-                <td>{value}</td>
-                <td>{cell.denominator}</td>
+                <td><bdi dir="ltr">{value}</bdi></td>
+                <td><bdi dir="ltr">{cell.denominator}</bdi></td>
               </tr>
               <tr>
                 <th scope="row">Date range</th>
-                <td colSpan={2}>{from} – {to}</td>
+                <td colSpan={2}><bdi dir="ltr">{from} – {to}</bdi></td>
               </tr>
             </tbody>
           </table>

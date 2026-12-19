@@ -1,0 +1,14 @@
+.page {
+  composes: page from "../components/PublicPage.module.css";
+  max-width: 48rem;
+  padding: var(--space-4);
+}
+
+.section {
+  margin-top: var(--space-4);
+}
+
+.list {
+  list-style: disc;
+  padding-inline-start: var(--space-4);
+}

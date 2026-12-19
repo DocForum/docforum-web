@@ -178,7 +178,7 @@ export function AdminUsersConsole() {
                         {user.status === 'active' ? 'Active' : 'Deactivated'}
                       </span>
                     </td>
-                    <td className={styles.numeric}>{user.activeSessionCount}</td>
+                    <td className={styles.numeric}><bdi dir="ltr">{user.activeSessionCount}</bdi></td>
                     <td>
                       <Button variant="secondary" size="small" onClick={() => setSelected(user)}>
                         Manage
