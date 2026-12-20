@@ -49,6 +49,11 @@ jobs:
 
       - run: npm run lint
 
+      # Fails when a stylesheet or inline style references a CSS custom
+      # property that no stylesheet defines (issue #510).
+      - name: Check CSS custom properties
+        run: npm run check:css-tokens
+
       # Contract drift report (#301). Warn-only by design: the summary goes to
       # the job log and a drifted call never blocks a merge.
       - name: Contract drift report (warn-only)

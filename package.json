@@ -33,6 +33,7 @@
     "check:i18n": "node scripts/check-i18n.mjs",
     "check:no-backups": "node scripts/check-no-backup-files.mjs",
     "check:contract-drift": "node scripts/check-contract-drift.mjs",
+    "check:css-tokens": "node scripts/check-css-tokens.mjs",
     "icons": "node scripts/generate-icons.mjs",
     "pretypecheck": "npm run generate:api",
     "typecheck": "tsc -b --noEmit",
