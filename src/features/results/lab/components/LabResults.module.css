@@ -17,7 +17,7 @@
 }
 
 .muted {
-  color: var(--text-muted, #52605a);
+  color: var(--color-text-muted);
 }
 
 .list {
@@ -55,7 +55,7 @@
 .meta {
   margin: 0;
   font-size: 0.88rem;
-  color: var(--text-muted, #52605a);
+  color: var(--color-text-muted);
 }
 
 .summary {
@@ -116,9 +116,9 @@
   gap: 0.35rem;
   margin-top: 1rem;
   padding: 0.9rem 1rem;
-  border-left: 4px solid var(--accent, #2f6f4f);
+  border-left: 4px solid var(--color-accent);
   border-radius: 0.35rem;
-  background: var(--surface-muted, #f3f6f4);
+  background: var(--color-surface-alt);
 }
 
 .acknowledgement h2,
@@ -164,7 +164,7 @@
 .values th,
 .values td {
   padding: 0.45rem 0.6rem;
-  border-bottom: 1px solid var(--border, #e1e6e3);
+  border-bottom: 1px solid var(--color-border);
   text-align: left;
 }
 
@@ -185,7 +185,7 @@
   margin-top: 1rem;
   padding: 0.9rem 1rem;
   border-radius: 0.4rem;
-  background: var(--surface-muted, #f3f6f4);
+  background: var(--color-surface-alt);
 }
 
 /* --- Viewer ----------------------------------------------------------- */
@@ -225,20 +225,20 @@
 .pdf {
   width: 100%;
   min-height: 32rem;
-  border: 1px solid var(--border, #d7ddda);
+  border: 1px solid var(--color-border);
   border-radius: 0.4rem;
 }
 
 .image {
   max-width: 100%;
   height: auto;
-  border: 1px solid var(--border, #d7ddda);
+  border: 1px solid var(--color-border);
   border-radius: 0.4rem;
 }
 
 .error {
   margin: 0.4rem 0 0;
-  color: var(--danger, #a11a1a);
+  color: var(--color-danger);
   font-weight: 600;
 }
 

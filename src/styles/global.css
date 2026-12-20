@@ -51,8 +51,10 @@
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
+  --space-5: 1.25rem;
   --space-6: 1.5rem;
   --space-8: 2rem;
+  --space-10: 2.5rem;
   --space-12: 3rem;
   --space-16: 4rem;
 
@@ -98,6 +100,14 @@
   --color-danger: #9b3b2b;
   --color-danger-surface: #f7e8e3;
   --color-danger-contrast: #ffffff;
+  --color-danger-border: #9b3b2b;
+  --color-success-border: #1f4d3a;
+  --color-warning-border: #8a5a1f;
+
+  /* Scanner viewport stays dark in every theme on purpose. */
+  --color-scanner-bg: #0f172a;
+  --color-scanner-reticle: rgba(255, 255, 255, 0.7);
+  --color-scanner-shade: rgba(0, 0, 0, 0.45);
 
   --color-focus-ring: #1f4d3a;
 
@@ -142,6 +152,14 @@
   --color-danger: #e08469;
   --color-danger-surface: #2e1c15;
   --color-danger-contrast: #241a08;
+  --color-danger-border: #e08469;
+  --color-success-border: #4a9b76;
+  --color-warning-border: #d4a24e;
+
+  /* Scanner viewport stays dark in every theme on purpose. */
+  --color-scanner-bg: #0f172a;
+  --color-scanner-reticle: rgba(255, 255, 255, 0.7);
+  --color-scanner-shade: rgba(0, 0, 0, 0.45);
 
   --color-focus-ring: #4a9b76;
 
@@ -230,6 +248,14 @@
   --color-danger: #ff8a7a;
   --color-danger-surface: #3d0500;
   --color-danger-contrast: #000000;
+  --color-danger-border: #ff8a7a;
+  --color-success-border: #00ff9d;
+  --color-warning-border: #ffd700;
+
+  /* Scanner viewport stays dark in every theme on purpose. */
+  --color-scanner-bg: #0f172a;
+  --color-scanner-reticle: rgba(255, 255, 255, 0.7);
+  --color-scanner-shade: rgba(0, 0, 0, 0.45);
 
   --color-focus-ring: #ffff00;
 

@@ -1,6 +1,6 @@
-.page { max-width: 1120px; margin: 0 auto; padding: 1.5rem; color: var(--text, #18212b); }
+.page { max-width: 1120px; margin: 0 auto; padding: 1.5rem; color: var(--color-text); }
 .page header h1 { margin: .2rem 0; font-size: clamp(1.8rem, 4vw, 2.5rem); }
-.page header p { color: var(--muted, #5e6b78); }
+.page header p { color: var(--color-text-muted); }
 .eyebrow { color: #166b61 !important; font-size: .75rem; font-weight: 700; letter-spacing: .12em; }
 .tabs { display: flex; gap: .4rem; overflow-x: auto; border-bottom: 1px solid #d8e0e5; margin: 1.5rem 0; }
 .tabs button { white-space: nowrap; padding: .8rem 1rem; border: 0; border-bottom: 3px solid transparent; background: transparent; color: #40505f; cursor: pointer; }

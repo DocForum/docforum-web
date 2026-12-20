@@ -39,6 +39,16 @@ describe('AdminUsersConsole (#70)', () => {
     expect(screen.getByText('2')).toBeInTheDocument();
   });
 
+  it('links each user to the audit trail filtered by that user', async () => {
+    const user = userEvent.setup();
+    render(<AdminUsersConsole />, { route: '/admin/users', role: 'admin' });
+
+    await user.click(await screen.findByRole('button', { name: /manage/i }));
+
+    const link = screen.getByRole('link', { name: /view activity in the audit trail/i });
+    expect(link).toHaveAttribute('href', `/admin/audit?actor=${ADMIN.id}`);
+  });
+
   it('surfaces the last-admin guard clearly instead of a generic failure', async () => {
     const user = userEvent.setup();
     vi.mocked(adminUsersService.deactivateAdminUser).mockRejectedValue(

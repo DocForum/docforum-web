@@ -70,7 +70,7 @@ ul[role='listbox'] {
   align-items: center;
   justify-content: space-between;
   padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid var(--color-border-soft);
+  border-bottom: 1px solid var(--color-border-subtle);
   cursor: pointer;
   font-size: var(--text-sm);
 }

@@ -407,6 +407,7 @@
   "adminFlags.validation.userIdsInvalid": "No es un ID de usuario: {sample}{more}. Pega IDs de usuario (UUID), no correos ni nombres.",
   "adminFlags.validation.userIdsMore": " y {count} más",
   "adminFlags.viewAudit": "Ver en el historial de auditoría",
+  "adminUsers.viewAuditTrail": "Ver la actividad en el historial de auditoría",
   "app.accessibility": "Accessibility",
   "app.documentTitle": "{page} · DocForum",
   "app.footer": "DocForum — care continuity, escrow-secured fulfillment.",
