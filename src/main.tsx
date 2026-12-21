@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { captureMessage, init } from '@sentry/react';
 import { startMonitoring } from './utils/monitoring';
@@ -40,6 +40,18 @@ applyStoredTheme();
 const mocksEnabled = import.meta.env.DEV
   ? import.meta.env.VITE_ENABLE_MOCKS === 'true'
   : import.meta.env.VITE_PREVIEW_MOCKS === 'true';
+
+// React Query Devtools (issue #476): loaded through a dynamic import only in a
+// Vite dev build (`npm run dev` and `npm run dev:mock`). Production and PR
+// preview builds are production builds, so import.meta.env.DEV is statically
+// false there, this expression is dead code and the devtools chunk is never
+// emitted — CI enforces that with `check:dist` and `check:preview`. Query data
+// can contain fake personal data in mock mode; devtools must never ship.
+const QueryDevtools = import.meta.env.DEV
+  ? lazy(() =>
+      import('./devtools/QueryDevtools').then((mod) => ({ default: mod.QueryDevtools })),
+    )
+  : null;
 
 // Boot is async (but not a top-level await): a preview/production build
 // targets browsers without top-level await support, so the dynamic import
@@ -113,6 +125,11 @@ async function boot(): Promise<void> {
   createRoot(rootElement).render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>
+        {QueryDevtools ? (
+          <Suspense fallback={null}>
+            <QueryDevtools />
+          </Suspense>
+        ) : null}
         <SessionSyncBridge />
         <TimeZoneProvider>
           <RouterProvider router={router} />
