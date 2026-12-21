@@ -49,6 +49,7 @@ import type {
   IssuedLabOrder,
   IssuedPrescription,
   IntakeForm,
+  IntakeRecord,
   CancellationPolicy,
   LabResultDetail,
   DoctorMessageThread,
@@ -174,6 +175,8 @@ export interface MockDb {
   careThreads: CareThread[];
   appointments: Appointment[];
   intakeForms: IntakeForm[];
+  /** Structured intake records created through `POST /intake` during booking. */
+  intakeRecords: IntakeRecord[];
   runningDelay: RunningDelay;
   messageThreads: DoctorMessageThread[];
   notifications: Notification[];
@@ -573,6 +576,8 @@ export function createSeedDb(): MockDb {
       notes: null,
     },
   ];
+
+  const intakeRecords: IntakeRecord[] = [];
 
   const runningDelay: RunningDelay = {
     computedDelayMin: 12,
@@ -2808,6 +2813,7 @@ export function createSeedDb(): MockDb {
     careThreads,
     appointments,
     intakeForms,
+    intakeRecords,
     runningDelay,
     messageThreads,
     notifications,

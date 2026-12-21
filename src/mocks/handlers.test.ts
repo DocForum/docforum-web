@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 // double-intercept every request, so it now shares the single instance and
 // only resets the in-memory database between cases.
 import { db, resetDb } from './db';
+import { resetAuthMockState } from './handlers/auth';
 import { useMockStore } from './mock-store';
 import { DOCTOR_USER, MOCK_ACCESS_TOKEN, PATIENT_USER } from './fixtures';
 import { ApiError, apiFetch } from '../services/api-client';
@@ -144,6 +145,16 @@ describe('auth', () => {
     const session = await authService.verifyTwoFactor('mock-mfa-token', '123456');
     expect(session.user.email).toBe('two-factor@docforum.org');
     expect(session.accessToken).toBe(MOCK_ACCESS_TOKEN);
+  });
+
+  it('flags a recovery-code sign-in and decrements the remaining count', async () => {
+    resetAuthMockState();
+    const session = await authService.verifyTwoFactor('mock-mfa-token', 'AAAAA-11111');
+    expect(session.recoveryCodeUsed).toBe(true);
+    await expect(authService.getTwoFactorStatus(MOCK_ACCESS_TOKEN)).resolves.toEqual({
+      enabled: true,
+      unusedRecoveryCodes: 9,
+    });
   });
 
   it('returns the documented code for a wrong or expired MFA attempt', async () => {
@@ -359,6 +370,32 @@ describe('dependents', () => {
     expect(created.fullName).toBe('Seventeen (fake)');
   });
 
+  describe('patient booking (issues #2/#488)', () => {
+    it('saves intake, books an open slot and rejects a taken slot with 409', async () => {
+      const slots = await appointmentsService.getOpenSlots('doc-demo-derm-1');
+      expect(slots.length).toBeGreaterThan(1);
+      const intake = await appointmentsService.createIntake(
+        { symptoms: [{ symptom: 'Cough (fake)', duration: '3 days', severity: 'mild' }] },
+        MOCK_ACCESS_TOKEN,
+      );
+      expect(intake.symptoms).toHaveLength(1);
+      const booked = await appointmentsService.bookAppointment(
+        { availabilitySlotId: slots[0].id, patientProfileId: PATIENT_PROFILE_ID },
+        MOCK_ACCESS_TOKEN,
+      );
+      expect(booked).toMatchObject({ status: 'scheduled', availabilitySlotId: slots[0].id });
+      const mine = await appointmentsService.listMyAppointments(MOCK_ACCESS_TOKEN);
+      expect(mine.find((row) => row.id === booked.id)).toMatchObject({
+        status: 'scheduled',
+        availabilitySlot: { id: slots[0].id, status: 'booked' },
+        intake: { symptoms: ['Cough (fake) · 3 days · mild'] },
+      });
+      await expect(
+        appointmentsService.bookAppointment({ availabilitySlotId: slots[0].id }, MOCK_ACCESS_TOKEN),
+      ).rejects.toMatchObject({ status: 409 });
+    });
+  });
+
   describe('follow-up requests (issue #31)', () => {
     it('lists open and expired requests and books a matching slot once', async () => {
       const requests = await followUpsService.listMyFollowUps(MOCK_ACCESS_TOKEN);
@@ -433,6 +470,59 @@ describe('dependents', () => {
         MOCK_ACCESS_TOKEN,
       ),
     ).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('patient appointment reschedule & cancel (issues #14/#15/#490)', () => {
+  it('reschedules atomically, refreshes the list and rejects taken, same or late slots', async () => {
+    const slots = await appointmentsService.getOpenSlots('prf-doctor-demo');
+    expect(slots.length).toBeGreaterThan(1);
+
+    const updated = await appointmentsService.rescheduleAppointment(
+      'apt-pat-upcoming',
+      slots[0].id,
+      MOCK_ACCESS_TOKEN,
+    );
+    expect(updated).toMatchObject({
+      id: 'apt-pat-upcoming',
+      availabilitySlotId: slots[0].id,
+      availabilitySlot: { id: slots[0].id, status: 'booked', startTime: slots[0].startTime },
+    });
+    const listed = await appointmentsService.listMyAppointments(MOCK_ACCESS_TOKEN);
+    expect(listed.find((row) => row.id === 'apt-pat-upcoming')?.availabilitySlot.startTime).toBe(
+      slots[0].startTime,
+    );
+
+    await expect(
+      appointmentsService.rescheduleAppointment('apt-pat-upcoming', slots[0].id, MOCK_ACCESS_TOKEN),
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(
+      appointmentsService.rescheduleAppointment('apt-pat-upcoming', 'slot-missing', MOCK_ACCESS_TOKEN),
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(
+      appointmentsService.rescheduleAppointment('apt-pat-soon', slots[1].id, MOCK_ACCESS_TOKEN),
+    ).rejects.toMatchObject({ status: 400 });
+
+    const cancelled = await appointmentsService.cancelAppointment(
+      'apt-pat-upcoming',
+      { reason: 'schedule_conflict', expectedUpdatedAt: updated.updatedAt },
+      MOCK_ACCESS_TOKEN,
+    );
+    expect(cancelled.status).toBe('cancelled');
+    const afterCancel = await appointmentsService.listMyAppointments(MOCK_ACCESS_TOKEN);
+    expect(afterCancel.find((row) => row.id === 'apt-pat-upcoming')?.status).toBe('cancelled');
+  });
+
+  it('marks a cancellation inside the policy cutoff as late', async () => {
+    const soon = (await appointmentsService.listMyAppointments(MOCK_ACCESS_TOKEN)).find(
+      (row) => row.id === 'apt-pat-soon',
+    )!;
+    const cancelled = await appointmentsService.cancelAppointment(
+      'apt-pat-soon',
+      { reason: 'schedule_conflict', expectedUpdatedAt: soon.updatedAt },
+      MOCK_ACCESS_TOKEN,
+    );
+    expect(cancelled.cancellation).toMatchObject({ late: true, slotReleased: true });
   });
 });
 
@@ -707,6 +797,38 @@ describe('order issuance (issue #267)', () => {
     expect(issued.amountStroops).toBe('25000000');
     expect(issued.paymentIntent.orderType).toBe('prescription');
     expect(issued.paymentIntent.status).toBe('created');
+
+    const labOrder = await prescriptionsService.issueLabOrder(
+      consultation.id,
+      {
+        facilityProfileId: 'fac-demo-lab',
+        testType: 'Full blood count (fake)',
+        catalogItemCode: 'cbc-panel',
+      },
+      MOCK_ACCESS_TOKEN,
+    );
+
+    // The patient sees both issued orders in their own orders list (issue #489).
+    const patientOrders = await ordersService.listMyOrders(
+      MOCK_ACCESS_TOKEN,
+      undefined,
+      PATIENT_PROFILE_ID,
+    );
+    const prescriptionOrder = patientOrders.find((order) => order.id === issued.id);
+    const labOrderRow = patientOrders.find((order) => order.id === labOrder.id);
+    expect(prescriptionOrder).toMatchObject({
+      orderType: 'prescription',
+      status: 'active',
+      issuedByDoctorName: 'Dr. Demo Doctor (fake)',
+      medication: 'Amoxicillin (fake), Ibuprofen (fake)',
+    });
+    expect(prescriptionOrder?.items).toHaveLength(2);
+    expect(labOrderRow).toMatchObject({
+      orderType: 'lab_order',
+      status: 'active',
+      testName: 'Full blood count (fake)',
+      catalogItemCode: 'cbc-panel',
+    });
 
     // One consultation per appointment, enforced by core.
     await expect(
