@@ -1,6 +1,7 @@
 import { Component, useContext, type ErrorInfo, type ReactNode } from 'react';
 import { IntlContext } from 'react-intl';
 import { describeError, supportReference } from '../services/error-catalogue';
+import { shortRelease } from '../utils/monitoring';
 import { Button } from './Button';
 import styles from './ErrorBoundary.module.css';
 
@@ -91,6 +92,9 @@ export function ErrorFallback({
   const intl = useContext(IntlContext);
   const descriptor = describeError(error);
   const reference = supportReference(error);
+  // The build's short commit SHA (issue #521), so support can tell an error
+  // from the current deploy from one in a cached old bundle.
+  const build = shortRelease(import.meta.env.VITE_APP_RELEASE);
   // Without a provider (the router's app-level errorElement renders outside
   // I18nProvider) fall back to the English default, so the fallback is
   // never blank.
@@ -124,6 +128,9 @@ export function ErrorFallback({
         <p className={styles.reference}>
           {format('errors.reference', 'Reference: {reference}', { reference })}
         </p>
+      )}
+      {build && (
+        <p className={styles.reference}>{format('errors.build', 'Build: {build}', { build })}</p>
       )}
       <Button variant="secondary" onClick={onReset}>
         {retryLabel}

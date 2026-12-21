@@ -4,9 +4,9 @@
 // optional AbortSignal so the search UI can cancel in-flight requests on
 // new keystrokes.
 //
-// Both endpoints are ASSUMED contracts — docforum-core has neither a
-// doctor-list route (#23) nor the symptom vocabulary/mapping routes (#60)
-// yet. See ARCHITECTURE_ESSENTIALS.md "Known assumptions — Phase W2 —
+// Checked at docforum-core@584634c (issue #525): `GET /doctors` (with `?symptom=`)
+// and `GET /symptoms` are real; `GET /symptoms/:slug` and the
+// `specialtyIds`/`availability` filters are still ASSUMED. See ARCHITECTURE_ESSENTIALS.md "Known assumptions — Phase W2 —
 // doctor & symptom search".
 import { apiFetch } from './api-client';
 import type {

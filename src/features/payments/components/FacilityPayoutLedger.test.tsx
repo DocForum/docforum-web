@@ -13,8 +13,16 @@ vi.mock('../../../services/payments-service', async (importOriginal) => {
   return {
     ...actual,
     getFacilityPayoutLedger: vi.fn(),
+    downloadFacilityLedgerCsv: vi.fn(),
   };
 });
+
+/** An older backend without `GET /payments/facility/ledger.csv`. */
+function csvRouteMissing() {
+  vi.mocked(paymentsService.downloadFacilityLedgerCsv).mockRejectedValue(
+    new ApiError('Not Found', 404, { message: 'Not Found' }),
+  );
+}
 
 const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
 
@@ -161,7 +169,100 @@ describe('FacilityPayoutLedger & formatStroops', () => {
       expect(links).toHaveLength(3);
     });
 
-    it('exports every page of the current filter as CSV', async () => {
+    it("downloads the server's CSV file under the server's name (#524)", async () => {
+      vi.mocked(paymentsService.getFacilityPayoutLedger).mockResolvedValue(MOCK_LEDGER_DATA);
+      const serverFile = new Blob(['date,intent_id\r\n2026-10-17T08:00:00Z,pi-1\r\n'], { type: 'text/csv' });
+      vi.mocked(paymentsService.downloadFacilityLedgerCsv).mockResolvedValue({
+        blob: serverFile,
+        filename: 'ledger-2026-10.csv',
+      });
+      const blobs: Blob[] = [];
+      const createObjectUrl = vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+        blobs.push(blob as Blob);
+        return 'blob:ledger';
+      });
+      const downloads: string[] = [];
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+        downloads.push(this.download);
+      });
+      const user = userEvent.setup();
+
+      render(<FacilityPayoutLedger facilityId="fac-1" />);
+      await screen.findByText('ord-rx-urgent');
+      vi.mocked(paymentsService.getFacilityPayoutLedger).mockClear();
+
+      await user.click(screen.getByRole('button', { name: /export csv of the filtered payout ledger/i }));
+
+      await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+      expect(paymentsService.downloadFacilityLedgerCsv).toHaveBeenCalledWith(
+        'facility-access-token',
+        { status: undefined, from: undefined, to: undefined },
+        expect.any(AbortSignal),
+      );
+      // The server's bytes, untouched, under its name; no paging at all.
+      expect(blobs[0]).toBe(serverFile);
+      expect(downloads).toEqual(['ledger-2026-10.csv']);
+      expect(paymentsService.getFacilityPayoutLedger).not.toHaveBeenCalled();
+
+      createObjectUrl.mockRestore();
+      click.mockRestore();
+    });
+
+    it('shows indeterminate progress while the server prepares the file, and cancels it', async () => {
+      vi.mocked(paymentsService.getFacilityPayoutLedger).mockResolvedValue(MOCK_LEDGER_DATA);
+      vi.mocked(paymentsService.downloadFacilityLedgerCsv).mockImplementation(
+        (_token, _filter, signal) =>
+          new Promise((_resolve, reject) => {
+            signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+          }),
+      );
+      const createObjectUrl = vi.spyOn(URL, 'createObjectURL');
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+      const user = userEvent.setup();
+
+      render(<FacilityPayoutLedger facilityId="fac-1" />);
+      await screen.findByText('ord-rx-urgent');
+
+      await user.click(screen.getByRole('button', { name: /export csv of the filtered payout ledger/i }));
+      expect(await screen.findByRole('status')).toHaveTextContent('Preparing your file…');
+      expect(screen.queryByText(/rows? loaded/i)).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: /cancel export/i }));
+
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: /export csv of the filtered payout ledger/i })).toBeInTheDocument(),
+      );
+      expect(createObjectUrl).not.toHaveBeenCalled();
+      expect(click).not.toHaveBeenCalled();
+      expect(screen.queryByText(/CSV export failed/i)).not.toBeInTheDocument();
+
+      createObjectUrl.mockRestore();
+      click.mockRestore();
+    });
+
+    it('reports a failed server export without falling back or downloading', async () => {
+      vi.mocked(paymentsService.getFacilityPayoutLedger).mockResolvedValue(MOCK_LEDGER_DATA);
+      vi.mocked(paymentsService.downloadFacilityLedgerCsv).mockRejectedValue(
+        new ApiError('Server error', 500, { message: 'Server error' }),
+      );
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+      const user = userEvent.setup();
+
+      render(<FacilityPayoutLedger facilityId="fac-1" />);
+      await screen.findByText('ord-rx-urgent');
+      vi.mocked(paymentsService.getFacilityPayoutLedger).mockClear();
+
+      await user.click(screen.getByRole('button', { name: /export csv of the filtered payout ledger/i }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(/CSV export failed/i);
+      expect(paymentsService.getFacilityPayoutLedger).not.toHaveBeenCalled();
+      expect(click).not.toHaveBeenCalled();
+
+      click.mockRestore();
+    });
+
+    it('falls back to exporting every page when the server has no CSV route', async () => {
+      csvRouteMissing();
       const pageTwo = { ...MOCK_LEDGER_DATA, items: [MOCK_LEDGER_DATA.items[2]], nextCursor: null };
       vi.mocked(paymentsService.getFacilityPayoutLedger).mockImplementation(async (_token, params = {}) => {
         if (params.cursor === 'page-2') return pageTwo;
@@ -199,7 +300,8 @@ describe('FacilityPayoutLedger & formatStroops', () => {
       click.mockRestore();
     });
 
-    it('cancels a running export without downloading anything', async () => {
+    it('cancels a running fallback export without downloading anything', async () => {
+      csvRouteMissing();
       vi.mocked(paymentsService.getFacilityPayoutLedger).mockImplementation((_token, params = {}, signal) => {
         if (params.cursor) {
           // A real aborted fetch rejects with the abort reason.

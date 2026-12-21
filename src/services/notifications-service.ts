@@ -2,9 +2,11 @@
 // so timeouts, cancellation and the `{ message }` error envelope behave like
 // every other feature (hard rule 1: docforum-core is the only backend).
 //
-// The contract is ASSUMED — docforum-core#93 (Notification model, dispatch
-// interface and inbox API) has not landed. See ARCHITECTURE_ESSENTIALS.md
-// "Known assumptions — Notification centre".
+// The inbox routes are real (docforum-core#93, checked at docforum-core@584634c, issue
+// #525), but differ in places: `GET /notifications` returns
+// `{items, nextCursor}` with the count from `GET /notifications/unread-count`
+// (#411), and live updates come from `GET /notifications/stream` (#412). See
+// ARCHITECTURE_ESSENTIALS.md "Known assumptions — Notification centre".
 import { apiFetch } from './api-client';
 import type {
   Notification,
