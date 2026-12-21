@@ -16,6 +16,7 @@ import type {
   IssuedLabOrder,
   IssuedPrescription,
   OrderPricingInput,
+  PatientOrder,
   PaymentIntent,
   PrescriptionItemInput,
 } from '../../types/models';
@@ -229,6 +230,42 @@ export const consultationOrderHandlers = [
       };
       db.prescriptions.push(prescription);
       db.paymentIntents.push(prescription.paymentIntent);
+      // Make the issued order visible to the patient's orders list (issue #489)
+      // using the existing assumed `GET /orders/mine` shape.
+      const patientOrder: PatientOrder = {
+        id,
+        patientProfileId: prescription.patientProfileId,
+        orderType: 'prescription',
+        version: 1,
+        supersedesId: null,
+        status: 'active',
+        issuedAt: prescription.createdAt,
+        issuedByDoctorName: db.doctorProfile!.fullName,
+        requiresFacilitySelection: true,
+        selectedFacility: null,
+        medicationOrTest: prescription.items.map((item) => item.drugName).join(', '),
+        fulfillmentStatus: 'unfulfilled',
+        items: prescription.items.map((item, index) => ({
+          id: `ito-${index + 1}-${id}`,
+          orderId: id,
+          name: item.drugName,
+          instructions: `${item.dosage}, ${item.frequency}, ${item.duration}`,
+          quantityPrescribed: 1,
+          quantityDispensed: 0,
+          quantityOutstanding: 1,
+          unit: 'item',
+          status: 'pending',
+          canDispense: true,
+        })),
+        medication: prescription.items.map((item) => item.drugName).join(', '),
+        catalogItemCode: body.catalogItemCode ?? null,
+        dose: prescription.items
+          .map((item) => `${item.drugName}: ${item.dosage}, ${item.frequency}, for ${item.duration}`)
+          .join('; '),
+        quantity: null,
+        instructions: null,
+      };
+      db.patientOrders.push(patientOrder);
       return HttpResponse.json(prescription, { status: 201 });
     }),
   ),
@@ -293,6 +330,39 @@ export const consultationOrderHandlers = [
       };
       db.labOrders.push(labOrder);
       db.paymentIntents.push(labOrder.paymentIntent);
+      // Mirror the lab order into the patient's orders list (issue #489).
+      const patientOrder: PatientOrder = {
+        id,
+        patientProfileId: labOrder.patientProfileId,
+        orderType: 'lab_order',
+        version: 1,
+        supersedesId: null,
+        status: 'active',
+        issuedAt: labOrder.createdAt,
+        issuedByDoctorName: db.doctorProfile!.fullName,
+        requiresFacilitySelection: true,
+        selectedFacility: null,
+        medicationOrTest: labOrder.testType,
+        fulfillmentStatus: 'unfulfilled',
+        items: [
+          {
+            id: `ito-1-${id}`,
+            orderId: id,
+            name: labOrder.testType,
+            quantityPrescribed: 1,
+            quantityDispensed: 0,
+            quantityOutstanding: 1,
+            unit: 'test',
+            status: 'pending',
+            canDispense: true,
+          },
+        ],
+        testName: labOrder.testType,
+        fastingRequired: false,
+        instructions: labOrder.notes,
+        catalogItemCode: body.catalogItemCode ?? null,
+      };
+      db.patientOrders.push(patientOrder);
       return HttpResponse.json(labOrder, { status: 201 });
     }),
   ),
