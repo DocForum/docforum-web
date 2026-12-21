@@ -206,10 +206,19 @@ export function VerificationDetail({ doctorProfileId }: { doctorProfileId: strin
           </dd>
         </dl>
 
+        {data.profile.isDeactivated ? (
+          <p className={styles.noticeWarning} role="note">
+            {t(
+              'adminVerification.detail.deactivated',
+              'This doctor’s account is deactivated. Approving is disabled; reject or leave the application pending.',
+            )}
+          </p>
+        ) : null}
+
         <div className={styles.decisionRow}>
           <Button
             variant="primary"
-            disabled={data.profile.verificationStatus === 'verified'}
+            disabled={data.profile.verificationStatus === 'verified' || Boolean(data.profile.isDeactivated)}
             onClick={() => {
               setNotice(null);
               setDialogStatus('verified');

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { onlineManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useAuthStore } from '../../../store/auth-store';
 import { downloadDataExport, getDataExportStatus, requestDataExport } from '../../../services/account-service';
@@ -21,6 +21,7 @@ export function useDataExport(exportId: string | null) {
     queryFn: ({ signal }) => getDataExportStatus(exportId!, accessToken!, signal),
     enabled: Boolean(accessToken && exportId),
     refetchInterval: (query) => {
+      if (!onlineManager.isOnline()) return false;
       const status = query.state.data?.status;
       return status === 'processing' || status === 'pending' ? 3000 : false;
     },

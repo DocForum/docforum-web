@@ -5,9 +5,13 @@ export function listMyFollowUps(
   accessToken: string,
   status?: FollowUpStatus,
   signal?: AbortSignal,
+  patientProfileId?: string,
 ): Promise<FollowUpRequest[]> {
-  const query = status ? `?status=${encodeURIComponent(status)}` : '';
-  return apiFetch(`/follow-ups/mine${query}`, { accessToken, signal });
+  const params = new URLSearchParams();
+  if (status) params.set('status', status);
+  if (patientProfileId) params.set('patientProfileId', patientProfileId);
+  const query = params.toString();
+  return apiFetch(`/follow-ups/mine${query ? `?${query}` : ''}`, { accessToken, signal });
 }
 
 export function bookFollowUp(

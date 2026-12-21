@@ -5,7 +5,19 @@
 import { http } from 'msw';
 import { db } from '../db';
 import { badRequest, conflict, notFound, paramId, respond } from '../helpers';
-import type { CancellationPolicy, CancellationReason, PatientAppointment } from '../../types/models';
+import { openSlots } from './follow-ups';
+import { PATIENT_PROFILE_ID } from '../fixtures';
+import type {
+  AvailabilitySlot,
+  BookedAppointment,
+  CancellationPolicy,
+  CancellationReason,
+  IntakeRecord,
+  IntakeSeverity,
+  IntakeSummary,
+  PatientAppointment,
+  SymptomInput,
+} from '../../types/models';
 
 const REASONS: CancellationReason[] = [
   'schedule_conflict',
@@ -23,8 +35,134 @@ const DEFAULT_POLICY: CancellationPolicy = {
   referralHandling: 'returns_to_referral_queue',
 };
 
+const SEVERITIES: IntakeSeverity[] = ['mild', 'moderate', 'severe'];
+
+/** The mock slot for a booking id: every seeded doctor gets the same three
+ * relative open times, with the doctor id inside the slot id. */
+function findOpenSlot(slotId: string): AvailabilitySlot | null {
+  const doctorIds = [...new Set([...db.doctors.map((doctor) => doctor.id), ...db.patientAppointments.map((row) => row.doctorProfileId)])];
+  for (const doctorId of doctorIds) {
+    const match = openSlots(doctorId).find((slot) => slot.id === slotId);
+    if (match) return match;
+  }
+  return null;
+}
+
 export const appointmentHandlers = [
   http.get('*/appointments/mine', respond('list', () => db.patientAppointments)),
+
+  // Booking intake (`POST /intake`, real) — one structured intake record per
+  // booking attempt. Kept in the mock database so the appointment created
+  // next can carry its summary.
+  http.post(
+    '*/intake',
+    respond('json', async ({ request }) => {
+      const body = (await request.json().catch(() => ({}))) as {
+        symptoms?: SymptomInput[];
+        freeTextNotes?: string;
+      };
+      if (!Array.isArray(body.symptoms) || body.symptoms.length === 0) {
+        return badRequest('at least one symptom is required');
+      }
+      for (const row of body.symptoms) {
+        if (
+          typeof row?.symptom !== 'string' ||
+          !row.symptom.trim() ||
+          typeof row.duration !== 'string' ||
+          !row.duration.trim() ||
+          !SEVERITIES.includes(row.severity)
+        ) {
+          return badRequest('every symptom needs a description, duration and severity');
+        }
+      }
+      if (body.freeTextNotes != null && String(body.freeTextNotes).length > 20000) {
+        return badRequest('notes are limited to 20000 characters');
+      }
+      const record: IntakeRecord = {
+        id: `itk-mock-${db.intakeRecords.length + 1}-${Date.now()}`,
+        patientProfileId: PATIENT_PROFILE_ID,
+        symptoms: body.symptoms.map((row) => ({
+          symptom: row.symptom.trim(),
+          duration: row.duration.trim(),
+          severity: row.severity,
+        })),
+        freeTextNotes: body.freeTextNotes?.trim() || null,
+        createdAt: new Date().toISOString(),
+      };
+      db.intakeRecords.push(record);
+      return record;
+    }),
+  ),
+
+  // Booking write (`POST /appointments`, real): claims the open slot or
+  // answers 409 when it is no longer open.
+  http.post(
+    '*/appointments',
+    respond('json', async ({ request }) => {
+      const body = (await request.json().catch(() => ({}))) as {
+        availabilitySlotId?: string;
+        patientProfileId?: string;
+      };
+      if (!body.availabilitySlotId) return badRequest('availabilitySlotId is required');
+      const slot = findOpenSlot(body.availabilitySlotId);
+      if (!slot) return notFound('availability slot');
+      const taken = db.patientAppointments.some(
+        (row) => row.availabilitySlotId === slot.id && row.status === 'scheduled',
+      );
+      if (taken || Date.parse(slot.startTime) <= Date.now()) {
+        return conflict('this time is no longer available');
+      }
+      const patientProfileId = body.patientProfileId ?? PATIENT_PROFILE_ID;
+      const latestIntake = [...db.intakeRecords]
+        .reverse()
+        .find((record) => record.patientProfileId === patientProfileId);
+      const intake: IntakeSummary | null = latestIntake
+        ? {
+            id: latestIntake.id,
+            createdAt: latestIntake.createdAt,
+            symptoms: latestIntake.symptoms.map(
+              (row) => `${row.symptom} · ${row.duration} · ${row.severity}`,
+            ),
+            freeTextNotes: latestIntake.freeTextNotes,
+          }
+        : null;
+      const timestamp = new Date().toISOString();
+      const created: PatientAppointment = {
+        id: `apt-mock-${db.patientAppointments.length + 1}-${Date.now()}`,
+        patientProfileId,
+        doctorProfileId: slot.doctorProfileId,
+        availabilitySlotId: slot.id,
+        status: 'scheduled',
+        origin: 'direct_booking',
+        availabilitySlot: { ...slot, status: 'booked' },
+        intake,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      };
+      db.patientAppointments.push(created);
+      const booked: BookedAppointment = {
+        id: created.id,
+        patientProfileId: created.patientProfileId,
+        doctorProfileId: created.doctorProfileId,
+        availabilitySlotId: created.availabilitySlotId,
+        status: 'scheduled',
+        origin: 'direct_booking',
+        createdAt: created.createdAt,
+        updatedAt: created.updatedAt,
+      };
+      return booked;
+    }),
+  ),
+
+  // Doctor consultation/order screens read one appointment by id
+  // (`GET /appointments/:id`, useAppointment). Must stay after `/mine`.
+  http.get(
+    '*/appointments/:id',
+    respond('json', ({ params }) => {
+      const appointment = db.appointments.find((row) => row.id === paramId(params));
+      return appointment ?? notFound('appointment');
+    }),
+  ),
 
   http.get(
     '*/appointments/:id/cancellation-policy',
@@ -33,6 +171,47 @@ export const appointmentHandlers = [
       const appointment = db.patientAppointments.find((row) => row.id === id);
       if (!appointment) return notFound('appointment');
       return db.cancellationPolicies[id] ?? DEFAULT_POLICY;
+    }),
+  ),
+
+  // ASSUMED atomic reschedule (docforum-core#55): claim the new slot and release
+  // the old one in one transaction, or leave the appointment untouched.
+  http.post(
+    '*/appointments/:id/reschedule',
+    respond('json', async ({ params, request }) => {
+      const id = paramId(params);
+      const appointment = db.patientAppointments.find((row) => row.id === id);
+      if (!appointment) return notFound('appointment');
+      if (appointment.status !== 'scheduled') {
+        return conflict('appointment is not scheduled, so it cannot be rescheduled');
+      }
+
+      const body = (await request.json().catch(() => ({}))) as { newSlotId?: string };
+      if (!body.newSlotId) return badRequest('newSlotId is required');
+      if (body.newSlotId === appointment.availabilitySlotId) {
+        return conflict('the new slot must differ from the current slot');
+      }
+      const cutoffMs = 120 * 60_000;
+      if (Date.now() >= Date.parse(appointment.availabilitySlot.startTime) - cutoffMs) {
+        return badRequest('appointments can only be rescheduled more than 2 hours before the start time');
+      }
+
+      const newSlot = openSlots(appointment.doctorProfileId).find(
+        (slot) => slot.id === body.newSlotId,
+      );
+      if (!newSlot) return conflict('the new slot is no longer available');
+
+      const updatedAt = new Date().toISOString();
+      const updated: PatientAppointment = {
+        ...appointment,
+        availabilitySlotId: newSlot.id,
+        availabilitySlot: { ...newSlot, status: 'booked', updatedAt },
+        updatedAt,
+      };
+      db.patientAppointments = db.patientAppointments.map((row) =>
+        row.id === id ? updated : row,
+      );
+      return updated;
     }),
   ),
 
