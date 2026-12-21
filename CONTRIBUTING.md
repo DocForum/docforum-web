@@ -193,6 +193,32 @@ of inventing local spinners and error paragraphs:
 - `QueryState` — picks skeleton / error / empty / content from a React Query
   result, so a screen never reimplements that decision.
 
+## 8. Dependency update PRs
+
+Dependabot (`.github/dependabot.yml`) opens npm update PRs every week, at most
+five at a time:
+
+- **`production`**: minor and patch updates to `dependencies`, in one PR.
+- **`dev-tooling`**: minor and patch updates to `devDependencies` (Vite,
+  Vitest, ESLint, Storybook, MSW and the rest), in one PR.
+- **Majors**: one PR per package, never grouped, so each breaking change
+  is reviewed on its own.
+
+Maintainers handle them like any other PR:
+
+- They run the same CI, including the malware scan and the bundle budget.
+  Don't merge one that fails; fix the code in the same PR, or close it and
+  open an issue.
+- They don't need a `changelog.d/` fragment or a `ROADMAP.md` change.
+- They don't update the visual baselines. If the visual job reports a diff,
+  refresh the baselines with the existing workflow after merging.
+- `@playwright/test` is ignored by Dependabot, because it has to match the
+  Playwright image pinned in `.github/workflows/ci.yml` and
+  `.github/workflows/visual-baselines.yml`
+  (`mcr.microsoft.com/playwright:vX.Y.Z-noble`). Bump it by hand: change the
+  version in `package.json` and both image tags to the same `X.Y.Z` in one
+  PR, run `npm install`, then refresh the visual baselines after merging.
+
 ## Found a bug instead?
 
 Use the [bug report template](.github/ISSUE_TEMPLATE/bug_report.md), not
