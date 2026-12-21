@@ -17,6 +17,7 @@ describe('LoginForm', () => {
     useAuthStore.setState({ accessToken: null, user: null });
     vi.mocked(authService.login).mockReset();
     vi.mocked(authService.verifyTwoFactor).mockReset();
+    vi.mocked(authService.getTwoFactorStatus).mockReset();
     vi.mocked(authService.setupTwoFactor).mockReset();
     vi.mocked(authService.enableTwoFactor).mockReset();
     vi.mocked(authService.isAuthSession).mockImplementation(
@@ -142,6 +143,50 @@ describe('LoginForm', () => {
     expect(useAuthStore.getState().accessToken).toBe('session-token');
     expect(localStorage.getItem('memory-only-mfa-token')).toBeNull();
     expect(sessionStorage.getItem('memory-only-mfa-token')).toBeNull();
+  });
+
+  it('warns once after signing in with a recovery code', async () => {
+    vi.mocked(authService.login).mockResolvedValue({
+      mfaRequired: true,
+      mfaToken: 'recovery-half-token',
+    });
+    vi.mocked(authService.verifyTwoFactor).mockResolvedValue({
+      user: {
+        id: 'u-3',
+        email: 'a@b.com',
+        role: 'patient',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+      accessToken: 'session-token',
+      recoveryCodeUsed: true,
+    });
+    vi.mocked(authService.getTwoFactorStatus).mockResolvedValue({
+      enabled: true,
+      unusedRecoveryCodes: 1,
+    });
+    const onSuccess = vi.fn();
+    const user = userEvent.setup();
+    render(<LoginForm onSuccess={onSuccess} />);
+
+    await user.type(screen.getByLabelText(/email/i), 'a@b.com');
+    await user.type(screen.getByLabelText(/password/i), 'password123');
+    await user.click(screen.getByRole('button', { name: /log in/i }));
+    await user.type(await screen.findByLabelText(/authenticator or recovery code/i), 'AAAAA-11111');
+    await user.click(screen.getByRole('button', { name: /verify and sign in/i }));
+
+    const warning = await screen.findByTestId('recovery-codes-warning');
+    expect(warning).toHaveTextContent('You signed in with a recovery code');
+    expect(warning).toHaveTextContent(/1 recovery code remains unused/);
+    expect(warning).toHaveTextContent(/turn two-factor authentication off and on again/i);
+    expect(authService.getTwoFactorStatus).toHaveBeenCalledWith('session-token');
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().accessToken).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
+    expect(useAuthStore.getState().accessToken).toBe('session-token');
   });
 
   it('returns to password sign-in when the MFA half-token expires', async () => {

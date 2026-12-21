@@ -14,6 +14,64 @@ import type { TwoFactorSetup, TwoFactorStatus } from '../../../types/models';
 import { useAuthStore } from '../../../store/auth-store';
 import { RecoveryCodeActions } from '../../auth/components/RecoveryCodeActions';
 import { useT } from '../../../i18n/useT';
+import styles from './TwoFactorSection.module.css';
+
+/**
+ * Warning shown when recovery codes are low (2 or fewer) or after a sign-in
+ * that spent one. The zero state is stronger and announced as an alert. The
+ * codes themselves are never shown here.
+ */
+export function RecoveryCodesWarning({
+  count,
+  variant = 'account',
+}: {
+  count: number | null;
+  variant?: 'account' | 'sign-in';
+}) {
+  const t = useT();
+  const empty = count !== null && count <= 0;
+  const used = variant === 'sign-in' && !empty;
+
+  const title = empty
+    ? t('accountSecurity.recoveryEmpty.title', 'No recovery codes left')
+    : used
+      ? t('accountSecurity.recoveryUsed.title', 'You signed in with a recovery code')
+      : t('accountSecurity.recoveryLow.title', 'Recovery codes are running out');
+
+  const body = empty
+    ? t(
+        'accountSecurity.recoveryEmpty.body',
+        'All 10 recovery codes have been used. If you lose access to your authenticator app, you could be locked out until an admin helps. To get 10 new codes, turn two-factor authentication off and on again.',
+      )
+    : used
+      ? count === null
+        ? t(
+            'accountSecurity.recoveryUsed.fallbackBody',
+            'Each recovery code works once. To get 10 new codes, turn two-factor authentication off and on again.',
+          )
+        : t(
+            'accountSecurity.recoveryUsed.body',
+            '{count, plural, one {# recovery code remains unused} other {# recovery codes remain unused}}. Each code works once. To get 10 new codes, turn two-factor authentication off and on again.',
+            { count },
+          )
+      : t(
+          'accountSecurity.recoveryLow.body',
+          'Only {count, plural, one {# recovery code remains unused} other {# recovery codes remain unused}}. Each code works once. To get 10 new codes, turn two-factor authentication off and on again.',
+          { count: count ?? 0 },
+        );
+
+  return (
+    <div
+      className={empty ? styles.warningCritical : styles.warning}
+      data-testid="recovery-codes-warning"
+      data-level={empty ? 'critical' : 'warning'}
+      role={empty ? 'alert' : 'status'}
+    >
+      <p className={styles.warningTitle}>{title}</p>
+      <p className={styles.warningBody}>{body}</p>
+    </div>
+  );
+}
 
 function errorCode(error: unknown): string | undefined {
   if (!(error instanceof ApiError) || typeof error.body !== 'object' || error.body === null) return undefined;
@@ -143,10 +201,13 @@ export function TwoFactorSection() {
           <p>
             {t(
               'accountSecurity.enabled',
-              'Two-factor authentication is on. {count} recovery codes remain unused.',
+              'Two-factor authentication is on. {count, plural, one {# recovery code remains unused} other {# recovery codes remain unused}}.',
               { count: status.unusedRecoveryCodes },
             )}
           </p>
+          {status.unusedRecoveryCodes <= 2 && (
+            <RecoveryCodesWarning count={status.unusedRecoveryCodes} />
+          )}
           {recoveryCodes ? (
             <>
               <p>{t('accountSecurity.saveCodes', 'Save these recovery codes now. They will only be shown in this session.')}</p>

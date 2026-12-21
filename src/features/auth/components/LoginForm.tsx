@@ -14,7 +14,14 @@ import { useT } from '../../../i18n/useT';
 import { useErrorMessage } from '../../../hooks/useErrorText';
 import { useLogin } from '../hooks/useLogin';
 import { RecoveryCodeActions } from './RecoveryCodeActions';
-import { enableTwoFactor, isAuthSession, setupTwoFactor, verifyTwoFactor } from '../../../services/auth-service';
+import {
+  enableTwoFactor,
+  getTwoFactorStatus,
+  isAuthSession,
+  setupTwoFactor,
+  verifyTwoFactor,
+} from '../../../services/auth-service';
+import { RecoveryCodesWarning } from '../../account/components/TwoFactorSection';
 import { useAuthStore } from '../../../store/auth-store';
 import { z } from 'zod';
 import { Link } from 'react-router-dom';
@@ -201,6 +208,12 @@ function MfaChallenge({
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // When the verify response says a recovery code was spent, hold the session
+  // for one screen so the warning is shown once, then finish signing in.
+  const [recoverySession, setRecoverySession] = useState<{
+    session: Awaited<ReturnType<typeof verifyTwoFactor>>;
+    remaining: number | null;
+  } | null>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -208,6 +221,16 @@ function MfaChallenge({
     setPending(true);
     try {
       const session = await verifyTwoFactor(token, normalizedCode(code));
+      if (session.recoveryCodeUsed) {
+        let remaining: number | null = null;
+        try {
+          remaining = (await getTwoFactorStatus(session.accessToken)).unusedRecoveryCodes;
+        } catch {
+          // Status is a follow-up nicety; the warning still shows without it.
+        }
+        setRecoverySession({ session, remaining });
+        return;
+      }
       setSession(session.user, session.accessToken, session.csrfToken);
       onSuccess?.();
     } catch (reason) {
@@ -229,6 +252,28 @@ function MfaChallenge({
   }
 
   const t = useT();
+  if (recoverySession) {
+    return (
+      <section>
+        <h2>{t('auth.twoFactor.signInTitle', 'Two-factor sign-in')}</h2>
+        <RecoveryCodesWarning count={recoverySession.remaining} variant="sign-in" />
+        <Button
+          type="button"
+          onClick={() => {
+            setSession(
+              recoverySession.session.user,
+              recoverySession.session.accessToken,
+              recoverySession.session.csrfToken,
+            );
+            setRecoverySession(null);
+            onSuccess?.();
+          }}
+        >
+          {t('accountSecurity.recoveryUsed.continue', 'Continue')}
+        </Button>
+      </section>
+    );
+  }
   return (
     <form onSubmit={submit} noValidate>
       <h2>{t('auth.twoFactor.signInTitle', 'Two-factor sign-in')}</h2>

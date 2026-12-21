@@ -7,12 +7,11 @@ use `example.test` addresses. CI uses
 rendering stable.
 
 - `journeys.spec.ts` checks interactions, role guards, a one-time MSW network
-  failure with React Query retry, cold-start latency, and exact payment
-  mutation counts. It exercises the implemented care thread and facility finder;
-  doctor search, booking, intake, appointment list and doctor order issuance
-  still have no corresponding screens in this repo. Those steps must be added
-  to the test when the W2/W3 product screens land. The 409 booking case cannot
-  be tested in the browser until the booking UI exists.
+  failure with React Query retry, cold-start latency, and exact mutation
+  counts. It covers symptom search through doctor profile, slot choice and
+  intake to the booked appointment in "My appointments", including recovery
+  when the chosen slot is taken (409), plus the reschedule/cancel and doctor
+  order-issuance journeys.
 - `accessibility.spec.ts` scans every concrete route in `routes.ts` in light
   and reduced motion modes. New axe findings fail. Known findings require an
   exact route, rule, target and a link to a tracking issue in
