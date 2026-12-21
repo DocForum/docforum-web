@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { init } from '@sentry/react';
-import { phiScrubber, phiBeforeBreadcrumb } from './utils/phi-scrubber';
+import { captureMessage, init } from '@sentry/react';
+import { startMonitoring } from './utils/monitoring';
 // Data router (issue #112): browser history by default, hash history when
 // VITE_USE_HASH_ROUTER=true (the GitHub Pages build) — see src/router.ts.
 import { RouterProvider } from 'react-router-dom';
@@ -70,16 +70,12 @@ async function boot(): Promise<void> {
   // The Pages preview ships without one, so monitoring is off by default.
   // Session replay is deliberately never integrated. All events pass through
   // phiScrubber before leaving the browser — see src/utils/phi-scrubber.ts.
-  const sentryDsn = import.meta.env.VITE_SENTRY_DSN;
-  if (sentryDsn) {
-    init({
-      dsn: sentryDsn,
-      beforeSend: phiScrubber,
-      beforeBreadcrumb: phiBeforeBreadcrumb,
-      // Error monitoring only — no performance tracing.
-      tracesSampleRate: 0,
-    });
-  }
+  // Every event carries the build's commit SHA as `release` and the deploy
+  // environment (issue #521); see src/utils/monitoring.ts.
+  // CSP violations are recorded too (issue #526): the CSP is a <meta> tag,
+  // which cannot report them itself, so a blocked origin would otherwise fail
+  // silently. Only the directive, disposition and blocked scheme+host are sent.
+  startMonitoring(import.meta.env, { init, captureMessage, target: document });
 
   // Silent re-auth on reload (issue #9). Deliberately NOT awaited before
   // render: a cold-started Render instance can take ~40s, and the route

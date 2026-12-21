@@ -3,6 +3,8 @@ import { http, HttpResponse } from 'msw';
 import { db } from '../db';
 import type { SentReferral } from '../../types/models';
 import { conflict, notFound, paramId, respond } from '../helpers';
+import { PATIENT_PROFILE_ID } from '../fixtures';
+import { GUARDIANSHIP_INACTIVE } from '../../services/error-catalogue';
 import type {
   ConsultationAddendum,
   ConsultationIssuedOrder,
@@ -14,6 +16,13 @@ import type {
 } from '../../types/models';
 
 export const consultationHandlers = [
+  // The patient's own referrals (issue #4) and one referral with its outcome
+  // (issue #527, core#307). Seeded rows belong to the demo patient; asking
+  // for another profile's referral is a 404, as it is not this caller's.
+  http.get(
+    '*/patients/me/referrals',
+    respond('json', () => ({ items: db.patientReferrals })),
+  ),
   // The received-referral inbox (issue #41) has no seeded rows, but the
   // Sent/Received tabs expose it in mock mode — answer with an empty cursor
   // page instead of letting the request fall through to the dev server.
@@ -194,6 +203,26 @@ export const consultationHandlers = [
       };
       db.consultationOrders.push(order);
       return order;
+    }),
+  ),
+  // Registered after `*/referrals/created`, so that literal path still wins.
+  http.get(
+    '*/referrals/:referralId',
+    respond('json', ({ params, request }) => {
+      const profileId = new URL(request.url).searchParams.get('patientProfileId');
+      if (profileId && profileId !== PATIENT_PROFILE_ID) {
+        const dependent = db.dependents.find((d) => d.id === profileId);
+        // A claimed account is no longer the guardian's to act for.
+        if (dependent?.handoverStatus === 'claimed') {
+          return HttpResponse.json(
+            { message: 'Mock API: guardianship inactive', code: GUARDIANSHIP_INACTIVE },
+            { status: 403 },
+          );
+        }
+        return notFound('referral');
+      }
+      const referral = db.patientReferrals.find((item) => item.id === paramId(params, 'referralId'));
+      return referral ?? notFound('referral');
     }),
   ),
 ];

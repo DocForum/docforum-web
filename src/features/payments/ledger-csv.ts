@@ -7,10 +7,26 @@
 // numbers stay exact and a re-import does not depend on the UI language.
 // Only order references appear — the ledger shows no patient details, and the
 // export must not introduce any.
+//
+// Since issue #524 the export downloads docforum-core's own file,
+// `GET /payments/facility/ledger.csv`, which streams every row of the filter
+// with fixed columns and formula escaping done on the server. The paged
+// builder below is kept only as the fallback for an older backend that
+// answers that route with `404`.
 import type { FacilityLedgerItem } from '../../types/models';
-import { getFacilityPayoutLedger, type FacilityLedgerFilters } from '../../services/payments-service';
+import {
+  downloadFacilityLedgerCsv,
+  getFacilityPayoutLedger,
+  type FacilityLedgerCsvFilter,
+  type FacilityLedgerFilters,
+} from '../../services/payments-service';
+import { ApiError } from '../../services/api-client';
 import type { CsvColumn } from '../../utils/csv';
-import { csvFilename, downloadCsv, toCsv } from '../../utils/csv';
+import { csvFilename, downloadBlob, downloadCsv, toCsv } from '../../utils/csv';
+
+/** File name prefix when a file has no server-given name (the fallback, or a
+ * server response without `Content-Disposition`). */
+export const LEDGER_CSV_FILENAME_PREFIX = 'docforum-facility-payout-ledger';
 
 /** Server page size while exporting. Larger than the table's 50 to keep the
  * number of round-trips down without asking for everything at once. */
@@ -97,5 +113,42 @@ export function ledgerToCsv(rows: FacilityLedgerItem[]): string {
 }
 
 export function downloadLedgerCsv(rows: FacilityLedgerItem[], now: Date = new Date()): void {
-  downloadCsv(csvFilename('docforum-facility-payout-ledger', now), ledgerToCsv(rows));
+  downloadCsv(csvFilename(LEDGER_CSV_FILENAME_PREFIX, now), ledgerToCsv(rows));
+}
+
+export interface ExportLedgerCsvOptions extends LedgerExportOptions {
+  /** Called once if the server has no CSV route and the export switches to
+   * the paged builder, so the progress line can change to a row count.
+   * `onProgress` is only called after this. */
+  onFallback?: () => void;
+}
+
+/** Which builder produced the downloaded file. */
+export type LedgerCsvSource = 'server' | 'client';
+
+/**
+ * Export the whole filtered ledger as a CSV download. Uses the server's file
+ * and name; falls back to the paged builder only when the CSV route answers
+ * `404`. Any other failure, or a cancel, throws and downloads nothing.
+ */
+export async function exportLedgerCsv(
+  accessToken: string,
+  filter: FacilityLedgerCsvFilter,
+  options: ExportLedgerCsvOptions = {},
+): Promise<LedgerCsvSource> {
+  const { signal, onFallback } = options;
+  try {
+    const file = await downloadFacilityLedgerCsv(accessToken, filter, signal);
+    signal?.throwIfAborted();
+    downloadBlob(file.filename ?? csvFilename(LEDGER_CSV_FILENAME_PREFIX), file.blob);
+    return 'server';
+  } catch (error) {
+    if (!(error instanceof ApiError && error.status === 404) || signal?.aborted) throw error;
+  }
+
+  onFallback?.();
+  const rows = await fetchLedgerForFilter(accessToken, filter, options);
+  signal?.throwIfAborted();
+  downloadLedgerCsv(rows);
+  return 'client';
 }
