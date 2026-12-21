@@ -1391,7 +1391,7 @@ Closes [#115](https://github.com/DocForum/docforum-web/issues/115).
 
 ### Error monitoring (issue #100)
 
-- **SDK:** `@sentry/react` (browser SDK), initialized by `startMonitoring()` in `src/utils/monitoring.ts`, called from `src/main.tsx`.
+- **SDK:** `@sentry/react` (browser SDK), initialized by `startMonitoring()` in `src/utils/monitoring.ts`, called from the lazy `src/observability/sentry.ts` chunk that `src/main.tsx` loads through `loadErrorMonitoring()` (issue #468).
 - **Default off:** initialization is guarded by `monitoringInitOptions()`, which returns `null` without `VITE_SENTRY_DSN`; without a DSN the SDK is never loaded and no events are captured. The Pages preview ships without `VITE_SENTRY_DSN`, so monitoring is off by default there (and in local dev unless explicitly configured).
 - **Session replay:** deliberately never integrated — the Replay integration is not imported or initialized.
 - **Scrubber:** `src/utils/phi-scrubber.ts` runs as Sentry's `beforeSend` and `beforeBreadcrumb`. It is a pure function, unit-tested in `src/utils/phi-scrubber.test.ts` against a sample event containing intake text and other PHI patterns.
