@@ -8,34 +8,9 @@
 // the browser language back (`resetToBrowserLocale`). Persisting a switch
 // needs a docforum-core endpoint that does not exist yet.
 import { create } from 'zustand';
-import { isLocale, resolveLocale, type Locale } from '../i18n/locales';
+import { resolveLocale, type Locale } from '../i18n/locales';
 import { directionFor, type AppLocale } from '../i18n/format';
-
-// The person's own language choice is kept in localStorage so a reload does
-// not drop it back to the browser language before docforum-core exposes a
-// server-side locale preference (issue #492).
-export const LOCALE_STORAGE_KEY = 'docforum-locale';
-
-function readStoredLocale(): Locale | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
-    return isLocale(stored) ? stored : null;
-  } catch {
-    // Storage can be unavailable (private mode / blocked cookies).
-    return null;
-  }
-}
-
-function storeLocale(locale: Locale | null): void {
-  if (typeof window === 'undefined') return;
-  try {
-    if (locale === null) window.localStorage.removeItem(LOCALE_STORAGE_KEY);
-    else window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
-  } catch {
-    // Preference stays session-only when storage is unavailable.
-  }
-}
+import { readStoredLocale, storeLocale } from '../i18n/locale-preference';
 
 // Normalize the patient locale to an AppLocale for formatting consistency
 function patientLocaleToAppLocale(locale: Locale): AppLocale {
