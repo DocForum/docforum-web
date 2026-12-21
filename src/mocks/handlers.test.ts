@@ -370,6 +370,32 @@ describe('dependents', () => {
     expect(created.fullName).toBe('Seventeen (fake)');
   });
 
+  describe('patient booking (issues #2/#488)', () => {
+    it('saves intake, books an open slot and rejects a taken slot with 409', async () => {
+      const slots = await appointmentsService.getOpenSlots('doc-demo-derm-1');
+      expect(slots.length).toBeGreaterThan(1);
+      const intake = await appointmentsService.createIntake(
+        { symptoms: [{ symptom: 'Cough (fake)', duration: '3 days', severity: 'mild' }] },
+        MOCK_ACCESS_TOKEN,
+      );
+      expect(intake.symptoms).toHaveLength(1);
+      const booked = await appointmentsService.bookAppointment(
+        { availabilitySlotId: slots[0].id, patientProfileId: PATIENT_PROFILE_ID },
+        MOCK_ACCESS_TOKEN,
+      );
+      expect(booked).toMatchObject({ status: 'scheduled', availabilitySlotId: slots[0].id });
+      const mine = await appointmentsService.listMyAppointments(MOCK_ACCESS_TOKEN);
+      expect(mine.find((row) => row.id === booked.id)).toMatchObject({
+        status: 'scheduled',
+        availabilitySlot: { id: slots[0].id, status: 'booked' },
+        intake: { symptoms: ['Cough (fake) · 3 days · mild'] },
+      });
+      await expect(
+        appointmentsService.bookAppointment({ availabilitySlotId: slots[0].id }, MOCK_ACCESS_TOKEN),
+      ).rejects.toMatchObject({ status: 409 });
+    });
+  });
+
   describe('follow-up requests (issue #31)', () => {
     it('lists open and expired requests and books a matching slot once', async () => {
       const requests = await followUpsService.listMyFollowUps(MOCK_ACCESS_TOKEN);

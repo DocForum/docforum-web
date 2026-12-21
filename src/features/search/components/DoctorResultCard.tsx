@@ -1,4 +1,5 @@
 import { useIntl } from 'react-intl';
+import { Link } from 'react-router-dom';
 import { useT } from '../../../i18n/useT';
 import type { DoctorSearchResult } from '../../../types/models';
 import { JoinWaitlistDialog } from '../../waitlist/components/JoinWaitlistDialog';
@@ -41,6 +42,9 @@ export function DoctorResultCard({ doctor }: DoctorResultCardProps) {
           : ''}
       </p>
       <div className={styles.doctorActions}>
+        <Link className={styles.profileLink} to={`/doctors/${doctor.id}`}>
+          View profile &amp; availability
+        </Link>
         <JoinWaitlistDialog
           doctor={{ id: doctor.id, name: doctor.fullName }}
           specialty={
