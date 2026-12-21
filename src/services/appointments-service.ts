@@ -117,6 +117,8 @@ export function getCancellationPolicy(
 }
 
 /** ASSUMED (docforum-core#56). Cancels the patient's own appointment.
+ * Real but different at docforum-core@584634c (issue #525): core serves
+ * `PATCH /appointments/:appointmentId/cancel`; tracked by #499.
  *   200/201 → the cancelled appointment, including what the backend decided
  *   409     → the appointment changed since it was loaded (`expectedUpdatedAt`)
  *   422     → the backend rejected the cancellation under its policy */

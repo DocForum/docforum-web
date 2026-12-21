@@ -55,6 +55,9 @@ const MessageThreadPage = lazy(() =>
 // The order detail page is only needed on one nested route. Loading it lazily
 // keeps its payment panel and fulfilment components out of the dashboard
 // chunk now that the duplicate top-level route no longer splits it (#222).
+const PatientReferralDetailPage = lazy(() =>
+  import('./PatientReferralDetailPage').then((module) => ({ default: module.PatientReferralDetailPage })),
+);
 const OrderDetailPage = lazy(() =>
   import('./OrderDetailPage').then((module) => ({ default: module.OrderDetailPage })),
 );
@@ -154,6 +157,7 @@ export function PatientDashboardPage() {
         <Route path="appointments" element={<AppointmentsPage />} />
         <Route path="dependents" element={<DependentsPage />} />
         <Route path="referrals" element={<PatientReferralsPage />} />
+        <Route path="referrals/:referralId" element={<PatientReferralDetailPage />} />
         <Route path="waitlist" element={<WaitlistPage />} />
         <Route path="health" element={<HealthProfilePage />} />
         <Route path="facilities" element={<FacilityFinderPage />} />

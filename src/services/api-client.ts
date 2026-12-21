@@ -306,7 +306,7 @@ async function withRetry<T>(
   throw lastError;
 }
 
-type ParseMode = 'json' | 'blob';
+type ParseMode = 'json' | 'blob' | 'file';
 
 interface InflightEntry {
   controller: AbortController;
@@ -447,6 +447,13 @@ async function parseResponse<T>(response: Response, parse: ParseMode): Promise<T
   if (!response.ok) await throwForResponse(response);
   markApiReachable();
   if (parse === 'blob') return (await response.blob()) as T;
+  if (parse === 'file') {
+    const file: DownloadedFile = {
+      blob: await response.blob(),
+      filename: filenameFromContentDisposition(response.headers.get('content-disposition')),
+    };
+    return file as T;
+  }
   if (response.status === 204) return undefined as T;
   return (await readJsonPayload(response)) as T;
 }
@@ -679,6 +686,49 @@ export function apiFetchBlob(path: string, options: RequestOptions = {}): Promis
     method === 'GET'
       ? executeDeduped<Blob>(path, attemptOptions, 'blob')
       : executeOnce<Blob>(path, attemptOptions, 'blob'),
+  );
+}
+
+/** A downloaded file and the name the server gave it, if any. */
+export interface DownloadedFile {
+  blob: Blob;
+  /** From `Content-Disposition`; `null` when the server named none. */
+  filename: string | null;
+}
+
+/**
+ * The file name in a `Content-Disposition` header, preferring the RFC 5987
+ * `filename*` form. Only the base name is kept: a path in it is dropped, so
+ * the server can never choose a directory.
+ */
+export function filenameFromContentDisposition(header: string | null): string | null {
+  if (!header) return null;
+  let name: string | null = null;
+  const extended = /filename\*\s*=\s*(?:utf-8)?''([^;]+)/i.exec(header);
+  if (extended) {
+    try {
+      name = decodeURIComponent(extended[1].trim().replace(/^"|"$/g, ''));
+    } catch {
+      name = null;
+    }
+  }
+  if (!name) {
+    const plain = /filename\s*=\s*(?:"([^"]*)"|([^;]+))/i.exec(header);
+    if (plain) name = (plain[1] ?? plain[2]).trim();
+  }
+  if (!name) return null;
+  const base = name.split(/[\\/]/).pop()?.trim() ?? '';
+  return base && base !== '.' && base !== '..' ? base : null;
+}
+
+/** Like `apiFetchBlob`, but also returns the server's file name, for
+ * downloads that should be saved under it. */
+export function apiFetchFile(path: string, options: RequestOptions = {}): Promise<DownloadedFile> {
+  const method = options.method ?? 'GET';
+  return withAuthRetry(options, (attemptOptions) =>
+    method === 'GET'
+      ? executeDeduped<DownloadedFile>(path, attemptOptions, 'file')
+      : executeOnce<DownloadedFile>(path, attemptOptions, 'file'),
   );
 }
 

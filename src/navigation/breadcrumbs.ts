@@ -137,6 +137,13 @@ export const BREADCRUMB_ROUTES: BreadcrumbRoute[] = [
     roles: ['patient'],
   },
   {
+    pattern: 'patient/referrals/:referralId',
+    label: 'Referral details',
+    messageId: 'breadcrumb.referralDetails',
+    parent: 'patient/referrals',
+    roles: ['patient'],
+  },
+  {
     pattern: 'patient/waitlist',
     label: 'Waitlist',
     messageId: 'breadcrumb.waitlist',
