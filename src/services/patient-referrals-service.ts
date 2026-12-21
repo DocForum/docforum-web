@@ -1,8 +1,9 @@
 // Patient-facing referral calls (issue #4).
 //
-// ASSUMED contract — docforum-core's referral accept/decline endpoints (its
-// issues #5–#8) are not merged yet. See ARCHITECTURE_ESSENTIALS.md "Known
-// assumptions". Per PRD OQ-3 a referral is never auto-booked: nothing here
+// Real but different at docforum-core@584634c (issue #525): core lists a patient's
+// referrals at `GET /referrals/mine` → `{referrals, groupedByConsultation}`,
+// and accept needs `{availabilitySlotId}`; both tracked by #498. Decline
+// matches. See ARCHITECTURE_ESSENTIALS.md "Known assumptions". Per PRD OQ-3 a referral is never auto-booked: nothing here
 // creates an appointment implicitly, and accepting is the only call that
 // produces one.
 //

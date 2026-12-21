@@ -7,8 +7,10 @@
 // no "fetch the original consultation notes" call here, and #41's review
 // criterion is that no live-notes endpoint is substituted for the snapshot.
 //
-// Assumed contract (docforum-core#5/#7 not landed yet) — see
-// ARCHITECTURE_ESSENTIALS.md "Known assumptions":
+// Checked at docforum-core@584634c (issue #525): `GET /referrals/:id` is real
+// (docforum-core#307); the inbox is real as `GET /referrals/incoming`
+// (tracked by #413), not the path below. See ARCHITECTURE_ESSENTIALS.md
+// "Known assumptions":
 //   GET /doctors/me/referrals?status=&cursor=&limit=20 -> CursorPage<ReferralSummary>
 //   GET /referrals/:id -> ReferralDetail (403/404 when reassigned to another specialist)
 import { apiFetch } from './api-client';

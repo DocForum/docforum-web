@@ -42,8 +42,9 @@ export function listAuditEvents(
   return apiFetch<CursorPage<AuditEvent>>(`/admin/audit-events${toSearch(query)}`, { accessToken, signal });
 }
 
-/** Assumed contract (docforum-core#45 not landed): same filters and page
- * envelope as audit events. */
+/** `GET /admin/access-logs` is now in core's OpenAPI (checked at
+ * docforum-core@584634c, issue #525). Its filters and page envelope are still assumed to
+ * match audit events. */
 export function listAccessLogs(
   query: AuditQuery,
   accessToken: string,
