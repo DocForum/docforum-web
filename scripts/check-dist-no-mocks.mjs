@@ -17,6 +17,8 @@ const FORBIDDEN_MARKERS = [
   'setupWorker', // msw/browser entry
   'preview-token', // the old production `?previewRole=` fake session
   'previewRole', // mock-only role preview parameter (mocks/roles.ts)
+  'TanstackQueryDevtools', // @tanstack/react-query-devtools (issue #476)
+  'tsqd-style-devtools-btn', // @tanstack/query-devtools stylesheet (issue #476)
 ];
 
 // Markers whose fixture already ships today. They are reported as warnings
@@ -56,8 +58,9 @@ for (const file of walk(DIST)) {
 
 if (leaked) {
   console.error(
-    '\nMock-mode code leaked into the production bundle. Ensure src/mocks/** is only ' +
-      'imported behind the `import.meta.env.DEV && VITE_ENABLE_MOCKS` guard in src/main.tsx.',
+    '\nDev-only code leaked into the production bundle. Ensure src/mocks/** is only ' +
+      'imported behind the `import.meta.env.DEV && VITE_ENABLE_MOCKS` guard and ' +
+      'src/devtools/** is only imported behind the `import.meta.env.DEV` guard in src/main.tsx.',
   );
   process.exit(1);
 }
@@ -66,4 +69,4 @@ for (const marker of knownSeen) {
   console.warn(`! known fixture still shipped (#299): ${JSON.stringify(marker)}`);
 }
 
-console.log(`✓ no new mock code in production bundle (${scanned} files scanned)`);
+console.log(`✓ no new mock or devtools code in production bundle (${scanned} files scanned)`);
