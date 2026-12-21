@@ -34,6 +34,12 @@ export interface PatientReferral extends Referral {
   /** The patient's own copy of the referring doctor's note, so they can see
    * what the referral is about before deciding. */
   referralNote?: string | null;
+  /** When an `expired` referral lapsed, and why (issue #527, core#307). */
+  expiredAt?: string | null;
+  expiredReason?: string | null;
+  /** The referring doctor's own words for withdrawing a `cancelled`
+   * referral. Free text: render it as plain text, never as markup. */
+  cancelledReason?: string | null;
 }
 
 export interface PatientReferralList {

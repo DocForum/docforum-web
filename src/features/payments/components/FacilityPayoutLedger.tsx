@@ -13,7 +13,7 @@ import { formatDateTime } from '../../../i18n/time-zone';
 import { ApiError } from '../../../services/api-client';
 import { formatStroops } from '../../../services/payments-service';
 import { transactionUrl } from '../explorer';
-import { fetchLedgerForFilter, downloadLedgerCsv } from '../ledger-csv';
+import { exportLedgerCsv } from '../ledger-csv';
 import { useFacilityLedger } from '../hooks/useFacilityLedger';
 import { useAuthStore } from '../../../store/auth-store';
 import type {
@@ -154,12 +154,16 @@ export function FacilityPayoutLedger({ facilityId = 'fac-main' }: FacilityPayout
   const items = data?.items ?? [];
   const totals = data?.totals ?? [];
 
-  // CSV export (issue #278): the whole filtered ledger, not just this page.
-  // Nothing is downloaded until every page has arrived, so a cancelled or
+  // CSV export (issues #278, #524): the whole filtered ledger, not just this
+  // page. The server builds the file; its size is unknown until it arrives,
+  // so progress is indeterminate. Only an older backend without the CSV route
+  // falls back to paging here, which can count rows as they load. Either way
+  // nothing is downloaded until the whole file is in, so a cancelled or
   // failed export can never leave a partial file that looks complete.
   const accessToken = useAuthStore((state) => state.accessToken);
   const [exporting, setExporting] = useState(false);
   const [exportedRows, setExportedRows] = useState(0);
+  const [exportPaging, setExportPaging] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const exportController = useRef<AbortController | null>(null);
 
@@ -173,19 +177,22 @@ export function FacilityPayoutLedger({ facilityId = 'fac-main' }: FacilityPayout
     exportController.current = controller;
     setExporting(true);
     setExportedRows(0);
+    setExportPaging(false);
     setExportError(null);
     try {
-      const rows = await fetchLedgerForFilter(
+      await exportLedgerCsv(
         accessToken,
         { status: filterValues.status || undefined, from: filterValues.from || undefined, to: filterValues.to || undefined },
         {
           signal: controller.signal,
+          onFallback: () => {
+            if (!controller.signal.aborted) setExportPaging(true);
+          },
           onProgress: (count) => {
             if (!controller.signal.aborted) setExportedRows(count);
           },
         },
       );
-      downloadLedgerCsv(rows);
     } catch {
       // A cancel is a normal outcome, not a failure to report.
       if (!controller.signal.aborted) {
@@ -329,7 +336,13 @@ export function FacilityPayoutLedger({ facilityId = 'fac-main' }: FacilityPayout
 
       {exporting ? (
         <p className={styles.exportStatus} role="status" aria-live="polite">
-          Exporting every page of this filter… {exportedRows} {exportedRows === 1 ? 'row' : 'rows'} loaded
+          {exportPaging ? (
+            <>
+              Exporting every page of this filter… {exportedRows} {exportedRows === 1 ? 'row' : 'rows'} loaded
+            </>
+          ) : (
+            'Preparing your file…'
+          )}
         </p>
       ) : null}
 
