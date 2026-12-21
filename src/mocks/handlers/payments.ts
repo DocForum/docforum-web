@@ -35,7 +35,84 @@ function addStroops(current: string, value: string): string {
 
 const LEDGER_QUERY_PARAMS = new Set(['status', 'from', 'to', 'cursor', 'limit']);
 
+/** The CSV route takes the filters only; it rejects `limit` and `cursor`. */
+const LEDGER_CSV_QUERY_PARAMS = new Set(['status', 'from', 'to']);
+
+/** The signed-in facility's intents matching a ledger filter, newest first. */
+function facilityLedgerIntents(status: string | null, from: string | null, to: string | null): PaymentIntent[] {
+  const fromIso = from && from.length === 10 ? `${from}T00:00:00.000Z` : from;
+  const toIso = to && to.length === 10 ? `${to}T23:59:59.999Z` : to;
+  return db.paymentIntents
+    .filter((intent) => intent.facilityId === FACILITY_ID)
+    .filter((intent) => !status || ledgerStatus(intent) === status)
+    .filter((intent) => !fromIso || intent.createdAt >= fromIso)
+    .filter((intent) => !toIso || intent.createdAt <= toIso)
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+}
+
+/** Stellar assets the mock uses both have 7 decimal places. */
+function stroopsToDecimal(stroops: string): string {
+  const value = BigInt(stroops);
+  const negative = value < 0n;
+  const abs = negative ? -value : value;
+  const whole = abs / 10_000_000n;
+  const fraction = (abs % 10_000_000n).toString().padStart(7, '0');
+  return `${negative ? '-' : ''}${whole}.${fraction}`;
+}
+
+/** Same rule as the server: a cell a spreadsheet would read as a formula is
+ * prefixed with `'`, and any cell with a comma, quote or newline is quoted. */
+function serverCsvCell(value: string | null): string {
+  let cell = value ?? '';
+  if (/^[=+\-@\t\r]/.test(cell)) cell = `'${cell}`;
+  return /[",\r\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell;
+}
+
+const LEDGER_CSV_HEADER = 'date,intent_id,status,asset,amount_smallest_unit,amount,transaction_hash';
+
 export const paymentsHandlers = [
+  // Facility ledger as a file (issue #524): docforum-core's
+  // `GET /payments/facility/ledger.csv` (core#329). Every row of the filter,
+  // fixed columns, formula escaping done here as the server does.
+  http.get(
+    '*/payments/facility/ledger.csv',
+    respond('json', ({ request }) => {
+      const { scenario } = useMockStore.getState();
+      if (scenario === 'wallet_missing') return payoutBlocked(FACILITY_WALLET_NOT_LINKED);
+      if (scenario === 'trustline_missing') return payoutBlocked(PAYEE_TRUSTLINE_MISSING);
+
+      const url = new URL(request.url);
+      for (const key of url.searchParams.keys()) {
+        if (!LEDGER_CSV_QUERY_PARAMS.has(key)) return badRequest(`unknown query parameter "${key}"`);
+      }
+      const status = url.searchParams.get('status');
+      if (status && !LEDGER_STATUSES.includes(status as FacilityLedgerStatus)) {
+        return badRequest(`unknown status "${status}"`);
+      }
+
+      const lines = facilityLedgerIntents(status, url.searchParams.get('from'), url.searchParams.get('to')).map(
+        (intent) =>
+          [
+            intent.createdAt,
+            intent.id,
+            ledgerStatus(intent),
+            intent.orderType === 'lab_order' ? 'USDC' : 'XLM',
+            intent.amountStroops,
+            stroopsToDecimal(intent.amountStroops),
+            intent.stellarTxHash,
+          ]
+            .map(serverCsvCell)
+            .join(','),
+      );
+      const body = [LEDGER_CSV_HEADER, ...lines].join('\r\n') + '\r\n';
+      return new HttpResponse(body, {
+        headers: {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="facility-ledger-mock.csv"',
+        },
+      });
+    }),
+  ),
   // Facility payout ledger (issue #271) — the real
   // `GET /payments/facility/ledger`, scoped to the signed-in facility.
   // Server-side status/date filtering, cursor pagination and totals.
@@ -67,17 +144,7 @@ export const paymentsHandlers = [
         return badRequest('limit must be an integer between 1 and 100');
       }
 
-      const from = url.searchParams.get('from');
-      const fromIso = from && from.length === 10 ? `${from}T00:00:00.000Z` : from;
-      const to = url.searchParams.get('to');
-      const toIso = to && to.length === 10 ? `${to}T23:59:59.999Z` : to;
-
-      const filtered = db.paymentIntents
-        .filter((intent) => intent.facilityId === FACILITY_ID)
-        .filter((intent) => !status || ledgerStatus(intent) === status)
-        .filter((intent) => !fromIso || intent.createdAt >= fromIso)
-        .filter((intent) => !toIso || intent.createdAt <= toIso)
-        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+      const filtered = facilityLedgerIntents(status, url.searchParams.get('from'), url.searchParams.get('to'));
 
       const cursor = url.searchParams.get('cursor');
       let start = 0;
