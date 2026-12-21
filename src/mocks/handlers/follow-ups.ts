@@ -3,14 +3,14 @@ import type { AvailabilitySlot, FollowUpRequest, PatientAppointment } from '../.
 import { db } from '../db';
 import { conflict, notFound, paramId, respond } from '../helpers';
 
-function openSlots(doctorProfileId: string): AvailabilitySlot[] {
+export function openSlots(doctorProfileId: string): AvailabilitySlot[] {
   const startTime = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
   startTime.setMinutes(0, 0, 0);
   startTime.setHours(startTime.getHours() + 1);
   return [0, 1, 2].map((offset) => {
     const start = new Date(startTime.getTime() + offset * 24 * 60 * 60 * 1000);
     return {
-      id: `slot-follow-up-${offset + 1}`,
+      id: `slot-${doctorProfileId}-open-${offset + 1}`,
       doctorProfileId,
       status: 'open',
       startTime: start.toISOString(),
@@ -25,8 +25,14 @@ export const followUpHandlers = [
   http.get(
     '*/follow-ups/mine',
     respond('json', ({ request }) => {
-      const status = new URL(request.url).searchParams.get('status');
-      return db.followUps.filter((followUp) => !status || followUp.status === status);
+      const url = new URL(request.url);
+      const status = url.searchParams.get('status');
+      const profileId = url.searchParams.get('patientProfileId');
+      return db.followUps.filter(
+        (followUp) =>
+          (!status || followUp.status === status) &&
+          (!profileId || followUp.patientProfileId === profileId),
+      );
     }),
   ),
   http.get(

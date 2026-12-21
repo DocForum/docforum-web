@@ -55,6 +55,10 @@ export interface SpecialtyClaim {
   specialty: Specialty;
   /** Always `pending` while in the queue — decided claims leave it. */
   status: VerificationStatus;
+  /** Real queue field: seconds since the claim entered the queue. */
+  queueAgeSeconds?: number;
+  /** Real queue field: deactivated doctors cannot be approved. */
+  isDeactivated?: boolean;
   /** Null when the doctor attached nothing — approving then is a judgement
    * call the UI must not hide. */
   credential: SpecialtyClaimCredential | null;
@@ -72,10 +76,10 @@ export type ClaimDecision = 'approve' | 'reject';
 
 export interface ReviewSpecialtyClaimInput {
   decision: ClaimDecision;
-  /** Required for `reject`: what the doctor must fix or resubmit — the
-   * doctor sees it. Optional note for `approve`. */
+  /** Required for `reject` (up to 200 characters): what the doctor must fix
+   * or resubmit — the doctor sees it. Optional note for `approve`. */
   reason: string | null;
-  /** The `updatedAt` the admin saw — lets docforum-core answer `409` if
-   * someone else reviewed the claim in the meantime. */
+  /** Kept for callers that show the record they looked at; the real PATCH
+   * sends only `{ status, rejectionReason? }`. */
   expectedUpdatedAt: string;
 }

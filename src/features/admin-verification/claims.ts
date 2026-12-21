@@ -1,46 +1,20 @@
-// Pure helpers for the per-specialty claims queue (issue #65): filters,
-// age maths, and grouping flat claim rows by doctor.
+// Pure helpers for the per-specialty claims queue (issue #65, real queue
+// since #484): filtering by specialty and grouping callback rows by doctor.
 import { englishTranslator } from '../../i18n/englishTranslator';
 import type { Translator } from '../../i18n/useT';
-import type { ClaimAge } from '../../services/admin-verification-service';
 import type { Specialty, SpecialtyClaim } from '../../types/models';
-
-export const CLAIM_AGES: { value: ClaimAge }[] = [
-  { value: '24h' },
-  { value: '72h' },
-  { value: '168h' },
-];
-
-const CLAIM_AGE_COPY: Record<ClaimAge, string> = {
-  '24h': '1 day',
-  '72h': '3 days',
-  '168h': '7 days',
-};
-
-/** Age threshold label for the claims filter, in the active language. */
-export function claimAgeLabel(age: ClaimAge, t: Translator = englishTranslator): string {
-  return t(`adminVerification.claimAge.${age}`, CLAIM_AGE_COPY[age]);
-}
 
 export const ALL_SPECIALTIES = '';
 
 export interface QueueFilters {
   /** `''` means every specialty. */
   specialtyId: string;
-  /** `null` means any age — every pending claim counts, new ones included. */
-  olderThan: ClaimAge | null;
-}
-
-function isClaimAge(value: string | null): value is ClaimAge {
-  return value !== null && CLAIM_AGES.some((age) => age.value === value);
 }
 
 /** Anything unrecognised in a hand-edited link falls back to the default. */
 export function parseQueueSearch(params: URLSearchParams): QueueFilters {
-  const olderThan = params.get('olderThan');
   return {
     specialtyId: params.get('specialtyId')?.trim() ?? ALL_SPECIALTIES,
-    olderThan: isClaimAge(olderThan) ? olderThan : null,
   };
 }
 
@@ -48,7 +22,6 @@ export function parseQueueSearch(params: URLSearchParams): QueueFilters {
 export function toQueueSearch(filters: QueueFilters): URLSearchParams {
   const params = new URLSearchParams();
   if (filters.specialtyId) params.set('specialtyId', filters.specialtyId);
-  if (filters.olderThan) params.set('olderThan', filters.olderThan);
   return params;
 }
 
@@ -59,6 +32,14 @@ export function hoursSince(since: string, now: number): number | null {
   const start = Date.parse(since);
   if (Number.isNaN(start)) return null;
   return Math.max(0, Math.floor((now - start) / HOUR_MS));
+}
+
+/** Whole hours of queue age: prefer core's `queueAgeSeconds` when present. */
+export function claimAgeHours(claim: Pick<SpecialtyClaim, 'queueAgeSeconds' | 'createdAt'>, now: number): number | null {
+  if (typeof claim.queueAgeSeconds === 'number' && Number.isFinite(claim.queueAgeSeconds)) {
+    return Math.max(0, Math.floor(claim.queueAgeSeconds / 3600));
+  }
+  return hoursSince(claim.createdAt, now);
 }
 
 export function formatAge(hours: number, t: Translator = englishTranslator): string {
@@ -72,15 +53,9 @@ export function formatAge(hours: number, t: Translator = englishTranslator): str
     : t('adminVerification.age.days', '{days, plural, one {# day} other {# days}}', { days });
 }
 
-/** Oldest claims first — the backend should already send them that way, but
- * the console promises "oldest first" across every page loaded so far. */
-export function sortClaims(claims: SpecialtyClaim[]): SpecialtyClaim[] {
-  return [...claims].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
-}
-
 /** Flat per-pair rows as docforum-core sends them, grouped per doctor so an
- * admin reviews a doctor's claims together (the issue's grouping rule). A
- * doctor's rank is their *oldest* claim — longest-waiting first overall. */
+ * admin reviews a doctor's claims together. Core sends oldest first and the
+ * console keeps that server order across pages — it never re-sorts. */
 export interface DoctorClaims {
   doctorId: string;
   doctorName: string;
@@ -90,7 +65,7 @@ export interface DoctorClaims {
 
 export function groupClaimsByDoctor(claims: SpecialtyClaim[]): DoctorClaims[] {
   const groups = new Map<string, DoctorClaims>();
-  for (const claim of sortClaims(claims)) {
+  for (const claim of claims) {
     const group = groups.get(claim.doctorId);
     if (group) group.claims.push(claim);
     else
@@ -101,9 +76,7 @@ export function groupClaimsByDoctor(claims: SpecialtyClaim[]): DoctorClaims[] {
         oldestClaimAt: claim.createdAt,
       });
   }
-  return [...groups.values()].sort(
-    (a, b) => Date.parse(a.oldestClaimAt) - Date.parse(b.oldestClaimAt),
-  );
+  return [...groups.values()];
 }
 
 /** Specialty options for the filter dropdown: every specialty in the loaded
