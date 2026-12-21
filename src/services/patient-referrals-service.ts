@@ -7,6 +7,7 @@
 // produces one.
 //
 //   GET  /patients/me/referrals          -> PatientReferralList
+//   GET  /referrals/:id                  -> PatientReferral (real: core#307)
 //   POST /referrals/:id/accept           -> AcceptReferralResult
 //   POST /referrals/:id/decline          -> DeclineReferralResult
 //
@@ -17,6 +18,7 @@ import { apiFetch } from './api-client';
 import type {
   AcceptReferralResult,
   DeclineReferralResult,
+  PatientReferral,
   PatientReferralList,
 } from '../types/models';
 
@@ -25,6 +27,26 @@ export function listMyReferrals(
   signal?: AbortSignal,
 ): Promise<PatientReferralList> {
   return apiFetch<PatientReferralList>('/patients/me/referrals', { accessToken, signal });
+}
+
+/**
+ * One referral with its outcome (issue #527): docforum-core's
+ * `GET /referrals/:referralId` (core#307), including `expiredAt`,
+ * `expiredReason`, `cancelledReason` and `resultingAppointmentId`. A guardian
+ * acting for a dependent passes the dependent's `patientProfileId`; `403
+ * GUARDIANSHIP_INACTIVE` means that guardianship has been handed over.
+ */
+export function getReferral(
+  referralId: string,
+  accessToken: string,
+  patientProfileId?: string,
+  signal?: AbortSignal,
+): Promise<PatientReferral> {
+  const query = patientProfileId ? `?patientProfileId=${encodeURIComponent(patientProfileId)}` : '';
+  return apiFetch<PatientReferral>(`/referrals/${encodeURIComponent(referralId)}${query}`, {
+    accessToken,
+    signal,
+  });
 }
 
 export function acceptReferral(
