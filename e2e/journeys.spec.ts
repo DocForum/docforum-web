@@ -851,3 +851,89 @@ test('guardian acts for a dependent and the switch scopes every screen', async (
   await expect(page.locator('a[href*="ord-demo-rx-102"]')).toBeVisible();
   await expect(page.getByText('Demo Child Paracetamol 120mg (fake)')).toHaveCount(0);
 });
+
+test('patient resets a forgotten password and signs in with the new one', async ({ page, visit }) => {
+  await visit('/patient');
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+
+  // Request a reset from the public forgot-password screen.
+  await page.getByRole('link', { name: 'Forgot password?' }).click();
+  await expect(page.getByRole('heading', { name: 'Forgot password?' })).toBeVisible();
+  await page.getByLabel('Email').fill('pat.placeholder@example.test');
+  await page.getByRole('button', { name: 'Send reset link' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'If an account exists for that email' }),
+  ).toBeVisible();
+
+  // Open the reset link with the fixed mock token, set a new password and sign in.
+  await page.goto('/#/reset-password?token=mock-reset-token');
+  await expect(page.getByRole('heading', { name: 'Reset your password' })).toBeVisible();
+  await expect(page).not.toHaveURL(/token=/);
+  await page.getByLabel('New password').fill('new-password-123');
+  await page.getByRole('button', { name: 'Update password' }).click();
+  await expect(page.getByText('Your password has been updated. Sign in with your new password.')).toBeVisible();
+  await expect(page).toHaveURL(/#\/login/);
+
+  await page.getByLabel('Email').fill('pat.placeholder@example.test');
+  await page.getByLabel('Password').fill('new-password-123');
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page).toHaveURL(/#\/patient$/);
+  await expect(page.getByRole('heading', { name: 'What needs your attention' })).toBeVisible();
+});
+
+test('patient signs in with a two-factor code and can use a recovery code', async ({ page, visit }) => {
+  await visit('/patient');
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+
+  await page.getByLabel('Email').fill('two-factor@docforum.org');
+  await page.getByLabel('Password').fill('password-123');
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page.getByRole('heading', { name: 'Two-factor sign-in' })).toBeVisible();
+
+  // A wrong code is rejected without leaving the challenge.
+  await page.getByLabel('Authenticator or recovery code').fill('000000');
+  await page.getByRole('button', { name: 'Verify and sign in' }).click();
+  await expect(page.getByRole('alert')).toContainText('That code is incorrect');
+  await expect(page.getByRole('heading', { name: 'Two-factor sign-in' })).toBeVisible();
+
+  // A fixed recovery code from the mock fixture completes the sign-in.
+  await page.getByLabel('Authenticator or recovery code').fill('AAAAA-11111');
+  await page.getByRole('button', { name: 'Verify and sign in' }).click();
+  await expect(page).toHaveURL(/#\/patient$/);
+  await expect(page.getByRole('heading', { name: 'What needs your attention' })).toBeVisible();
+});
+
+test('patient switches to Spanish and keeps it across navigation and reload', async ({ page, visit }) => {
+  await visit('/patient');
+
+  await page.getByRole('combobox', { name: 'Language' }).selectOption('es');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+
+  // Header navigation labels follow the Spanish catalogue.
+  const mainNav = page.getByRole('navigation', { name: 'Principal' });
+  await expect(mainNav.getByRole('link', { name: 'Mis órdenes' })).toBeVisible();
+  await expect(mainNav.getByRole('link', { name: 'Pagos' })).toBeVisible();
+
+  // Two patient screens render their translated headings.
+  await mainNav.getByRole('link', { name: 'Mis órdenes' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Tus pedidos' })).toBeVisible();
+  await mainNav.getByRole('link', { name: 'Pagos' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Tus pagos' })).toBeVisible();
+
+  // The seeded escrowed payment (2026-10-17T10:00Z) uses the Spanish date layout.
+  const spanishDate = await page.evaluate(() =>
+    new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeZone: 'Africa/Lagos' }).format(
+      new Date('2026-10-17T10:00:00.000Z'),
+    ),
+  );
+  await expect(page.getByText(spanishDate).first()).toBeVisible();
+
+  // The stored preference survives a reload, and the URL keeps its screen.
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(page.getByRole('heading', { level: 1, name: 'Tus pagos' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Mis órdenes' })).toBeVisible();
+  await expect(page.getByText(spanishDate).first()).toBeVisible();
+});

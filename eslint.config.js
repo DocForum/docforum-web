@@ -158,7 +158,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/i18n/time-zone.ts', 'src/utils/theme.ts'],
+    files: ['src/i18n/time-zone.ts', 'src/utils/theme.ts', 'src/i18n/locale-preference.ts'],
     rules: {
       'no-restricted-syntax': ['error', RAW_FETCH, MOCK_FIXTURE],
     },

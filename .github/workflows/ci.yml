@@ -153,12 +153,16 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Journeys, accessibility and landscape checks: real behaviour, so they
-      # block like any test.
+      # Journeys (Chromium, WebKit and Firefox — the pinned Playwright image
+      # bundles all three browsers), accessibility and landscape checks: real
+      # behaviour, so they block like any test. Visual stays Chromium-only.
       - name: Journeys + accessibility
         run: npm run test:e2e
         env:
           E2E_SKIP_VISUAL: '1'
+          # Firefox refuses to start when $HOME is owned by another user
+          # (the Playwright image's /github/home belongs to pwuser).
+          HOME: /root
       # Screenshot comparisons only report. Contributors can't reproduce CI's
       # exact pixels locally, so a diff is a maintainer's to review: after the
       # merge, visual-baselines.yml regenerates the baselines on a branch for
