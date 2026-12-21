@@ -32,6 +32,8 @@ export interface UploadProps {
   capture?: 'environment' | 'user' | false;
   imageMaxDimension?: number;
   imageQuality?: number;
+  disabled?: boolean;
+  requireMimeMatch?: boolean;
   label?: string;
   hint?: string;
   onUploaded?: (result: unknown, file: File) => void;
@@ -70,6 +72,8 @@ export function Upload({
   capture = 'environment',
   imageMaxDimension = DEFAULT_IMAGE_MAX_DIMENSION,
   imageQuality = DEFAULT_IMAGE_QUALITY,
+  disabled = false,
+  requireMimeMatch = false,
   label = 'Upload a file',
   hint,
   onUploaded,
@@ -138,7 +142,7 @@ export function Upload({
   };
 
   const addFiles = async (list: FileList | null) => {
-    if (!list || list.length === 0) return;
+    if (disabled || !list || list.length === 0) return;
 
     const chosen = Array.from(list);
     const accepted = multiple ? chosen : chosen.slice(0, 1);
@@ -147,6 +151,9 @@ export function Upload({
       const id = `upload-${++nextId.current}`;
       try {
         const validated = await validateUploadFile(file, { accept, maxSizeBytes });
+        if (requireMimeMatch && file.type !== validated.mime) {
+          throw new Error('The file contents do not match its declared PDF, JPEG, or PNG type.');
+        }
         const prepared = await downscaleImage(validated.file, {
           maxDimension: imageMaxDimension,
           quality: imageQuality,
@@ -227,11 +234,11 @@ export function Upload({
         </p>
 
         <div className={styles.actions}>
-          <Button type="button" variant="secondary" onClick={() => fileInputRef.current?.click()}>
+          <Button type="button" variant="secondary" onClick={() => fileInputRef.current?.click()} disabled={disabled}>
             Choose files
           </Button>
           {capture !== false && (
-            <Button type="button" variant="secondary" onClick={() => cameraInputRef.current?.click()}>
+            <Button type="button" variant="secondary" onClick={() => cameraInputRef.current?.click()} disabled={disabled}>
               Take photo
             </Button>
           )}
@@ -243,6 +250,7 @@ export function Upload({
           type="file"
           accept={accept}
           multiple={multiple}
+          disabled={disabled}
           onChange={onInputChange}
           tabIndex={-1}
           aria-hidden="true"
@@ -254,6 +262,7 @@ export function Upload({
             type="file"
             accept="image/*"
             capture={capture}
+            disabled={disabled}
             onChange={onInputChange}
             tabIndex={-1}
             aria-hidden="true"

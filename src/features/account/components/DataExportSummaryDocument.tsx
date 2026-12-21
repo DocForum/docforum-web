@@ -3,6 +3,7 @@ import { PrintLayout, usePrint } from '../../../components/PrintLayout';
 import { Button } from '../../../components/Button';
 import type { DataExport } from '../../../types/models';
 import { ZonedTime } from '../../../i18n/components/ZonedTime';
+import { useT } from '../../../i18n/useT';
 
 interface Props {
   exportData: DataExport;
@@ -20,6 +21,7 @@ function formatBytes(bytes?: number | null): string {
 /** Printable + PDF-exportable data export summary.  Patients can bring
  *  a printed summary to other providers as proof of their data export. */
 export function DataExportSummaryDocument({ exportData }: Props) {
+  const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const { onPrint, onExportPdf, isExporting, exportError } = usePrint();
 
@@ -27,16 +29,16 @@ export function DataExportSummaryDocument({ exportData }: Props) {
     <div>
       <div className="noPrint" style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)' }}>
         <Button variant="secondary" onClick={onPrint} disabled={isExporting}>
-          Print summary
+          {t('account.dataExport.printSummary', 'Print summary')}
         </Button>
         <Button variant="secondary" onClick={() => ref.current && onExportPdf(ref.current, `export-summary-${exportData.id}.pdf`)} loading={isExporting}>
-          {isExporting ? 'Generating\u2026' : 'Export as PDF'}
+          {isExporting ? t('account.dataExport.generatingPdf', 'Generating…') : t('account.dataExport.exportPdf', 'Export as PDF')}
         </Button>
       </div>
-      {exportError && <p style={{ color: 'var(--color-danger)', fontSize: 'var(--text-sm)' }}>{exportError}</p>}
+      {exportError && <p role="alert" style={{ color: 'var(--color-danger)', fontSize: 'var(--text-sm)' }}>{exportError}</p>}
 
-      <div ref={ref}>
-        <PrintLayout title="Export summary">
+      <div ref={ref} aria-hidden="true">
+        <PrintLayout title={t('account.dataExport.documentTitle', 'Export summary')}>
           <dl style={{ display: 'grid', gap: 'var(--space-2)', margin: 0 }}>
             <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
               <dt style={{ fontWeight: 600, minWidth: '8rem' }}>Export ID</dt>

@@ -72,8 +72,18 @@ export function checkIn(appointmentId: string, accessToken: string): Promise<App
 
 /** The same doctor's open, future slots, ascending. Public by design — the
  * backend deliberately requires no auth for availability. */
-export function getOpenSlots(doctorProfileId: string, signal?: AbortSignal): Promise<AvailabilitySlot[]> {
-  return apiFetch<AvailabilitySlot[]>(`/availability/doctors/${doctorProfileId}/slots`, { signal });
+export function getOpenSlots(
+  doctorProfileId: string,
+  range?: { from: string; to: string },
+  signal?: AbortSignal,
+): Promise<AvailabilitySlot[]> {
+  const query = new URLSearchParams();
+  if (range) {
+    query.set('from', range.from);
+    query.set('to', range.to);
+  }
+  const suffix = query.size > 0 ? `?${query.toString()}` : '';
+  return apiFetch<AvailabilitySlot[]>(`/availability/doctors/${doctorProfileId}/slots${suffix}`, { signal });
 }
 
 /** ASSUMED: docforum-core has no public clinician read yet (its #23), so

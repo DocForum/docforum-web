@@ -70,9 +70,9 @@ describe('OrderDetail', () => {
   it('renders items list for the order', async () => {
     vi.mocked(ordersService.getOrder).mockResolvedValue(makeOrder());
     render(<OrderDetail orderId="ord-abc12345" />);
-    await screen.findByText('Full Blood Count');
-    expect(screen.getByText('Fasting required')).toBeInTheDocument();
-    expect(screen.getByText('Lipid Panel')).toBeInTheDocument();
+    expect((await screen.findAllByText('Full Blood Count'))[0]).toBeInTheDocument();
+    expect(screen.getAllByText('Fasting required')[0]).toBeInTheDocument();
+    expect(screen.getAllByText('Lipid Panel')[0]).toBeInTheDocument();
   });
 
   it('shows the Active status pill for active orders', async () => {
@@ -170,7 +170,7 @@ describe('OrderDetail', () => {
   it('renders the doctor name in the meta section', async () => {
     vi.mocked(ordersService.getOrder).mockResolvedValue(makeOrder());
     render(<OrderDetail orderId="ord-abc12345" />);
-    expect(await screen.findByText('Dr. Adaeze Okonkwo')).toBeInTheDocument();
+    expect((await screen.findAllByText('Dr. Adaeze Okonkwo'))[0]).toBeInTheDocument();
   });
 
   it('renders the facility name when present', async () => {

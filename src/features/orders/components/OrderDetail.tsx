@@ -8,6 +8,7 @@ import { useT } from '../../../i18n/useT';
 import { useOrder } from '../hooks/useOrder';
 import { OrderQrCode } from './OrderQrCode';
 import { OrderConfirmPanel } from './OrderConfirmPanel';
+import { OrderDetailDocument } from './OrderDetailDocument';
 import type { OrderStatus } from '../../../types/models';
 import styles from './OrderDetail.module.css';
 
@@ -276,16 +277,11 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
           </section>
         )}
 
-        {/* Print button — hidden in print stylesheet */}
-        <div className={`${styles.actions} no-print`}>
-          <Button
-            variant="secondary"
-            onClick={() => window.print()}
-            aria-label={t('orders.detail.printLabel', 'Print or save as PDF')}
-          >
-            {t('orders.detail.print', 'Print / Save as PDF')}
-          </Button>
-        </div>
+        <OrderDetailDocument
+          order={order}
+          patientName={t('orders.detail.currentPatient', 'Patient')}
+          doctorName={order.doctorName}
+        />
 
         {/* Confirm receipt / report problem panel for fulfilled orders (issue #35) */}
         {order.status === 'fulfilled' && order.confirmationWindow && (

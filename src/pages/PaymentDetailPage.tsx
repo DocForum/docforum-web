@@ -1,5 +1,4 @@
 import { Link, useParams } from 'react-router-dom';
-import { Button } from '../components/Button';
 import { EmptyState } from '../components/states/EmptyState';
 import { InlineError } from '../components/states/InlineError';
 import { Skeleton } from '../components/states/Skeleton';
@@ -69,12 +68,7 @@ export function PaymentDetailPage() {
         <span className={`statusPill ${styles.noPrint}`}>{statusLabel(entry.status, t)}</span>
         <h1 className={styles.title}>{t('payments.detail.title', 'Payment')}</h1>
 
-        {/* The print button is the only action here: a receipt has to be
-            produceable without a developer knowing which element to hide. */}
         <div className={styles.actions}>
-          <Button variant="secondary" className={styles.noPrint} onClick={() => window.print()}>
-            {t('payments.detail.print', 'Print receipt')}
-          </Button>
           {txLink ? (
             <a className={styles.noPrint} href={txLink} target="_blank" rel="noopener noreferrer">
               {t('payments.detail.viewTransaction', 'View transaction on the explorer')}
