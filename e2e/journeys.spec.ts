@@ -503,7 +503,9 @@ test('patient resets a forgotten password and signs in with the new one', async 
   await expect(page.getByRole('heading', { name: 'Forgot password?' })).toBeVisible();
   await page.getByLabel('Email').fill('pat.placeholder@example.test');
   await page.getByRole('button', { name: 'Send reset link' }).click();
-  await expect(page.getByRole('status')).toContainText('If an account exists for that email');
+  await expect(
+    page.getByRole('status').filter({ hasText: 'If an account exists for that email' }),
+  ).toBeVisible();
 
   // Open the reset link with the fixed mock token, set a new password and sign in.
   await page.goto('/#/reset-password?token=mock-reset-token');
