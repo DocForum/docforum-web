@@ -23,12 +23,14 @@ const PERSONAS: Record<Role, User> = {
 };
 let adminEnrollmentComplete = false;
 let twoFactorEnabled = true;
+let unusedRecoveryCodes = 10;
 const TWO_FACTOR_USER: User = { ...PATIENT_USER, email: 'two-factor@docforum.org' };
 const ENROLLMENT_CODES = ['AAAAA-11111', 'BBBBB-22222', 'CCCCC-33333', 'DDDDD-44444', 'EEEEE-55555', 'FFFFF-66666', 'GGGGG-77777', 'HHHHH-88888', 'IIIII-99999', 'JJJJJ-00000'];
 
 export function resetAuthMockState() {
   adminEnrollmentComplete = false;
   twoFactorEnabled = true;
+  unusedRecoveryCodes = 10;
 }
 
 /** The seeded persona for a role, used by the dev panel role switcher. */
@@ -176,11 +178,19 @@ export const authHandlers = [
         return HttpResponse.json({ code: 'INVALID_MFA_TOKEN', message: 'Verification expired' }, { status: 401 });
       }
       const code = body.code?.replace(/\s+/g, '').toUpperCase();
-      if (code !== '123456' && !ENROLLMENT_CODES.includes(code ?? '')) {
+      const isTotp = code === '123456';
+      const isRecoveryCode = ENROLLMENT_CODES.includes(code ?? '');
+      if (!isTotp && !isRecoveryCode) {
         return HttpResponse.json({ code: 'INVALID_TOTP_CODE', message: 'Invalid authenticator code' }, { status: 401 });
       }
+      if (isRecoveryCode) {
+        unusedRecoveryCodes = Math.max(0, unusedRecoveryCodes - 1);
+      }
       const user = body.mfaToken === 'mock-admin-mfa-token' ? ADMIN_USER : TWO_FACTOR_USER;
-      return sessionFor(user);
+      return {
+        ...sessionFor(user),
+        ...(isRecoveryCode ? { recoveryCodeUsed: true } : {}),
+      };
     }),
   ),
 
@@ -201,13 +211,17 @@ export const authHandlers = [
       }
       adminEnrollmentComplete = true;
       twoFactorEnabled = true;
+      unusedRecoveryCodes = ENROLLMENT_CODES.length;
       return { recoveryCodes: ENROLLMENT_CODES };
     }),
   ),
 
   http.get(
     '*/auth/2fa/status',
-    respond('json', () => ({ enabled: twoFactorEnabled, unusedRecoveryCodes: twoFactorEnabled ? 10 : 0 })),
+    respond('json', () => ({
+      enabled: twoFactorEnabled,
+      unusedRecoveryCodes: twoFactorEnabled ? unusedRecoveryCodes : 0,
+    })),
   ),
 
   http.post(
@@ -218,6 +232,7 @@ export const authHandlers = [
         return HttpResponse.json({ code: 'INVALID_TOTP_CODE', message: 'Invalid authenticator code' }, { status: 401 });
       }
       twoFactorEnabled = false;
+      unusedRecoveryCodes = 0;
       return null;
     }),
   ),

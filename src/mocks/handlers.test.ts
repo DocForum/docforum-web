@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 // double-intercept every request, so it now shares the single instance and
 // only resets the in-memory database between cases.
 import { db, resetDb } from './db';
+import { resetAuthMockState } from './handlers/auth';
 import { useMockStore } from './mock-store';
 import { DOCTOR_USER, MOCK_ACCESS_TOKEN, PATIENT_USER } from './fixtures';
 import { ApiError, apiFetch } from '../services/api-client';
@@ -144,6 +145,16 @@ describe('auth', () => {
     const session = await authService.verifyTwoFactor('mock-mfa-token', '123456');
     expect(session.user.email).toBe('two-factor@docforum.org');
     expect(session.accessToken).toBe(MOCK_ACCESS_TOKEN);
+  });
+
+  it('flags a recovery-code sign-in and decrements the remaining count', async () => {
+    resetAuthMockState();
+    const session = await authService.verifyTwoFactor('mock-mfa-token', 'AAAAA-11111');
+    expect(session.recoveryCodeUsed).toBe(true);
+    await expect(authService.getTwoFactorStatus(MOCK_ACCESS_TOKEN)).resolves.toEqual({
+      enabled: true,
+      unusedRecoveryCodes: 9,
+    });
   });
 
   it('returns the documented code for a wrong or expired MFA attempt', async () => {
