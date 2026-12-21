@@ -253,6 +253,87 @@ test('doctor can start a queued visit and sign its consultation note', async ({ 
   await expect(page.getByText('Signed · locked')).toBeVisible();
 });
 
+test('doctor closes a visit, issues a prescription and a lab order, and the patient sees both', async ({ page, visit }) => {
+  await recordRequests(page);
+  await visit('/doctor/consultation/apt-demo-1', 'doctor');
+  await expect(page.getByRole('heading', { name: 'Outcome and orders' })).toBeVisible();
+
+  await page.getByLabel('Consultation outcome').selectOption('resolved');
+  await page.getByLabel(/Outcome notes/i).fill('Demo visit outcome (fake).');
+  await page.getByRole('button', { name: 'Close consultation' }).click();
+  await expect(page.getByText('Consultation closed')).toBeVisible();
+
+  // Prescription: two medications with a manual price.
+  await page.getByLabel('Dispensing pharmacy').selectOption('fac-main');
+  await page.getByLabel('Medication', { exact: true }).nth(0).fill('Amoxicillin (fake)');
+  await page.getByLabel('Dose', { exact: true }).nth(0).fill('500 mg');
+  await page.getByLabel('Frequency', { exact: true }).nth(0).fill('every 8 hours');
+  await page.getByLabel('Duration', { exact: true }).nth(0).fill('5 days');
+  await page.getByRole('button', { name: 'Add another medication' }).click();
+  await page.getByLabel('Medication', { exact: true }).nth(1).fill('Ibuprofen (fake)');
+  await page.getByLabel('Dose', { exact: true }).nth(1).fill('200 mg');
+  await page.getByLabel('Frequency', { exact: true }).nth(1).fill('twice daily');
+  await page.getByLabel('Duration', { exact: true }).nth(1).fill('3 days');
+  await page.getByLabel('Price (XLM)').fill('2.5');
+  await page.getByRole('button', { name: 'Issue prescription' }).click();
+  await expect(
+    page.getByText('Prescription · Amoxicillin (fake), Ibuprofen (fake)'),
+  ).toBeVisible();
+
+  // Lab order: one test priced from the facility catalog.
+  await page.getByRole('tab', { name: 'Lab order' }).click();
+  await page.getByLabel('Fulfilling lab').selectOption('fac-demo-lab');
+  await page.getByLabel('Test 1').fill('Full blood count (fake)');
+  await page.getByRole('radio', { name: 'Facility price list' }).check();
+  await page.getByLabel('Catalog item code').fill('cbc-panel');
+  await page.getByRole('button', { name: 'Issue lab order' }).click();
+  await expect(page.getByText('Lab order · Full blood count (fake)')).toBeVisible();
+
+  // Exactly one POST per write, and each order carries exactly one price field.
+  const writes = (await calls(page)).filter((call) => call.method === 'POST');
+  const pathOf = (call: FetchCall) => new URL(call.url).pathname;
+  const closePosts = writes.filter((call) => pathOf(call) === '/orders/consultations');
+  const prescriptionPosts = writes.filter((call) =>
+    /^\/orders\/consultations\/[^/]+\/prescriptions$/.test(pathOf(call)),
+  );
+  const labPosts = writes.filter((call) =>
+    /^\/orders\/consultations\/[^/]+\/lab-orders$/.test(pathOf(call)),
+  );
+  expect(closePosts).toHaveLength(1);
+  expect(prescriptionPosts).toHaveLength(1);
+  expect(labPosts).toHaveLength(1);
+
+  const prescriptionBody = JSON.parse(prescriptionPosts[0].body ?? '{}');
+  expect(prescriptionBody.items.map((item: { drugName: string }) => item.drugName)).toEqual([
+    'Amoxicillin (fake)',
+    'Ibuprofen (fake)',
+  ]);
+  expect(prescriptionBody.amountStroops).toBe('25000000');
+  expect(prescriptionBody).not.toHaveProperty('catalogItemCode');
+  const labBody = JSON.parse(labPosts[0].body ?? '{}');
+  expect(labBody.testType).toBe('Full blood count (fake)');
+  expect(labBody.catalogItemCode).toBe('cbc-panel');
+  expect(labBody).not.toHaveProperty('amountStroops');
+  for (const body of [prescriptionBody, labBody]) {
+    expect(Boolean(body.catalogItemCode) !== Boolean(body.amountStroops)).toBe(true);
+  }
+
+  // Switch role in the mock panel (no reload) so the mock DB keeps the orders.
+  await page.getByRole('button', { name: 'MOCK API' }).click();
+  await page
+    .getByRole('group', { name: 'Signed in as' })
+    .getByRole('button', { name: 'patient', exact: true })
+    .click();
+  const ordersLink = page.getByRole('link', { name: 'My prescriptions & lab orders' });
+  await expect(ordersLink).toBeVisible();
+  await ordersLink.click();
+  await expect(page.getByRole('heading', { name: 'Your orders' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Amoxicillin (fake), Ibuprofen (fake)' }),
+  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Full blood count (fake)' })).toBeVisible();
+});
+
 test('facility fulfills a pending order with attribution', async ({ page, visit }) => {
   await visit('/facility', 'facility');
   const item = page

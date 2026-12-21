@@ -725,6 +725,38 @@ describe('order issuance (issue #267)', () => {
     expect(issued.paymentIntent.orderType).toBe('prescription');
     expect(issued.paymentIntent.status).toBe('created');
 
+    const labOrder = await prescriptionsService.issueLabOrder(
+      consultation.id,
+      {
+        facilityProfileId: 'fac-demo-lab',
+        testType: 'Full blood count (fake)',
+        catalogItemCode: 'cbc-panel',
+      },
+      MOCK_ACCESS_TOKEN,
+    );
+
+    // The patient sees both issued orders in their own orders list (issue #489).
+    const patientOrders = await ordersService.listMyOrders(
+      MOCK_ACCESS_TOKEN,
+      undefined,
+      PATIENT_PROFILE_ID,
+    );
+    const prescriptionOrder = patientOrders.find((order) => order.id === issued.id);
+    const labOrderRow = patientOrders.find((order) => order.id === labOrder.id);
+    expect(prescriptionOrder).toMatchObject({
+      orderType: 'prescription',
+      status: 'active',
+      issuedByDoctorName: 'Dr. Demo Doctor (fake)',
+      medication: 'Amoxicillin (fake), Ibuprofen (fake)',
+    });
+    expect(prescriptionOrder?.items).toHaveLength(2);
+    expect(labOrderRow).toMatchObject({
+      orderType: 'lab_order',
+      status: 'active',
+      testName: 'Full blood count (fake)',
+      catalogItemCode: 'cbc-panel',
+    });
+
     // One consultation per appointment, enforced by core.
     await expect(
       consultationService.createConsultation(

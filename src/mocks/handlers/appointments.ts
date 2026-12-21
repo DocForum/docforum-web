@@ -154,6 +154,16 @@ export const appointmentHandlers = [
     }),
   ),
 
+  // Doctor consultation/order screens read one appointment by id
+  // (`GET /appointments/:id`, useAppointment). Must stay after `/mine`.
+  http.get(
+    '*/appointments/:id',
+    respond('json', ({ params }) => {
+      const appointment = db.appointments.find((row) => row.id === paramId(params));
+      return appointment ?? notFound('appointment');
+    }),
+  ),
+
   http.get(
     '*/appointments/:id/cancellation-policy',
     respond('json', ({ params }) => {
