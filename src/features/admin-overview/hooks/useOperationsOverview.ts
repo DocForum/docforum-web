@@ -3,6 +3,7 @@ import * as overviewService from '../../../services/admin-overview-service';
 import { ApiError } from '../../../services/api-client';
 import { useAuthStore } from '../../../store/auth-store';
 import { overviewKeys } from '../../../query-keys';
+import { onlinePollingInterval } from '../../../query-client';
 import type { OperationsOverview } from '../../../types/models';
 
 /** One minute, matching the issue. React Query only polls while the document
@@ -23,7 +24,7 @@ export function useOperationsOverview() {
     queryFn: ({ signal }) => overviewService.getOperationsOverview(accessToken!, signal),
     enabled: Boolean(accessToken),
     retry: shouldRetry,
-    refetchInterval: OVERVIEW_REFRESH_MS,
+    refetchInterval: onlinePollingInterval(OVERVIEW_REFRESH_MS),
     refetchIntervalInBackground: false,
   });
 }

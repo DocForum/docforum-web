@@ -21,7 +21,11 @@ export function useVerificationQueue() {
   return useInfiniteQuery({
     queryKey: verificationKeys.list(),
     queryFn: ({ pageParam, signal }) =>
-      verificationService.listVerifications({ cursor: pageParam }, accessToken!, signal),
+      verificationService.listVerifications(
+        { kind: 'profile', cursor: pageParam },
+        accessToken!,
+        signal,
+      ),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     enabled: Boolean(accessToken),

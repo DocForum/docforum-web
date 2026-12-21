@@ -26,6 +26,164 @@ async function calls(page: import('@playwright/test').Page): Promise<FetchCall[]
   return page.evaluate(() => (window as Window & { __calls?: FetchCall[] }).__calls ?? []);
 }
 
+type BookingWrite = { method: string; path: string; status: number; body: string | null };
+type BookingWindow = Window & { __bookingCalls?: BookingWrite[]; __failBookingOnce?: boolean };
+
+/** Records the booking mutations (`POST /intake`, `POST /appointments`) with
+ * their status. With `failFirstBooking`, the first appointment write is
+ * answered locally with 409 so the recovery path is exercised. */
+async function recordBookingWrites(
+  page: Page,
+  options: { failFirstBooking?: boolean } = {},
+): Promise<void> {
+  await page.addInitScript(({ failFirstBooking }) => {
+    const state = window as BookingWindow;
+    state.__bookingCalls = [];
+    state.__failBookingOnce = failFirstBooking;
+    const original = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const method = init?.method ?? 'GET';
+      const path = new URL(url).pathname;
+      const body = typeof init?.body === 'string' ? init.body : null;
+      if (method === 'POST' && path === '/appointments' && state.__failBookingOnce) {
+        state.__failBookingOnce = false;
+        state.__bookingCalls?.push({ method, path, status: 409, body });
+        return new Response(JSON.stringify({ message: 'Mock API: this time is no longer available' }), {
+          status: 409,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      const response = await original(input, init);
+      if (path === '/intake' || (method === 'POST' && path === '/appointments')) {
+        state.__bookingCalls?.push({ method, path, status: response.status, body });
+      }
+      return response;
+    };
+  }, { failFirstBooking: options.failFirstBooking ?? false });
+}
+
+async function bookingWrites(page: Page): Promise<BookingWrite[]> {
+  return page.evaluate(() => (window as BookingWindow).__bookingCalls ?? []);
+}
+
+const availabilitySlotsResponse = (page: Page, doctorId: string) =>
+  page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === `/availability/doctors/${doctorId}/slots` && response.ok(),
+  );
+
+/** Wait until the week calendar has rendered either slot buttons or the empty
+ * week state, so the week-navigation decision is not made mid-load. */
+async function waitForAvailabilityCalendar(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const hasSlot = Array.from(document.querySelectorAll('button[aria-label]')).some((button) =>
+      button.getAttribute('aria-label')?.startsWith('Book '),
+    );
+    return hasSlot || (document.body.textContent?.includes('No openings this week') ?? false);
+  });
+}
+
+/** Search by a controlled-vocabulary symptom, open the doctor profile and
+ * pick one of the mock open slots. Returns the chosen slot's accessible name. */
+async function chooseSlotFromSymptomSearch(page: Page, slotIndex = 0): Promise<string> {
+  await page.getByRole('combobox', { name: /bothering you/i }).fill('Rash');
+  await page.getByRole('option', { name: 'Rash' }).click();
+  const card = page.getByRole('listitem').filter({ hasText: 'Dr. Dana Placeholder (fake)' });
+  await expect(card).toBeVisible();
+  const slotsResponse = availabilitySlotsResponse(page, 'doc-demo-derm-1');
+  await card.getByRole('link', { name: 'View profile & availability' }).click();
+  await slotsResponse;
+  await expect(page.getByRole('heading', { level: 1, name: 'Dr. Dana Placeholder (fake)' })).toBeVisible();
+  await waitForAvailabilityCalendar(page);
+  const slotButtons = page.getByRole('button', {
+    name: /^Book .* with Dr\. Dana Placeholder \(fake\)$/,
+  });
+  for (let week = 0; week < 2 && (await slotButtons.count()) === 0; week += 1) {
+    await page.getByRole('button', { name: 'Next week' }).click();
+    await waitForAvailabilityCalendar(page);
+  }
+  const slot = slotButtons.nth(slotIndex);
+  await expect(slot).toBeVisible();
+  const label = (await slot.getAttribute('aria-label')) ?? '';
+  await slot.click();
+  await expect(page.getByRole('heading', { name: 'What brings you in?' })).toBeVisible();
+  return label;
+}
+
+async function fillIntakeAndConfirm(page: Page): Promise<void> {
+  await page.getByRole('textbox', { name: 'Symptom 1', exact: true }).fill('Demo cough (fake)');
+  await page.getByRole('textbox', { name: 'How long (symptom 1)', exact: true }).fill('3 days');
+  await page.getByLabel('Severity (symptom 1)').selectOption('mild');
+  await page.getByRole('button', { name: 'Continue to confirmation' }).click();
+  await expect(page.getByRole('heading', { name: 'Confirm your booking' })).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm booking' }).click();
+}
+
+test('patient books a visit from symptom search and sees it in My appointments', async ({ page, visit }) => {
+  await recordBookingWrites(page);
+  await visit('/patient/search');
+  await chooseSlotFromSymptomSearch(page);
+  await fillIntakeAndConfirm(page);
+  await expect(page.getByRole('heading', { name: "You're booked" })).toBeVisible();
+  await page.getByRole('link', { name: 'View my appointments' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'My appointments' })).toBeVisible();
+  const row = page.getByRole('listitem').filter({ hasText: 'Dr. Dana Placeholder (fake)' });
+  await expect(row).toContainText('Scheduled');
+
+  const writes = await bookingWrites(page);
+  expect(writes.map((write) => `${write.method} ${write.path} ${write.status}`)).toEqual([
+    'POST /intake 200',
+    'POST /appointments 200',
+  ]);
+  expect(JSON.parse(writes[0].body ?? '{}')).toMatchObject({
+    symptoms: [{ symptom: 'Demo cough (fake)', duration: '3 days', severity: 'mild' }],
+  });
+  expect(JSON.parse(writes[1].body ?? '{}').availabilitySlotId).toMatch(
+    /^slot-doc-demo-derm-1-open-\d$/,
+  );
+});
+
+test('patient recovers when the chosen slot was just taken (409) and books another', async ({
+  page,
+  visit,
+}) => {
+  await recordBookingWrites(page, { failFirstBooking: true });
+  await visit('/patient/search');
+  const firstSlot = await chooseSlotFromSymptomSearch(page, 0);
+  await fillIntakeAndConfirm(page);
+
+  await expect(page.getByRole('alert').filter({ hasText: 'That time was just taken' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Confirm booking' })).toBeDisabled();
+  await page.getByRole('link', { name: 'Choose another time' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Dr. Dana Placeholder (fake)' })).toBeVisible();
+  await waitForAvailabilityCalendar(page);
+  const slotButtons = page.getByRole('button', {
+    name: /^Book .* with Dr\. Dana Placeholder \(fake\)$/,
+  });
+  const secondSlotButton = slotButtons.nth(1);
+  await expect(secondSlotButton).toBeVisible();
+  expect(await secondSlotButton.getAttribute('aria-label')).not.toBe(firstSlot);
+  await secondSlotButton.click();
+  await expect(page.getByRole('heading', { name: 'What brings you in?' })).toBeVisible();
+  await fillIntakeAndConfirm(page);
+  await expect(page.getByRole('heading', { name: "You're booked" })).toBeVisible();
+
+  const writes = await bookingWrites(page);
+  expect(writes.map((write) => `${write.method} ${write.path} ${write.status}`)).toEqual([
+    'POST /intake 200',
+    'POST /appointments 409',
+    // Each booking attempt saves its own intake; only one appointment succeeds.
+    'POST /intake 200',
+    'POST /appointments 200',
+  ]);
+  const appointmentWrites = writes.filter((write) => write.path === '/appointments');
+  expect(appointmentWrites).toHaveLength(2);
+  expect(appointmentWrites.filter((write) => write.status === 200)).toHaveLength(1);
+  const bodies = appointmentWrites.map((write) => JSON.parse(write.body ?? '{}') as { availabilitySlotId: string });
+  expect(bodies[0].availabilitySlotId).not.toBe(bodies[1].availabilitySlotId);
+});
+
 test('patient can move from dashboard to care history and facility discovery', async ({ page, visit }) => {
   await visit('/patient');
   await page.getByRole('link', { name: 'Care journey timeline' }).click();
@@ -93,6 +251,207 @@ test('doctor can start a queued visit and sign its consultation note', async ({ 
   await page.getByRole('button', { name: 'Sign and lock' }).first().click();
   await page.getByRole('button', { name: 'Sign and lock' }).click();
   await expect(page.getByText('Signed · locked')).toBeVisible();
+});
+
+test('doctor closes a visit, issues a prescription and a lab order, and the patient sees both', async ({ page, visit }) => {
+  await recordRequests(page);
+  await visit('/doctor/consultation/apt-demo-1', 'doctor');
+  await expect(page.getByRole('heading', { name: 'Outcome and orders' })).toBeVisible();
+
+  await page.getByLabel('Consultation outcome').selectOption('resolved');
+  await page.getByLabel(/Outcome notes/i).fill('Demo visit outcome (fake).');
+  await page.getByRole('button', { name: 'Close consultation' }).click();
+  await expect(page.getByText('Consultation closed')).toBeVisible();
+
+  // Prescription: two medications with a manual price.
+  await page.getByLabel('Dispensing pharmacy').selectOption('fac-main');
+  await page.getByLabel('Medication', { exact: true }).nth(0).fill('Amoxicillin (fake)');
+  await page.getByLabel('Dose', { exact: true }).nth(0).fill('500 mg');
+  await page.getByLabel('Frequency', { exact: true }).nth(0).fill('every 8 hours');
+  await page.getByLabel('Duration', { exact: true }).nth(0).fill('5 days');
+  await page.getByRole('button', { name: 'Add another medication' }).click();
+  await page.getByLabel('Medication', { exact: true }).nth(1).fill('Ibuprofen (fake)');
+  await page.getByLabel('Dose', { exact: true }).nth(1).fill('200 mg');
+  await page.getByLabel('Frequency', { exact: true }).nth(1).fill('twice daily');
+  await page.getByLabel('Duration', { exact: true }).nth(1).fill('3 days');
+  await page.getByLabel('Price (XLM)').fill('2.5');
+  await page.getByRole('button', { name: 'Issue prescription' }).click();
+  await expect(
+    page.getByText('Prescription · Amoxicillin (fake), Ibuprofen (fake)'),
+  ).toBeVisible();
+
+  // Lab order: one test priced from the facility catalog.
+  await page.getByRole('tab', { name: 'Lab order' }).click();
+  await page.getByLabel('Fulfilling lab').selectOption('fac-demo-lab');
+  await page.getByLabel('Test 1').fill('Full blood count (fake)');
+  await page.getByRole('radio', { name: 'Facility price list' }).check();
+  await page.getByLabel('Catalog item code').fill('cbc-panel');
+  await page.getByRole('button', { name: 'Issue lab order' }).click();
+  await expect(page.getByText('Lab order · Full blood count (fake)')).toBeVisible();
+
+  // Exactly one POST per write, and each order carries exactly one price field.
+  const writes = (await calls(page)).filter((call) => call.method === 'POST');
+  const pathOf = (call: FetchCall) => new URL(call.url).pathname;
+  const closePosts = writes.filter((call) => pathOf(call) === '/orders/consultations');
+  const prescriptionPosts = writes.filter((call) =>
+    /^\/orders\/consultations\/[^/]+\/prescriptions$/.test(pathOf(call)),
+  );
+  const labPosts = writes.filter((call) =>
+    /^\/orders\/consultations\/[^/]+\/lab-orders$/.test(pathOf(call)),
+  );
+  expect(closePosts).toHaveLength(1);
+  expect(prescriptionPosts).toHaveLength(1);
+  expect(labPosts).toHaveLength(1);
+
+  const prescriptionBody = JSON.parse(prescriptionPosts[0].body ?? '{}');
+  expect(prescriptionBody.items.map((item: { drugName: string }) => item.drugName)).toEqual([
+    'Amoxicillin (fake)',
+    'Ibuprofen (fake)',
+  ]);
+  expect(prescriptionBody.amountStroops).toBe('25000000');
+  expect(prescriptionBody).not.toHaveProperty('catalogItemCode');
+  const labBody = JSON.parse(labPosts[0].body ?? '{}');
+  expect(labBody.testType).toBe('Full blood count (fake)');
+  expect(labBody.catalogItemCode).toBe('cbc-panel');
+  expect(labBody).not.toHaveProperty('amountStroops');
+  for (const body of [prescriptionBody, labBody]) {
+    expect(Boolean(body.catalogItemCode) !== Boolean(body.amountStroops)).toBe(true);
+  }
+
+  // Switch role in the mock panel (no reload) so the mock DB keeps the orders.
+  await page.getByRole('button', { name: 'MOCK API' }).click();
+  await page
+    .getByRole('group', { name: 'Signed in as' })
+    .getByRole('button', { name: 'patient', exact: true })
+    .click();
+  const ordersLink = page.getByRole('link', { name: 'My prescriptions & lab orders' });
+  await expect(ordersLink).toBeVisible();
+  await ordersLink.click();
+  await expect(page.getByRole('heading', { name: 'Your orders' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Amoxicillin (fake), Ibuprofen (fake)' }),
+  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Full blood count (fake)', exact: true })).toBeVisible();
+});
+
+test('patient reschedules then cancels an appointment without a reload', async ({ page, visit }) => {
+  await visit('/patient/appointments');
+  await expect(page.getByRole('heading', { name: 'My appointments' })).toBeVisible();
+  const list = page.getByRole('list', { name: 'Your appointments' });
+  const scheduled = () => list.getByRole('listitem').filter({ hasText: 'Scheduled' });
+  // Fixture order: apt-pat-soon (45 minutes out) first, then apt-pat-upcoming
+  // (3 days out, referral-origin). Open the upcoming one.
+  await expect(scheduled().nth(1)).toBeVisible();
+  await scheduled().nth(1).getByRole('link', { name: 'View details' }).click();
+  await expect(page.getByRole('heading', { name: 'Your appointment' })).toBeVisible();
+  await expect(page.locator('.statusPill')).toHaveText('Scheduled');
+  await page.evaluate(() => {
+    (window as Window & { __journeyMarker?: string }).__journeyMarker = 'kept';
+  });
+
+  // Reschedule to the first open slot for the fixture doctor.
+  const slotsResponse = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === '/availability/doctors/prf-doctor-demo/slots' && response.ok();
+  });
+  await page.getByRole('button', { name: 'Reschedule', exact: true }).click();
+  const slots = (await (await slotsResponse).json()) as { startTime: string; endTime: string }[];
+  const newSlot = slots[0];
+  const { detailTime, listTime } = await page.evaluate(({ startTime, endTime }) => {
+    const start = new Date(startTime);
+    const end = new Date(endTime);
+    const clock = (date: Date) =>
+      new Intl.DateTimeFormat(undefined, {
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }).format(date);
+    const detailDay = new Intl.DateTimeFormat(undefined, {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    }).format(start);
+    const listDay = new Intl.DateTimeFormat('en-GB', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    }).format(start);
+    return {
+      detailTime: `${detailDay}, ${clock(start)} – ${clock(end)}`,
+      listTime: `${listDay}, ${clock(start)}-${clock(end)}`,
+    };
+  }, newSlot);
+
+  const panel = page.getByRole('region', { name: 'Reschedule this appointment' });
+  await expect(panel).toBeVisible();
+  await panel.getByRole('button', { name: detailTime, exact: true }).click();
+  await page.getByRole('button', { name: 'Review change' }).click();
+  await expect(panel.getByText(detailTime)).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm reschedule' }).click();
+  await expect(panel.getByRole('status')).toContainText(detailTime);
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Reschedule', exact: true })).toBeFocused();
+  await expect(page.getByText(detailTime)).toBeVisible();
+
+  // The list shows the new time after client-side navigation.
+  await page.getByRole('link', { name: /All appointments/ }).click();
+  await page.getByRole('link', { name: 'My appointments', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'My appointments' })).toBeVisible();
+  const rescheduledRow = scheduled().nth(1);
+  await expect(rescheduledRow).toContainText(listTime);
+  await rescheduledRow.getByRole('link', { name: 'View details' }).click();
+  await expect(page.getByText(detailTime)).toBeVisible();
+
+  // Cancel: policy copy, then the cancelled state on detail and list.
+  await page.getByRole('button', { name: 'Cancel appointment' }).click();
+  const dialog = page.getByRole('dialog');
+  const policy = dialog.getByTestId('policy-outcome');
+  await expect(policy).toBeVisible();
+  await expect(policy).toContainText('not a late cancellation');
+  await expect(policy).toContainText('back to the referral queue');
+  await dialog.getByRole('radio', { name: 'Something else came up' }).check();
+  await dialog.getByRole('button', { name: /Yes, cancel/ }).click();
+  await expect(dialog.getByRole('heading', { name: 'Appointment cancelled' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(dialog).toHaveCount(0);
+  const statusPill = page.locator('.statusPill');
+  await expect(statusPill).toHaveText('Cancelled');
+  await expect(statusPill).toBeFocused();
+  await expect(page.getByText('This appointment was cancelled.')).toBeVisible();
+
+  await page.getByRole('link', { name: /All appointments/ }).click();
+  await page.getByRole('link', { name: 'My appointments', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'My appointments' })).toBeVisible();
+  const cancelledRow = list.getByRole('listitem').filter({ hasText: 'Cancelled' });
+  await expect(cancelledRow).toHaveCount(1);
+  await expect(cancelledRow).toContainText(listTime);
+  expect(
+    await page.evaluate(() => (window as Window & { __journeyMarker?: string }).__journeyMarker),
+  ).toBe('kept');
+});
+
+test('patient sees the late-cancellation warning for an appointment inside the cutoff', async ({ page, visit }) => {
+  await visit('/patient/appointments');
+  const list = page.getByRole('list', { name: 'Your appointments' });
+  const soonRow = list.getByRole('listitem').filter({ hasText: 'Scheduled' }).nth(0);
+  await expect(soonRow).toBeVisible();
+  await soonRow.getByRole('link', { name: 'View details' }).click();
+  await expect(page.getByRole('button', { name: 'Reschedule', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Cancel appointment' }).click();
+  const dialog = page.getByRole('dialog');
+  const policy = dialog.getByTestId('policy-outcome');
+  await expect(policy).toContainText('inside the 2 hours cutoff');
+  await expect(policy).toContainText('recorded as a late cancellation');
+  await expect(policy).not.toContainText('not a late cancellation');
+  await dialog.getByRole('radio', { name: 'Something else came up' }).check();
+  await dialog.getByRole('button', { name: /Yes, cancel/ }).click();
+  await expect(dialog.getByRole('heading', { name: 'Appointment cancelled' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  const statusPill = page.locator('.statusPill');
+  await expect(statusPill).toHaveText('Cancelled');
+  await expect(statusPill).toBeFocused();
 });
 
 test('facility fulfills a pending order with attribution', async ({ page, visit }) => {

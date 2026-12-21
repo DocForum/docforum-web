@@ -5,12 +5,33 @@ import { Skeleton } from '../../../components/states/Skeleton';
 import { ApiError } from '../../../services/api-client';
 import { useFormatters } from '../../../i18n/formatters';
 import { useT } from '../../../i18n/useT';
-import { useOrder } from '../hooks/useOrder';
+import { FulfillmentStatusBadge } from '../../../components/FulfillmentStatusBadge';
+import { useProfileStore } from '../../../store/profile-store';
+import { useOrderFulfillments, useOrder } from '../hooks/useOrder';
 import { OrderQrCode } from './OrderQrCode';
 import { OrderConfirmPanel } from './OrderConfirmPanel';
 import { OrderDetailDocument } from './OrderDetailDocument';
-import type { OrderStatus } from '../../../types/models';
+import type {
+  OrderFulfillmentRecordItem,
+  OrderStatus,
+  PartialFulfillmentStatus,
+} from '../../../types/models';
 import styles from './OrderDetail.module.css';
+
+/** Map an item fulfilment status to the shared order-level badge vocabulary. */
+function toBadgeStatus(status: OrderFulfillmentRecordItem['status']): PartialFulfillmentStatus {
+  switch (status) {
+    case 'pending':
+      return 'unfulfilled';
+    case 'partially_dispensed':
+      return 'partially_fulfilled';
+    case 'dispensed':
+    case 'dispensed_elsewhere':
+      return 'fulfilled';
+    case 'rejected':
+      return 'rejected';
+  }
+}
 
 /** Colours for each order status; labels come from the active locale. */
 const STATUS_META: Record<
@@ -61,6 +82,13 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
   const { dateTime: formatDateTime } = useFormatters();
   const [fullscreen, setFullscreen] = useState(false);
   const orderQuery = useOrder(orderId);
+  const actingProfile = useProfileStore((state) => state.selectedProfile());
+  const isDependent = Boolean(actingProfile && !actingProfile.isSelf);
+  const fulfillmentsQuery = useOrderFulfillments(
+    orderQuery.data?.id ?? '',
+    orderQuery.data?.type ?? 'prescription',
+    Boolean(orderQuery.data && !isDependent),
+  );
 
   /** Ref to the element that opened the overlay — focus is restored here on close. */
   const fullscreenTriggerRef = useRef<HTMLElement | null>(null);
@@ -137,6 +165,17 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
   const formattedExpiry = order.expiresAt
     ? formatDateTime(order.expiresAt)
     : null;
+
+  const fulfillmentRecords = fulfillmentsQuery.data?.records ?? [];
+
+  /** Prefer the order's own line item name over anything the record sends. */
+  const itemName = (item: OrderFulfillmentRecordItem, index: number): string =>
+    (item.orderItemId
+      ? order.items.find((candidate) => candidate.id === item.orderItemId)?.name
+      : undefined) ??
+    order.items[index]?.name ??
+    item.name ??
+    t('orders.detail.itemFallback', 'Item {number}', { number: index + 1 });
 
   return (
     <>
@@ -249,14 +288,54 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
             )}
             <dt>{t('orders.detail.doctor', 'Doctor')}</dt>
             <dd>{order.doctorName}</dd>
-            {order.facilityName && (
-              <>
-                <dt>{t('orders.detail.facility', 'Facility')}</dt>
-                <dd>{order.facilityName}</dd>
-              </>
-            )}
+            {order.facilityName &&
+              (!fulfillmentsQuery.data || fulfillmentRecords.length <= 1) && (
+                <>
+                  <dt>{t('orders.detail.facility', 'Facility')}</dt>
+                  <dd>{order.facilityName}</dd>
+                </>
+              )}
           </dl>
         </section>
+
+        {/* Where your items are — one group per facility fulfilment record (#485).
+            Zero records means the order is not routed yet; the page's existing
+            choose-a-facility action handles that state instead of an empty list. */}
+        {fulfillmentRecords.length > 0 && (
+          <section
+            className={styles.fulfillmentSection}
+            aria-labelledby="where-items-are-heading"
+          >
+            <h3 className={styles.itemsHeading} id="where-items-are-heading">
+              {t('orders.detail.whereYourItemsAre', 'Where your items are')}
+            </h3>
+            {fulfillmentRecords.map((record) => (
+              <div
+                key={record.id}
+                className={styles.fulfillmentGroup}
+                data-testid="fulfillment-record"
+              >
+                <h4 className={styles.fulfillmentFacility}>{record.facilityName}</h4>
+                <p className={styles.fulfillmentDate}>
+                  {t('orders.detail.routedOn', 'Routed {date}', {
+                    date: formatDateTime(record.routedAt),
+                  })}
+                </p>
+                <ul className={styles.fulfillmentItems}>
+                  {record.items.map((item, index) => (
+                    <li
+                      key={`${record.id}-${item.orderItemId ?? index}`}
+                      className={styles.fulfillmentItem}
+                    >
+                      <span>{itemName(item, index)}</span>
+                      <FulfillmentStatusBadge status={toBadgeStatus(item.status)} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </section>
+        )}
 
         {/* Items */}
         {order.items.length > 0 && (

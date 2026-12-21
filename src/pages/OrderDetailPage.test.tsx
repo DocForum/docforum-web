@@ -96,6 +96,7 @@ function renderPage() {
 describe('OrderDetailPage payment panel', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(ordersService.listOrderFulfillments).mockResolvedValue({ records: [] });
     useAuthStore.setState({
       accessToken: 'test-token',
       user: {
