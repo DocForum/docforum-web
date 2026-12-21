@@ -67,6 +67,8 @@ jobs:
           VITE_API_BASE_URL: https://mock-api.invalid
           # Monitoring stays off for previews (no DSN, no replay).
           VITE_SENTRY_DSN: ''
+          # Tags events if monitoring is ever turned on for previews (#521).
+          VITE_DEPLOY_ENV: preview
 
       - name: Prove the preview is mock-only
         run: npm run check:preview

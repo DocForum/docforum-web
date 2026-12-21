@@ -1391,8 +1391,8 @@ Closes [#115](https://github.com/DocForum/docforum-web/issues/115).
 
 ### Error monitoring (issue #100)
 
-- **SDK:** `@sentry/react` (browser SDK), initialized in `src/main.tsx:48`.
-- **Default off:** initialization is guarded by `if (import.meta.env.VITE_SENTRY_DSN)`; without a DSN the SDK is never loaded and no events are captured. The Pages preview ships without `VITE_SENTRY_DSN`, so monitoring is off by default there (and in local dev unless explicitly configured).
+- **SDK:** `@sentry/react` (browser SDK), initialized by `startMonitoring()` in `src/utils/monitoring.ts`, called from `src/main.tsx`.
+- **Default off:** initialization is guarded by `monitoringInitOptions()`, which returns `null` without `VITE_SENTRY_DSN`; without a DSN the SDK is never loaded and no events are captured. The Pages preview ships without `VITE_SENTRY_DSN`, so monitoring is off by default there (and in local dev unless explicitly configured).
 - **Session replay:** deliberately never integrated — the Replay integration is not imported or initialized.
 - **Scrubber:** `src/utils/phi-scrubber.ts` runs as Sentry's `beforeSend` and `beforeBreadcrumb`. It is a pure function, unit-tested in `src/utils/phi-scrubber.test.ts` against a sample event containing intake text and other PHI patterns.
 - **What is NOT sent:** request or response bodies, headers, cookies, or query strings; form values; the user's email, IP address, or username; PHI-pattern values anywhere in the event (email addresses, phone numbers, SSNs, bearer tokens); breadcrumb request bodies or URLs containing ids/tokens.

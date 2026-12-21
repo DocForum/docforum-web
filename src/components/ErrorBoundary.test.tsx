@@ -73,6 +73,30 @@ describe('ErrorBoundary', () => {
     expect(screen.queryByTestId('error-boundary-fallback')).not.toBeInTheDocument();
   });
 
+  it("shows the build's short commit SHA (#521)", () => {
+    vi.stubEnv('VITE_APP_RELEASE', '0123456789abcdef0123456789abcdef01234567');
+    renderWithIntl(
+      <ErrorBoundary level="route">
+        <Boom />
+      </ErrorBoundary>,
+    );
+
+    expect(screen.getByText('Build: 0123456')).toBeInTheDocument();
+    vi.unstubAllEnvs();
+  });
+
+  it('shows no build line when the release is not a commit SHA', () => {
+    vi.stubEnv('VITE_APP_RELEASE', 'feature/some-branch');
+    renderWithIntl(
+      <ErrorBoundary level="route">
+        <Boom />
+      </ErrorBoundary>,
+    );
+
+    expect(screen.queryByText(/^Build:/)).not.toBeInTheDocument();
+    vi.unstubAllEnvs();
+  });
+
   it('uses page-level copy for route boundaries', () => {
     renderWithIntl(
       <ErrorBoundary level="route">
