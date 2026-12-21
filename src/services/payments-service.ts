@@ -6,7 +6,15 @@
 // `amountStroops` stays a string end-to-end: BigInt values come over the wire
 // as strings and must never round-trip through a JS number.
 import type { Schemas } from '@docforum/api-client';
-import { api, apiFetch, ApiError, createIdempotencyKey } from './api-client';
+import {
+  api,
+  apiFetch,
+  apiFetchFile,
+  ApiError,
+  createIdempotencyKey,
+  SLOW_REQUEST_TIMEOUT_MS,
+  type DownloadedFile,
+} from './api-client';
 import type {
   FacilityLedgerPage,
   PaymentIntent,
@@ -167,4 +175,34 @@ export function getFacilityPayoutLedger(
   if (params.limit) query.set('limit', String(params.limit));
   const qs = query.toString() ? `?${query.toString()}` : '';
   return apiFetch<FacilityLedgerPage>(`/payments/facility/ledger${qs}`, { accessToken, signal });
+}
+
+/** The filters the ledger CSV route accepts. It answers `400` to `limit` or
+ * `cursor`: the file always holds every row of the filter. */
+export type FacilityLedgerCsvFilter = Pick<FacilityLedgerFilters, 'status' | 'from' | 'to'>;
+
+/**
+ * The caller's whole payout ledger for a filter as a CSV file (issue #524):
+ * `GET /payments/facility/ledger.csv` (docforum-core#329), streamed by the
+ * server with fixed columns
+ * (`date,intent_id,status,asset,amount_smallest_unit,amount,transaction_hash`)
+ * and spreadsheet formula escaping already applied. The bytes are returned
+ * as they arrived, with the server's file name, so nothing in the browser
+ * parses or re-encodes them. Older backends answer `404`.
+ */
+export function downloadFacilityLedgerCsv(
+  accessToken: string,
+  filter: FacilityLedgerCsvFilter = {},
+  signal?: AbortSignal,
+): Promise<DownloadedFile> {
+  const query = new URLSearchParams();
+  if (filter.status) query.set('status', filter.status);
+  if (filter.from) query.set('from', filter.from);
+  if (filter.to) query.set('to', filter.to);
+  const qs = query.toString() ? `?${query.toString()}` : '';
+  return apiFetchFile(`/payments/facility/ledger.csv${qs}`, {
+    accessToken,
+    signal,
+    timeoutMs: SLOW_REQUEST_TIMEOUT_MS,
+  });
 }
