@@ -18,6 +18,7 @@ import { Logo } from './Logo';
 import { useUnreadMessageCount } from '../features/messaging/hooks/useMessageThreads';
 import { OfflineBanner } from './OfflineBanner';
 import { paths } from '../routes/paths';
+import { preloadOnIntent } from '../routes/lazy';
 import { RateLimitNotice } from './RateLimitNotice';
 import { RecordSearch } from '../features/search-records/components/RecordSearch';
 import { NotificationBell } from '../features/notifications/components/NotificationBell';
@@ -190,6 +191,7 @@ export function Layout() {
             <RRNavLink
               key={item.to}
               to={item.to}
+              {...preloadOnIntent(item.to)}
               className={({ isActive }) =>
                 styles.navLink + (isActive ? ` ${styles.navLinkActive}` : '')
               }
@@ -206,6 +208,7 @@ export function Layout() {
             <RRNavLink
               key={item.to}
               to={item.to}
+              {...preloadOnIntent(item.to)}
               className={({ isActive }) =>
                 styles.navLink + (isActive ? ` ${styles.navLinkActive}` : '')
               }
@@ -218,6 +221,7 @@ export function Layout() {
             <Flag name="notification_preferences">
               <RRNavLink
                 to={paths.notificationSettings}
+                {...preloadOnIntent(paths.notificationSettings)}
                 className={({ isActive }) =>
                   styles.navLink + (isActive ? ` ${styles.navLinkActive}` : '')
                 }
@@ -330,6 +334,7 @@ export function Layout() {
                 <RRNavLink
                   key={item.to}
                   to={item.to}
+                  {...preloadOnIntent(item.to)}
                   className={({ isActive }) =>
                     styles.drawerLink +
                     (isActive ? ` ${styles.drawerLinkActive}` : '')
@@ -343,6 +348,7 @@ export function Layout() {
               ))}
               <RRNavLink
                 to={paths.accountSecurity}
+                {...preloadOnIntent(paths.accountSecurity)}
                 className={({ isActive }) =>
                   styles.drawerLink + (isActive ? ` ${styles.drawerLinkActive}` : '')
                 }
@@ -353,6 +359,7 @@ export function Layout() {
               <Flag name="notification_preferences">
                 <RRNavLink
                   to={paths.notificationSettings}
+                  {...preloadOnIntent(paths.notificationSettings)}
                   className={({ isActive }) =>
                     styles.drawerLink +
                     (isActive ? ` ${styles.drawerLinkActive}` : '')
@@ -378,6 +385,7 @@ export function Layout() {
                 <RRNavLink
                   key={item.to}
                   to={item.to}
+                  {...preloadOnIntent(item.to)}
                   className={({ isActive }) =>
                     styles.drawerLink +
                     (isActive ? ` ${styles.drawerLinkActive}` : '')
