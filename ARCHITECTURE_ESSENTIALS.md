@@ -259,7 +259,7 @@ before release:
 
 - `GET /admin/catalogs/:catalog?search=&page=&pageSize=` →
   `{ items: CatalogItem[], total, page, pageSize }`, with catalog values
-  `specialties`, `symptoms`, `medications`, `lab-tests`.
+  `specialties`, `symptoms`, `medications`, `lab-tests`. **Status (#525, core `584634c`):** real but different: core serves specialties and symptoms at `/admin/specialties` and `/admin/symptoms` (tracked by #483); medications and lab tests have no admin catalog route yet.
 - `POST /admin/catalogs/:catalog` and `PATCH /admin/catalogs/:catalog/:id`
   accept `{ name, slug, description? }` and return `CatalogItem`.
 - `GET /admin/catalogs/:catalog/:id/usage` → `{ usageCount }`;
@@ -402,14 +402,14 @@ land.
 #### Dependents (docforum-core#42)
 - `GET /patients/me/dependents` → `Dependent[]`
 - `POST /patients/me/dependents` (body: `{fullName, dateOfBirth, relationship}`) → `Dependent`
-- `PATCH /patients/me/dependents/:id` (body: `{fullName, dateOfBirth, relationship}`) → `Dependent`
+- `PATCH /patients/me/dependents/:id` (body: `{fullName, dateOfBirth, relationship}`) → `Dependent` **Status (#525, core `584634c`):** still missing in core, as are the two handover-invite routes and `POST /auth/claim-account` below; only list and create are real.
 - `POST /patients/me/dependents/:id/handover-invite` (body: `{email}`) → `Dependent`
 - `POST /patients/me/dependents/:id/handover-invite/resend` → `Dependent`
 - `POST /auth/claim-account` (body: `{token, email, password}`) → `void`
 - `Dependent` shape: `{id, guardianProfileId, fullName, dateOfBirth, relationship: 'parent'|'guardian'|'carer', handoverStatus: 'not_eligible'|'eligible'|'invited'|'claimed', claimEmail?, claimInviteExpiresAt?, createdAt, updatedAt}`
 
 #### Health profile (docforum-core#59)
-- `GET /patients/:profileId/health/:section` → `HealthEntry[]`
+- `GET /patients/:profileId/health/:section` → `HealthEntry[]` **Status (#525, core `584634c`):** still missing in core (none of the four health-profile routes is in its API docs or OpenAPI).
 - `POST /patients/:profileId/health` (body: `{section, name, details?}`) → `HealthEntry`
 - `PATCH /patients/:profileId/health/:entryId` (body: `{name, details?}`) → `HealthEntry`
 - `DELETE /patients/:profileId/health/:entryId` → `void`
@@ -435,7 +435,7 @@ store). Every patient API call and React Query key includes the selected
 
 #### Confirm receipt or report problem (issue #35)
 - Fulfilled orders include a `confirmationWindow` field with `deadlineAt` and `inactionConsequence`.
-- `POST /orders/confirm-receipt` (body: `{orderId, expectedUpdatedAt}`) → `ConfirmReceiptResponse`
+- `POST /orders/confirm-receipt` (body: `{orderId, expectedUpdatedAt}`) → `ConfirmReceiptResponse` **Status (#525, core `584634c`):** still missing in core, as is `POST /orders/report-problem`.
 - `POST /orders/report-problem` (body: `{orderId, reason, description, expectedUpdatedAt}`) → `ReportProblemResponse`
 - `OrderConfirmationWindow` shape: `{deadlineAt: string, inactionConsequence: 'auto_confirm'|'escrow_held'|'refund_pending'}`
 - `ConfirmReceiptResponse` shape: `{orderId, status, confirmedAt, updatedAt}`
@@ -456,24 +456,24 @@ store). Every patient API call and React Query key includes the selected
 - Closures can be platform-wide or scoped to a specific facility.
 
 #### Care thread timeline (issue #28)
-- `GET /patients/:patientProfileId/care-threads` → `CareThread[]`
+- `GET /patients/:patientProfileId/care-threads` → `CareThread[]` **Status (#525, core `584634c`):** still missing in core, as is `GET /care-threads/:id`.
 - `GET /care-threads/:id` → `CareThread`
 - Aggregates appointments, consultations, referrals, orders, fulfillment, and escrow payment settlement into a single continuous journey timeline.
 - Progressive rendering and graceful degradation when modules are not yet implemented.
 
 #### Facility finder with distance sorting (docforum-core#74, issue #29)
-- `GET /facilities?type=&lat=&lng=&query=` → `FacilityWithDistance[]`
+- `GET /facilities?type=&lat=&lng=&query=` → `FacilityWithDistance[]` **Status (#525, core `584634c`):** superseded: the finder uses the real `GET /facilities/eligible` (issue #257); core has no `GET /facilities` list.
 - OpenStreetMap tiles with attribution.
 - Patient location is requested with transparent consent, kept strictly in transient memory, and NEVER persisted to storage or URLs.
 
 #### Doctor search & symptom-based search (issues #1/#30; docforum-core#23 and #60 not landed)
-- `GET /symptoms?q=<text>&limit=<n>` → `SymptomSuggestion[]` — autocomplete against a curated, backend-owned symptom vocabulary (substring match, case-insensitive). `SymptomSuggestion` = `{slug, term}`. Free text never reaches the doctor-search endpoint — the patient picks a vocabulary entry (docforum-core#60: controlled vocabulary, no ML). The UI debounces typing (250 ms) and cancels superseded in-flight requests.
-- `GET /symptoms/:slug` → `SymptomSpecialtyMapping` = `{slug, term, specialties: Specialty[]}` — which specialties treat the symptom. `404` for a slug that has left the vocabulary; the UI explains this and offers to clear rather than showing a generic error.
+- `GET /symptoms?q=<text>&limit=<n>` → `SymptomSuggestion[]` — autocomplete against a curated, backend-owned symptom vocabulary (substring match, case-insensitive). `SymptomSuggestion` = `{slug, term}`. Free text never reaches the doctor-search endpoint — the patient picks a vocabulary entry (docforum-core#60: controlled vocabulary, no ML). The UI debounces typing (250 ms) and cancels superseded in-flight requests. **Status (#525, core `584634c`):** real (`GET /symptoms`).
+- `GET /symptoms/:slug` → `SymptomSpecialtyMapping` = `{slug, term, specialties: Specialty[]}` — which specialties treat the symptom. `404` for a slug that has left the vocabulary; the UI explains this and offers to clear rather than showing a generic error. **Status (#525, core `584634c`):** still missing in core, which filters doctors with `GET /doctors?symptom=` instead.
 - `GET /doctors?specialtyIds=<id,id>&availability=<week|today>` → `DoctorSearchResult[]` — doctors practising in ANY of the listed specialties (a symptom can map to several), soonest `nextAvailableAt` first, verified doctors only. Omitting `availability` (the UI's `any` value) means no availability filtering; `week` = an open slot within 7 days, `today` = an open slot within the patient's current day (the mock approximates it as the next 24 h). `DoctorSearchResult` deliberately reuses the `DoctorAvailability` shape (`{id, fullName, verificationStatus, specialties, openSlotCount, nextAvailableAt}`) — same entity, one shape (hard rule 2).
 - Frontend behaviour: the applied symptom slug and the availability filter live in the URL (`?symptom=<slug>&availability=week`); invalid URL values are dropped with a visible notice, never sent to the backend. No symptom applied ⇒ no doctor request is fired (an unfiltered "every doctor" request doesn't exist), and a no-match result always offers a concrete way forward (widen availability, try another symptom).
 
 #### Orders list and facility selection (docforum-core#11/#14, issue #5)
-- `GET /orders/mine` → `PatientOrder[]` — every version of the patient's prescriptions and lab orders, not only the current one. `PatientOrder` is a discriminated union on `orderType`:
+- `GET /orders/mine` → `PatientOrder[]` — every version of the patient's prescriptions and lab orders, not only the current one. `PatientOrder` is a discriminated union on `orderType`: **Status (#525, core `584634c`):** still missing in core, as are `qualified-facilities` and `fulfillment-facility` below; core's order reads are `GET /lab-orders/:id`, `GET /prescriptions/:id` and the `/pharmacy-orders` routes.
   - prescription: `{id, patientProfileId, orderType: 'prescription', version, supersedesId, status, issuedAt, issuedByDoctorName?, requiresFacilitySelection, selectedFacility?, medication, dose, quantity?, instructions?}`
   - lab order: `{id, patientProfileId, orderType: 'lab_order', version, supersedesId, status, issuedAt, issuedByDoctorName?, requiresFacilitySelection, selectedFacility?, testName, fastingRequired?, instructions?}`
   - `status` is `active | completed | cancelled | superseded`; `selectedFacility` is `{id, name, type, isOpen?}`.
@@ -491,9 +491,9 @@ consultation contracts.
 
 #### Today's appointments & live queue (issues #6 and #49)
 - `GET /appointments/doctor/today` → `Appointment[]` — today's appointments for the signed-in doctor, ordered by `startsAt`.
-- `GET /appointments/:id/intake` → `IntakeForm | null` — assumed endpoint for the structured intake the patient submitted for that appointment. `404` means no intake was submitted; the UI shows that as an empty state, not an error. The endpoint is doctor-scoped: it must only return intake for appointments assigned to the signed-in doctor.
+- `GET /appointments/:id/intake` → `IntakeForm | null` — assumed endpoint for the structured intake the patient submitted for that appointment. `404` means no intake was submitted; the UI shows that as an empty state, not an error. The endpoint is doctor-scoped: it must only return intake for appointments assigned to the signed-in doctor. **Status (#525, core `584634c`):** still missing in core, which has `POST /intake` and `GET /intake/mine` only.
 - `IntakeForm` shape: `{id, appointmentId, patientProfileId, submittedAt, chiefComplaint, symptomDuration?, severity?: number|null (0–10), currentMedications: string[], allergies: string[], notes?}`.
-- `GET /doctor/queue/today` → `QueueEntry[]` — assumed endpoint for checked-in patients in queue order (computed server-side from `checkInAt`).
+- `GET /doctor/queue/today` → `QueueEntry[]` — assumed endpoint for checked-in patients in queue order (computed server-side from `checkInAt`). **Status (#525, core `584634c`):** still missing in core (and the running-delay routes below); core has `GET /appointments/:appointmentId/queue` per appointment (tracked by #505).
 - `PATCH /appointments/:appointmentId/start` → `Appointment` — marks a checked-in visit `in_progress` (sets `startedAt`); a `409` means it is no longer scheduled or checked in.
 - `PATCH /appointments/:appointmentId/complete` → `Appointment` — marks an in-progress visit `completed` (sets `completedAt`); a `409` means it is no longer in progress.
 - `GET /doctor/queue/running-delay` → `RunningDelay` — computed delay from the current in-progress visit vs its scheduled end, plus any manual override.
@@ -502,12 +502,12 @@ consultation contracts.
 Undo behaviour: start/complete are applied optimistically and the write is deferred for exactly four seconds. Undo within that window cancels the write and restores the previous status; after it expires, undo does nothing. A `409` rolls back the optimistic status and invalidates the appointment list and queue.
 
 #### Doctor messages inbox (issue #47)
-- `GET /doctor/messages/threads?filter=&cursor=&limit=` → `{threads: MessageThread[], nextCursor?: string | null}` — threads with unread counts, last-message preview (PHI — kept short), waiting time, oldest unanswered first by default.
+- `GET /doctor/messages/threads?filter=&cursor=&limit=` → `{threads: MessageThread[], nextCursor?: string | null}` — threads with unread counts, last-message preview (PHI — kept short), waiting time, oldest unanswered first by default. **Status (#525, core `584634c`):** still missing in core; core's thread is `GET /consultations/:consultationId/messages` (tracked by #408).
 - `POST /message-threads/:id/read` → `{}` — mark a thread read (clears its unread count).
 - Header badge reads total unread = sum of `unreadCount` across threads.
 
 #### Consultation notes sign-off & addenda (issue #45, depends on #7)
-- `GET /consultation-notes/:appointmentId` → `ConsultationNote`
+- `GET /consultation-notes/:appointmentId` → `ConsultationNote` **Status (#525, core `584634c`):** real but different: core serves notes, sign-off and addenda under `/consultations/:consultationId` (`PATCH .../notes`, `POST .../sign-off`, `POST .../addenda`; tracked by #410).
 - `POST /consultation-notes/:id/sign-off` → `ConsultationNote` — sets `signedAt`/`signedBy`; note becomes immutable after this.
 - `POST /consultation-notes/:id/addenda` (body: `{content}`) → `ConsultationAddendum` — append-only; no edit/delete UI for addenda.
 - Auto sign-off deadline, if present, is exposed as `autoSignOffAt` on the note.
@@ -515,12 +515,12 @@ Undo behaviour: start/complete are applied optimistically and the write is defer
 #### Consultation outcome, referral & order issuance (issue #7)
 - `POST /appointments/:appointmentId/consultation` (body: `{notes, outcome: 'resolved'|'referred'|'follow_up_needed', followUpAfterDays?}`) → `ConsultationRecord`. The consultation record is the doctor's outcome decision and is distinct from the sign-off note above. `followUpAfterDays` is required for `follow_up_needed` (whole number, 1–90) and must be `null` otherwise.
 - `POST /consultations/:id/referrals` (body: `{targetSpecialty, reason}`) → `ConsultationReferral` — created only when the outcome is `referred`; specialty and reason are required. `status` reuses `ReferralStatus` and starts as `pending`.
-- `POST /consultations/:id/orders` (body: `{orderType: 'prescription', medication, dose, instructions?}` or `{orderType: 'lab_order', testName, instructions?}`) → `ConsultationIssuedOrder` — optional single order issued with the consultation.
+- `POST /consultations/:id/orders` (body: `{orderType: 'prescription', medication, dose, instructions?}` or `{orderType: 'lab_order', testName, instructions?}`) → `ConsultationIssuedOrder` — optional single order issued with the consultation. **Status (#525, core `584634c`):** superseded by the real `/orders/consultations/:consultationId/{prescriptions,lab-orders}` routes (issue #267).
 - Submission is sequential: record the consultation first, then create the referral/order using the returned consultation id. If a follow-up call fails, the UI keeps the recorded consultation, shows a partial-success error, and never silently retries the record (avoiding duplicates).
 - The outcome panel reuses the note editor's current draft as `notes`, so the doctor writes the consultation note once. All three endpoints are assumed until docforum-core lands the consultation contract.
 
 #### Doctor practice insights (issue #50, depends on docforum-core#124)
-- `GET /doctor/insights?preset=&startDate=&endDate=` → `DoctorPracticeInsights`
+- `GET /doctor/insights?preset=&startDate=&endDate=` → `DoctorPracticeInsights` **Status (#525, core `584634c`):** still missing in core.
 - Scoped strictly to the authenticated doctor's own practice data; peer-comparison suppression guarantees no benchmarking against other named doctors.
 - Aggregates weekly slot utilisation (offered vs booked), no-show and late-cancellation rates, referral acceptance turnaround (average, median, distribution), and message response time (within 2h/24h).
 - Small-sample caveats (`sampleSizeWarning: true`) automatically flagged when denominators are low (total slots < 10, referrals < 5, message threads < 5) to warn against misleading rate volatility.
@@ -546,7 +546,7 @@ detail contract from docforum-core#307 (referring doctor included); rows open
 it with `?from=sent` so the back link returns to this view.
 
 ### Phase W4 — Facility staff accounts & fulfillment attribution (issue #51, docforum-core#75)
-- `GET /facilities/:facilityId/members` → `FacilityMember[]` — facility staff and owners.
+- `GET /facilities/:facilityId/members` → `FacilityMember[]` — facility staff and owners. **Status (#525, core `584634c`):** still missing in core, as are every invite, member and fulfillment-queue route in this section.
 - `GET /facilities/:facilityId/invites` → `FacilityInvite[]` — pending invitations (owner-only access; hidden for staff).
 - `POST /facilities/:facilityId/invites` (body: `{email, role: 'owner'|'staff'}`) → `FacilityInvite` — invite staff by email (owner-only).
 - `POST /facilities/:facilityId/invites/:inviteId/resend` → `FacilityInvite` — resend invitation email (owner-only).
@@ -563,7 +563,7 @@ it with `?from=sent` so the back link returns to this view.
 ### Phase W4 — Partial fulfilment (issue #54, depends on docforum-core#73)
 These shapes are **assumed** until `docforum-core#73` lands. All calls still go through `docforum-core` (hard rule 1). The UI never computes escrow releases; it renders `payment.rule` verbatim.
 
-- `GET /orders/mine` → `PatientOrder[]` and `GET /orders/:orderId` → `PatientOrder` — patient-scoped list/detail with item-level rows.
+- `GET /orders/mine` → `PatientOrder[]` and `GET /orders/:orderId` → `PatientOrder` — patient-scoped list/detail with item-level rows. **Status (#525, core `584634c`):** still missing in core, as are the remaining-items, route-remaining and dispense routes below.
 - `OrderItem` mirrors: `{id, orderId, name, instructions?, quantityPrescribed, quantityDispensed, quantityOutstanding, unit, status: 'pending'|'partially_dispensed'|'dispensed'|'dispensed_elsewhere'|'rejected', dispensedByFacilityId?, dispensedByFacilityName?, dispensedAt?, routedToFacilityId?, routedToFacilityName?, canDispense, blockedReason?}`.
 - `PatientOrder.fulfillmentStatus` is derived by the backend from item rows: `unfulfilled` | `partially_fulfilled` | `fulfilled` | `rejected`. The frontend also has a defensive derivation helper for queue rows.
 - `GET /orders/:orderId/remaining-items/facilities?itemIds=<csv>` → `FacilityWithDistance[]` — facilities qualified for **only** the outstanding items, excluding the order's current facility.
@@ -617,7 +617,7 @@ Assumed details, to reconcile against core's docs:
 - **API gap:** there is no `action` filter. Because unknown parameters are `400`, the viewer filters by action client-side, within the loaded page only, and says so on screen. Worth a `docforum-core` issue to add server-side `action` filtering.
 
 #### PHI access logs — assumed, docforum-core#45 not landed
-- `GET /admin/access-logs` with the **same** query parameters and `{items, nextCursor}` envelope as audit events (#45 itself only specifies `?entityId=`).
+- `GET /admin/access-logs` with the **same** query parameters and `{items, nextCursor}` envelope as audit events (#45 itself only specifies `?entityId=`). **Status (#525, core `584634c`):** the route is now in core's OpenAPI (with `/stats` and `/user` variants); its query parameters and shape are still assumed.
 - `AccessLog` shape: `{id, actorUserId, actorRole, entityType, entityId, route, createdAt}`. `actorRole` is assumed so the column matches the events tab.
 - A `404` is shown as "docforum-core doesn't serve access logs yet" rather than a generic error.
 
@@ -634,11 +634,11 @@ is assumed; `ReferralStatus` and `Specialty` are the only real types, and the
 `Referral` fields follow docforum-core's `ARCHITECTURE.md` §4.4 plus
 `parentReferralId` from #65.
 
-- `GET /admin/referrals?status=pending&olderThan=<24h|48h|72h|168h>&cursor=` → `{items: StuckReferral[], nextCursor}`, oldest first (the console re-sorts the loaded pages by `createdAt` anyway). `olderThan` is the only filter sent; the reason filter is client-side over loaded pages, because #68 doesn't define one.
+- `GET /admin/referrals?status=pending&olderThan=<24h|48h|72h|168h>&cursor=` → `{items: StuckReferral[], nextCursor}`, oldest first (the console re-sorts the loaded pages by `createdAt` anyway). `olderThan` is the only filter sent; the reason filter is client-side over loaded pages, because #68 doesn't define one. **Status (#525, core `584634c`):** superseded by the real `GET /referrals/admin/queue` (issue #273, below).
 - `StuckReferral` = `Referral` (without `snapshotNotes`, which is encrypted clinical text the console never needs) plus `stuckReason: 'no_doctor'|'doctor_inactive'|'loop_flagged'`, embedded `targetSpecialty: Specialty`, `referringDoctor`/`targetDoctor` as `{id, fullName}`, and `chain: ReferralChainLink[] | null`, sent only for `loop_flagged`, oldest hop first, ending with the referral itself. `ReferralChainLink` = `{referralId, referringDoctor, targetSpecialty, targetDoctor, status, createdAt}`. No patient name or id is shown.
-- `GET /admin/doctors?specialtyId=&verificationStatus=verified` → `DoctorAvailability[]` = `{id, fullName, verificationStatus, specialties: Specialty[], openSlotCount, nextAvailableAt}` (open slots in the next 7 days).
-- `POST /admin/referrals/:id/reassign` (body: `{targetDoctorId, reason, expectedUpdatedAt}`) → `Referral`.
-- `POST /admin/referrals/:id/cancel` (body: `{reason, expectedUpdatedAt}`) → `Referral`. docforum-core notifies the patient; the client doesn't. Cancellation's resulting status isn't assumed: `ReferralStatus` has no `cancelled` value yet, and the referral just leaves the queue.
+- `GET /admin/doctors?specialtyId=&verificationStatus=verified` → `DoctorAvailability[]` = `{id, fullName, verificationStatus, specialties: Specialty[], openSlotCount, nextAvailableAt}` (open slots in the next 7 days). **Status (#525, core `584634c`):** still missing in core.
+- `POST /admin/referrals/:id/reassign` (body: `{targetDoctorId, reason, expectedUpdatedAt}`) → `Referral`. **Status (#525, core `584634c`):** superseded by the real `POST /referrals/admin/:referralId/reassign` (issue #273).
+- `POST /admin/referrals/:id/cancel` (body: `{reason, expectedUpdatedAt}`) → `Referral`. docforum-core notifies the patient; the client doesn't. Cancellation's resulting status isn't assumed: `ReferralStatus` has no `cancelled` value yet, and the referral just leaves the queue. **Status (#525, core `584634c`):** superseded by the real `POST /referrals/admin/:referralId/cancel` (issue #273).
 - **Conflicts:** `expectedUpdatedAt` is the referral's `updatedAt` as the admin saw it, so docforum-core can answer `409` when someone else acted first. `409` and `404` close the dialog, explain, and refetch the queue. `400`/`422` keep the dialog open with the server's message (`422` also refetches the doctor list). A network failure keeps the dialog open; retrying is safe because a duplicate comes back as `409`.
 - **Eligibility is enforced client-side as well:** the picker only offers doctors that are `verified`, list the referral's `targetSpecialtyId`, and are neither the referral's current target doctor nor its referring doctor (`eligibleCandidates`). Anything else docforum-core returns is hidden, and the picker says how many were hidden. Verification is per doctor today; when per-specialty verification lands (docforum-core#51), `DoctorAvailability` needs a per-specialty status and the check should use it.
 - Reasons are required, 10–500 characters, with whitespace collapsed. The UI asks admins to keep clinical details out, because reasons land in the audit trail. After an action, the console links to `/admin/audit?entityType=Referral&entityId=<id>`, which assumes the referral audit events use `entityType: 'Referral'`.
@@ -650,11 +650,11 @@ The readiness and job contracts remain assumed and are mirrored in `models.ts`
 under "Phase W6 — System health". The outbox now uses docforum-core's real
 dead-letter endpoint and response shape.
 
-- **Readiness (docforum-core#104):** `GET /health/ready` → `ReadinessReport` = `{status: 'ready'|'degraded'|'not_ready', checkedAt, checks: ReadinessCheck[]}`, `ReadinessCheck` = `{name, status: 'pass'|'warn'|'fail', required, durationMs, message}`. Check names assumed: `database`, `migrations`, `config`, `stellar_rpc`; any other name is shown as sent. `200` for ready/degraded, `503` for not ready **with the same body**; the service unwraps a `503` only if its body looks like a report, so a proxy's 503 page still counts as unreachable. `degraded` means only optional checks are failing; #104 says a Stellar RPC outage should take out payments, not the whole API. The bearer token is sent in case docforum-core only shows check detail to admins. `message` is assumed never to hold secrets (server-side responsibility); the UI renders it as text.
-- **Jobs (docforum-core#100):** `GET /admin/jobs` → `BackgroundJob[]` = `{name, schedule, lastRun, lastSuccess, lastFailure, nextRunAt, running}`, where each run is a `JobRun` mirroring #100's table: `{id, job, status: 'running'|'succeeded'|'failed', startedAt, finishedAt, error, itemsProcessed, trigger: 'schedule'|'manual'}`. `schedule` is assumed to be human-readable (an interval phrase or a cron expression), shown verbatim. `running` means some instance holds the job's advisory lock.
+- **Readiness (docforum-core#104):** `GET /health/ready` → `ReadinessReport` = `{status: 'ready'|'degraded'|'not_ready', checkedAt, checks: ReadinessCheck[]}`, `ReadinessCheck` = `{name, status: 'pass'|'warn'|'fail', required, durationMs, message}`. Check names assumed: `database`, `migrations`, `config`, `stellar_rpc`; any other name is shown as sent. `200` for ready/degraded, `503` for not ready **with the same body**; the service unwraps a `503` only if its body looks like a report, so a proxy's 503 page still counts as unreachable. `degraded` means only optional checks are failing; #104 says a Stellar RPC outage should take out payments, not the whole API. The bearer token is sent in case docforum-core only shows check detail to admins. `message` is assumed never to hold secrets (server-side responsibility); the UI renders it as text. **Status (#525, core `584634c`):** real route, documented in core; the `ReadinessReport` body is still assumed.
+- **Jobs (docforum-core#100):** `GET /admin/jobs` → `BackgroundJob[]` = `{name, schedule, lastRun, lastSuccess, lastFailure, nextRunAt, running}`, where each run is a `JobRun` mirroring #100's table: `{id, job, status: 'running'|'succeeded'|'failed', startedAt, finishedAt, error, itemsProcessed, trigger: 'schedule'|'manual'}`. `schedule` is assumed to be human-readable (an interval phrase or a cron expression), shown verbatim. `running` means some instance holds the job's advisory lock. **Status (#525, core `584634c`):** still missing in core, as is the run-now route.
 - **Run now:** `POST /admin/jobs/:name/run` → `JobRun`, which may still be `running` if the job outlives the request. `409` means another instance holds the lock (no second run); `404` means an unknown job or manual runs aren't served yet. Every outcome, network failures included, refetches all three sources. Retrying after an unconfirmed run is safe because #100 requires jobs to be idempotent.
 - **Recent failures:** #100 describes no run-history listing, so the page builds this list from each job's `lastFailure` within the last 24 hours (at most one per job). A `GET /admin/jobs/runs?status=failed` would show more; worth a `docforum-core` issue if admins need it.
-- **Outbox:** `GET /admin/outbox/dead-letters?limit=50` → `{items: [{id, type, attempts, lastError, createdAt, deadLetteredAt}]}`, newest first; event payloads are never returned. The page shows the count and up to five recent entries. A full 50-item response is shown as `50+`; an empty list shows as OK. A `404` on an older backend shows "Not exposed" (neutral).
+- **Outbox:** `GET /admin/outbox/dead-letters?limit=50` → `{items: [{id, type, attempts, lastError, createdAt, deadLetteredAt}]}`, newest first; event payloads are never returned. The page shows the count and up to five recent entries. A full 50-item response is shown as `50+`; an empty list shows as OK. A `404` on an older backend shows "Not exposed" (neutral). **Status (#525, core `584634c`):** real, matches (issue #389).
 - **Derived states, all client-side:** a job is *overdue* once `nextRunAt` is more than 5 minutes past (this is how a stalled expiry job shows up); *running* beats *last run failed*, which beats *overdue*, which beats *never run* and *healthy*. A readiness round trip of 10 s or more is flagged as a likely free-tier cold start.
 - **Refresh:** all three queries poll every 30 s through React Query's `refetchInterval`, which skips ticks while `document.visibilityState` is `hidden`. Refetch-on-focus catches the page up when the tab comes back. A failed poll after earlier success shows readiness as *Unreachable* (never a stale *Ready*) and keeps the last job list with a "couldn't refresh" banner.
 
@@ -665,8 +665,8 @@ targeting by role or user-id allowlist, admin list/toggle endpoints, audit
 event per change) but no shapes, and hasn't landed. Everything below is
 assumed and mirrored in `models.ts` under "Phase W6 — Feature flags console".
 
-- `GET /admin/flags` → `FeatureFlag[]`, unpaginated (tens of flags per environment). `FeatureFlag` = `{id, key, description, kind: 'boolean'|'percentage', enabled, rolloutPercentage, targeting: {roles: Role[], userIds: string[]}, createdAt, updatedAt}`. `rolloutPercentage` is a whole number 0–100 for percentage flags and `null` for boolean ones. Each environment has its own database, so the list is simply "this environment's flags"; there's no `environment` field.
-- `PATCH /admin/flags/:key` (body: any of `{enabled, rolloutPercentage, targeting}` plus `expectedUpdatedAt`) → the saved `FeatureFlag`. Only changed fields are sent. `targeting` is replaced as a whole whenever roles or allowlist change. `409` means someone else changed the flag first, `404` means it's gone, and `400`/`422` carry the server's message.
+- `GET /admin/flags` → `FeatureFlag[]`, unpaginated (tens of flags per environment). `FeatureFlag` = `{id, key, description, kind: 'boolean'|'percentage', enabled, rolloutPercentage, targeting: {roles: Role[], userIds: string[]}, createdAt, updatedAt}`. `rolloutPercentage` is a whole number 0–100 for percentage flags and `null` for boolean ones. Each environment has its own database, so the list is simply "this environment's flags"; there's no `environment` field. **Status (#525, core `584634c`):** superseded by the real `GET /admin/feature-flags` (issue #274, below).
+- `PATCH /admin/flags/:key` (body: any of `{enabled, rolloutPercentage, targeting}` plus `expectedUpdatedAt`) → the saved `FeatureFlag`. Only changed fields are sent. `targeting` is replaced as a whole whenever roles or allowlist change. `409` means someone else changed the flag first, `404` means it's gone, and `400`/`422` carry the server's message. **Status (#525, core `584634c`):** superseded by the real `PATCH /admin/feature-flags/:key` (issue #274).
 - **Evaluation order assumed for the "who it reaches" text:** `enabled: false` is a kill switch (off for everyone, allowlist included). When enabled, allowlisted users always get the flag. Everyone else must match `roles` (empty means all roles) and, for percentage flags, fall in the sticky hash bucket. If #132 lands with different precedence, `describeAudience` in `features/admin-flags/flags.ts` is the one place to change.
 - **Last changed by / when** comes from the *real* audit listing (#43): one `GET /admin/audit-events?entityType=FeatureFlag&limit=200`, newest event per `entityId` (the flag's `id`). This assumes #132 writes flag changes with `entityType: 'FeatureFlag'` and the flag id as `entityId`. Flags missing from that page say "before the latest 200 flag changes" if there are more pages, otherwise "no changes recorded since it was created". The actor is shown as role and short user id, or "you", because audit events carry no email. If the audit request fails, the console still works and says the last change is unavailable.
 - **Validation (client-side, server presumed to re-check):** percentages must be whole numbers 0–100 (no decimals or exponents). Allowlist entries must be UUIDs, lower-cased and de-duplicated, at most 500. Ids already saved on the flag pass through unchecked, so an unexpected server-side id format can't block unrelated edits.
@@ -687,7 +687,7 @@ depends on docforum-core#39 (admin invites) and docforum-core#75
   'pending'|'accepted'|'revoked'|'expired', invitedAt, expiresAt}`.
   `404` = unknown token (also covers a used token the server no longer
   returns); a recognised-but-consumed invite is assumed to come back as
-  `200` with `status: 'accepted'`.
+  `200` with `status: 'accepted'`. **Status (#525, core `584634c`):** still missing in core, as is `POST /auth/invites/:token/accept`; core's OpenAPI has `POST /auth/signup-with-invite` instead.
 - `POST /auth/invites/:token/accept` (body: `{email, fullName?,
   password?}`) → the same `{user, accessToken}` session envelope as
   signup/login. A brand-new user sends `fullName` + `password`; an
@@ -713,7 +713,7 @@ confirmation) has not landed, so every shape below is assumed and mirrored in
 `/admin/disputes` and are gated to the `admin` role by the route guard; every
 call still goes through docforum-core (hard rule 1).
 
-- `GET /admin/disputes?status=open&cursor=` → `{items: FulfillmentDisputeSummary[], nextCursor}`; the console only ever asks for `status=open`. The server should send oldest first, and the console re-sorts every loaded page by `openedAt` so "by age" holds across cursor pages too. `FulfillmentDisputeSummary` = `{id, status, orderId, orderType, itemName, patientName, facility: {id, name}, amountStroops, asset, reason, openedAt, updatedAt}`. No patient email or profile id is sent.
+- `GET /admin/disputes?status=open&cursor=` → `{items: FulfillmentDisputeSummary[], nextCursor}`; the console only ever asks for `status=open`. The server should send oldest first, and the console re-sorts every loaded page by `openedAt` so "by age" holds across cursor pages too. `FulfillmentDisputeSummary` = `{id, status, orderId, orderType, itemName, patientName, facility: {id, name}, amountStroops, asset, reason, openedAt, updatedAt}`. No patient email or profile id is sent. **Status (#525, core `584634c`):** still missing in core, as are the detail, signed-URL and resolve routes below.
 - `GET /admin/disputes/:id` → `FulfillmentDispute` = the summary plus `patientReport`, `facilityProof: DisputeFacilityProof | null`, `payment: {intentId, status, escrowId}`, `timeline: DisputeTimelineEvent[]`, and `{resolvedAt, resolution, resolutionNotes, resolvedBy}`. A `404` means the dispute is gone (or the backend doesn't serve it yet), not an empty queue.
 - `DisputePatientReport` = `{reason: 'not_received'|'wrong_item'|'incomplete'|'damaged'|'other', description, submittedAt, submittedBy}`. `DisputeFacilityProof` = `{reference, note, submittedAt, submittedBy, attachments: DisputeAttachment[]}`; a `null` proof is normal and the detail warns that resolving for the facility would move money on the patient's word alone. `DisputeAttachment` carries metadata only — `{id, filename, contentType, sizeBytes, kind: 'dispensing_record'|'specimen_id'|'photo'|'other', uploadedAt, uploadedBy}` — never a durable URL.
 - **Attachments are opened only through fresh signed URLs:** `POST /admin/disputes/:id/attachments/:attachmentId/signed-url` → `{url, expiresAt}`. The console mints one per click, renders the returned URL in a `target="_blank" rel="noopener noreferrer"` link, and keeps it only in component state. It is never put in React Query's cache, never stored in `FulfillmentDispute`, and re-requesting replaces it, so a copied or expired link is not reused. `404` means the attachment is gone and asks the facility to resubmit.
@@ -736,7 +736,7 @@ Everything else is assumed — credential storage is docforum-core#52:
   submittedAt, documentCount, verificationStatus}`. **API gap:** core has no
   admin doctor listing at all, and `submittedAt` is assumed to be the
   application time (profile creation). A dedicated core issue is worth filing
-  for this endpoint.
+  for this endpoint. **Status (#525, core `584634c`):** real but different: core serves `GET /admin/doctors/verification-queue` (tracked by #484); the detail and signed-URL routes below are still missing.
 - `GET /admin/verifications/:doctorProfileId` → `VerificationDetail` =
   `{profile: {id, fullName, email | null, verificationStatus, specialties,
   submittedAt, createdAt, updatedAt}, documents: CredentialDocument[]}`;
@@ -777,11 +777,11 @@ the specialty catalog are assumed here and mirrored in `models.ts` under
 from the doctor verification queue above (issue #64): that one decides a
 doctor account, this one decides each claimed doctor↔specialty pair.
 
-- `GET /admin/specialty-verifications?status=&specialtyId=&olderThan=&cursor=` → `{items: SpecialtyClaim[], nextCursor}`, one row per doctor↔specialty pair (`DoctorSpecialty` + review fields), oldest claim first, keyset cursor like the other admin listings. `status=pending` is always sent (the queue only shows undecided claims); `specialtyId` and `olderThan` (`24h`/`72h`/`168h`, same duration syntax as docforum-core#68's `olderThan`) are optional filters and live in the URL. Grouping by doctor is done client-side — the console's promise, not the API's.
+- `GET /admin/specialty-verifications?status=&specialtyId=&olderThan=&cursor=` → `{items: SpecialtyClaim[], nextCursor}`, one row per doctor↔specialty pair (`DoctorSpecialty` + review fields), oldest claim first, keyset cursor like the other admin listings. `status=pending` is always sent (the queue only shows undecided claims); `specialtyId` and `olderThan` (`24h`/`72h`/`168h`, same duration syntax as docforum-core#68's `olderThan`) are optional filters and live in the URL. Grouping by doctor is done client-side — the console's promise, not the API's. **Status (#525, core `584634c`):** still missing in core, as are the credential and decision routes below; core has `PATCH /doctors/:doctorProfileId/specialties/:specialtyId/verification` (tracked by #417).
 - `SpecialtyClaim` = `{id, doctorId, doctor: {id, fullName}, specialtyId, specialty: Specialty, status: VerificationStatus, credential: {id, fileName, mimeType, sizeBytes, uploadedAt} | null, rejectionReason, reviewedById, reviewedByName, reviewedAt, createdAt, updatedAt}`. `status` is always `pending` while the claim is in the queue; approving sets it to `verified`, rejecting to `rejected`, and the claim leaves the queue.
 - `GET /admin/specialty-verifications/:id/credential` → the supporting document as a file stream (`application/pdf` and images today). Assumed: #51 doesn't mention credentials at all, but the issue requires "the relevant credential beside each claim". The console fetches it as a blob and opens it via an object URL, so the bearer token never lands in a link href. `404` for a claim with no attachment (the list row says so on screen either way).
 - `PATCH /admin/specialty-verifications/:id` (body: `{decision: 'approve' | 'reject', reason: string | null, expectedUpdatedAt}`) → the updated `SpecialtyClaim`. `reason` is **required for rejections** and shown to the doctor as what to fix or resubmit (server presumed to enforce this too — the mock does, with `422`); optional note on approval. `expectedUpdatedAt` is the claim's `updatedAt` as the admin saw it, so `409` means someone else reviewed it first. `409`/`404` close the dialog and refetch; `400`/`422` keep it open with the server's message; a network failure keeps it open and says a retry is safe (a duplicate comes back as `409`).
-- `GET /specialties` → `Specialty[]` — specialty catalog for the filter dropdown. Assumed from docforum-core#23 ("specialty catalog + `GET /doctors`"), which hasn't landed; on failure the dropdown falls back to the specialties present in the loaded claims.
+- `GET /specialties` → `Specialty[]` — specialty catalog for the filter dropdown. Assumed from docforum-core#23 ("specialty catalog + `GET /doctors`"), which hasn't landed; on failure the dropdown falls back to the specialties present in the loaded claims. **Status (#525, core `584634c`):** real.
 - **Out of scope by the issue's own rules:** bulk actions (each claim deserves a look). A claim with `credential: null` is still reviewable — the card calls out that approving is a judgement call and suggests asking for credentials or rejecting with what to upload.
 ### Phase W7 — Notification preferences, SSE, time zones and evaluated flags
 
@@ -790,13 +790,13 @@ contracts has landed yet (`docforum-core` #97, #99 and #132 are open), so
 everything below is assumed and mirrored in `models.ts` under "Phase W7".
 
 #### Notification preferences (issue #108, docforum-core#99)
-- `GET /notifications/preferences` (Bearer) → `NotificationPreferences` = `{preferences: NotificationPreference[], quietHours: QuietHours, updatedAt?}`. `NotificationPreference` = `{type, channel: 'email'|'sms'|'in_app', enabled, locked, lockedReason?}`. The server is expected to return the complete type × channel matrix; any missing row is filled from the role defaults in `features/notifications/preferences.ts`.
+- `GET /notifications/preferences` (Bearer) → `NotificationPreferences` = `{preferences: NotificationPreference[], quietHours: QuietHours, updatedAt?}`. `NotificationPreference` = `{type, channel: 'email'|'sms'|'in_app', enabled, locked, lockedReason?}`. The server is expected to return the complete type × channel matrix; any missing row is filled from the role defaults in `features/notifications/preferences.ts`. **Status (#525, core `584634c`):** still missing in core, as is the PATCH.
 - `PATCH /notifications/preferences` with either `{preferences: [{type, channel, enabled}]}` (only changed rows) or `{quietHours}` → the saved `NotificationPreferences`. `critical_lab_result` and `security_alert` are always on and `locked: true` on every channel; the UI cannot disable them and the API is expected to answer `422` if asked to. `marketing` defaults off.
 - `QuietHours` = `{enabled, start, end, timeZone}`, where `start`/`end` are wall-clock `HH:MM` interpreted in the IANA `timeZone`. The UI only validates the format and that start ≠ end; it does no offset arithmetic. Delivery suppression is entirely server-side.
 - Saves are optimistic. A failed save restores the previous cached snapshot and shows that it did; every outcome refetches the server state.
 
 #### Server-Sent Events (issue #109, docforum-core#97)
-- `GET /events` (`Accept: text/event-stream`, Bearer, optional `Last-Event-ID`) opens one stream per browser tab. The client uses `fetch`, not `EventSource`, because `EventSource` cannot attach the bearer token.
+- `GET /events` (`Accept: text/event-stream`, Bearer, optional `Last-Event-ID`) opens one stream per browser tab. The client uses `fetch`, not `EventSource`, because `EventSource` cannot attach the bearer token. **Status (#525, core `584634c`):** real but different: core streams at `GET /notifications/stream` with `notification`, `resync` and `token-expired` events (tracked by #412).
 - Event names routed into React Query are `notification.created`, `queue.updated`, `message.created` and `admin.alert`; `auth.expired` / `session.expired` trigger one refresh and reconnect. Unknown event names are still delivered to wildcard subscribers.
 - Heartbeat/comment lines are ignored. `id:` drives `Last-Event-ID`; `retry:` is honoured once, bounded to 30 s, then exponential backoff resumes (1 s, 2 s, … max 30 s). A transport `401` triggers one single-flight refresh; if it fails, the manager reports `error` and stops reconnecting.
 - The stream is ref-counted by subscribers and closes when the last one leaves. After the tab has been hidden for 60 s the connection is closed and re-opened on visibility. The replay cursor is held in memory only (lost on reload) and cleared when the signed-in user changes.
@@ -807,12 +807,12 @@ everything below is assumed and mirrored in `models.ts` under "Phase W7".
 - The issue names booking/appointment screens for dual-zone display, but this repo has no booking or appointment-list screen yet (see `ROADMAP.md` Phase W2), so only the reusable component and the care timeline are wired.
 
 #### Evaluated feature flags (issue #111, docforum-core#132)
-- `GET /me/flags` (Bearer) → `EvaluatedFlags` = `{flags: Record<string, boolean>, evaluatedAt?}`. Evaluation (role targeting, allowlist, percentage bucket) is entirely server-side; this repo only reads booleans.
+- `GET /me/flags` (Bearer) → `EvaluatedFlags` = `{flags: Record<string, boolean>, evaluatedAt?}`. Evaluation (role targeting, allowlist, percentage bucket) is entirely server-side; this repo only reads booleans. **Status (#525, core `584634c`):** real.
 - The query is per user id, stale for 5 minutes. Missing, unknown or failed flags are `false`; a failed request never falls back to another user's cached values. `<Flag>` renders `loadingFallback` until the first answer and `fallback` when the flag is off/unavailable, so protected UI never flashes first.
 - Known flags are `notification_preferences` and `realtime_updates`; the backend may return more. The mock dev panel can override flags locally.
 
 ### Scan-to-verify orders with device camera (issue #52, docforum-core#71)
-- `POST /facilities/me/verify-order` (body: `{ token: string }`) → `VerifyOrderResponse`
+- `POST /facilities/me/verify-order` (body: `{ token: string }`) → `VerifyOrderResponse` **Status (#525, core `584634c`):** the route is in core's OpenAPI; its body and response are not documented in core's API docs.
   - Token verification endpoint returning 5 explicit states: `valid`, `superseded`, `expired`, `fulfilled`, `not_eligible`.
   - Minimal order summary for fulfillment verification: `orderId`, `orderType`, `patientName`, `medicationOrTest`, `instructions`, `issuedAt`, `expiresAt`, `supersededBy`, `fulfilledAt`, `fulfilledByFacility`.
   - Rate-limiting (HTTP 429) protection against brute-force token enumeration; error surfaced clearly in UI with retry guidance.
@@ -820,7 +820,7 @@ everything below is assumed and mirrored in `models.ts` under "Phase W7".
   - Manual token entry fallback.
 
 ### Facility payout ledger & escrow terms (issue #53, docforum-core#90)
-- `GET /facilities/:facilityId/payout-ledger?cursor=&status=&asset=` → `FacilityLedgerPage`
+- `GET /facilities/:facilityId/payout-ledger?cursor=&status=&asset=` → `FacilityLedgerPage` **Status (#525, core `584634c`):** superseded: the ledger uses the real `GET /payments/facility/ledger` (issue #271) and `GET /payments/facility/ledger.csv` (issue #524).
   - Cursor-paginated ledger of on-chain escrow deposits, releases, and refunds.
   - Totals breakdown for held, released, and refunded funds separated by asset (`XLM` vs `USDC`).
   - Strict BigInt-safe amount formatting for Stellar stroops (7 decimals: 1 XLM/USDC = 10,000,000 stroops).
@@ -888,7 +888,7 @@ shapes are assumed and mirrored in `types/models/facility-finder.ts`:
 
 ### Patient payment history filters & CSV export (issue #277)
 
-`GET /payments/mine` is assumed against `docforum-core#90` with query parameters:
+`GET /payments/mine` is assumed against `docforum-core#90` with query parameters: **Status (#525, core `584634c`):** now real (docforum-core#90) with `status`, `from`, `to`, `limit` and `cursor`; core's status list has no `awaiting_signature`.
 - `status`: filter by payment status (`created`, `awaiting_signature`, `escrowed`, `released`, `refunded`, `failed`).
 - `from` and `to`: ISO date strings filtering payment creation date range.
 - `limit`: page size (default 50, up to 100).
@@ -904,21 +904,21 @@ corresponding backend issues land. Client types live in
 `src/types/models/intake.ts`, `patient-referrals.ts` and `waitlist.ts`.
 
 #### Structured intake write (issue #36, docforum-core#1/#2)
-- `POST /appointments/:appointmentId/intake` (body: `SubmitIntakeInput`) → `IntakeForm`, the same shape the doctor-side `GET /appointments/:id/intake` already returns.
+- `POST /appointments/:appointmentId/intake` (body: `SubmitIntakeInput`) → `IntakeForm`, the same shape the doctor-side `GET /appointments/:id/intake` already returns. **Status (#525, core `584634c`):** still missing in core, which records intake with `POST /intake` (see issue #2 below).
 - `SubmitIntakeInput` shape: `{slotId, chiefComplaint, symptomDuration?, severity?, currentMedications: string[], allergies: string[], notes?}`.
 - `409`/`404` mean the slot expired or was released while the patient was typing. The client keeps its in-memory draft, never retries automatically, and explains the slot is gone.
 - Drafts are client-only: a Zustand store for the tab session, cleared on success, sign-out, idle timeout and acting-for profile switch. Nothing is written to browser storage.
 
 #### Patient referrals (issue #4, docforum-core#5–#8)
-- `GET /patients/me/referrals` → `{items: PatientReferral[]}`
-- `POST /referrals/:id/accept` → `{referral, appointment: ReferralAppointment}`
-- `POST /referrals/:id/decline` → `{referral}`
+- `GET /patients/me/referrals` → `{items: PatientReferral[]}` **Status (#525, core `584634c`):** real but different: core serves `GET /referrals/mine` → `{referrals, groupedByConsultation}`, with `?patientProfileId=` for a guardian (tracked by #498).
+- `POST /referrals/:id/accept` → `{referral, appointment: ReferralAppointment}` **Status (#525, core `584634c`):** real but different: core requires a body `{availabilitySlotId, patientProfileId?}`, so the patient picks the slot (tracked by #498).
+- `POST /referrals/:id/decline` → `{referral}` **Status (#525, core `584634c`):** real, matches (optional `{patientProfileId}` for a guardian).
 - `PatientReferral` adds `targetSpecialty`, `referringDoctor`, `targetDoctor`, `appointment` (`null` until accepted) and `referralNote?` to the existing `Referral` shape.
 - A referral is never auto-booked: only accept creates an appointment. `409`/`404` are presented as "someone already answered this referral", not a generic failure.
 - `ReferralAppointment.requiresIntake` routes the patient to `/patient/appointments/:id/intake` instead of collecting intake again inside the accept flow.
 
 #### Waitlist with time-boxed offers (issue #16, docforum-core#57)
-- `GET /patients/me/waitlist` → `{items: WaitlistEntry[], serverNow}`
+- `GET /patients/me/waitlist` → `{items: WaitlistEntry[], serverNow}` **Status (#525, core `584634c`):** still missing in core, as is every waitlist route below.
 - `POST /patients/me/waitlist` (body: `{doctorId?, specialtyId?, preferredWindow}`) → `WaitlistEntry`
 - `PATCH /patients/me/waitlist/:id` (body: `{preferredWindow, expectedUpdatedAt}`) → `WaitlistEntry`; `409` on a concurrent edit.
 - `DELETE /patients/me/waitlist/:id` → `void`
@@ -1053,8 +1053,8 @@ contract lands; health and care-thread reads already scope by the
 
 docforum-core#56 (cancellation policy: patient/doctor cancellation, cutoff windows, slot release) has not landed, so both calls are assumed:
 
-- `GET /appointments/:id/cancellation-policy` (patient, own appointment) → `CancellationPolicy` = `{lateCancellationCutoffMinutes, releaseSlotBeforeCutoff, releaseSlotAfterCutoff, recordLateCancellation, referralHandling}`. `referralHandling` is `returns_to_referral_queue | referral_unaffected | referral_closed`.
-- `POST /appointments/:id/cancel` (body `{reason, note?, expectedUpdatedAt}`) → the cancelled `PatientAppointment` plus `cancellation: {cancelledAt, cancellationReason, note, late, slotReleased}`. `409` means the appointment changed since it was loaded; `422` means the backend rejected the cancellation under its policy.
+- `GET /appointments/:id/cancellation-policy` (patient, own appointment) → `CancellationPolicy` = `{lateCancellationCutoffMinutes, releaseSlotBeforeCutoff, releaseSlotAfterCutoff, recordLateCancellation, referralHandling}`. `referralHandling` is `returns_to_referral_queue | referral_unaffected | referral_closed`. **Status (#525, core `584634c`):** still missing in core.
+- `POST /appointments/:id/cancel` (body `{reason, note?, expectedUpdatedAt}`) → the cancelled `PatientAppointment` plus `cancellation: {cancelledAt, cancellationReason, note, late, slotReleased}`. `409` means the appointment changed since it was loaded; `422` means the backend rejected the cancellation under its policy. **Status (#525, core `584634c`):** real but different: core serves `PATCH /appointments/:appointmentId/cancel` (tracked by #499).
 
 The frontend never hard-codes a cutoff: `src/features/appointments/cancellation.ts` turns the served policy into the sentence shown before confirming, and disables cancelling when the policy cannot be read. Cancelling is deliberately still offered after the cutoff (it is labelled late, not blocked); it is blocked only for settled visits and a start time that has passed. `cutoffMinutes` is measured back from the slot start, and the boundary instant counts as late. Referral-origin appointments get one extra sentence describing the policy's `referralHandling`.
 
@@ -1077,7 +1077,7 @@ sent transition would need a second, conflicting PATCH.
 
 docforum-core#72 (abnormal lab result escalation and doctor acknowledgement tracking) has not landed, so every read is assumed:
 
-- `GET /patients/me/lab-results` → `LabResultSummary[]` = `{id, orderId, testName, facilityName, resultedAt, status, flag, summary, requiresDoctorReview}`. `status` is `pending | held | available | reviewed`; `flag` is `normal | abnormal | critical`.
+- `GET /patients/me/lab-results` → `LabResultSummary[]` = `{id, orderId, testName, facilityName, resultedAt, status, flag, summary, requiresDoctorReview}`. `status` is `pending | held | available | reviewed`; `flag` is `normal | abnormal | critical`. **Status (#525, core `584634c`):** still missing in core, as is `GET /lab-results/:id`; core has `GET /lab-results/unacknowledged` and `POST /lab-results/:labResultId/acknowledge` for doctors (tracked by #409).
 - `GET /lab-results/:id` → `LabResultDetail` adds `{patientProfileId, doctorName, orderedAt, values, acknowledgement, file}`. `values` are `{name, value, unit, referenceRange, flag}`; `acknowledgement` is `{status: not_required | pending | acknowledged, acknowledgedAt?, acknowledgedBy?, nextStep?}`; `file` is `{kind: pdf | image, fileName, mimeType, sizeBytes, contentPath}` or null.
 - `GET` the file's own `contentPath` → the file bytes (blob).
 
@@ -1152,7 +1152,7 @@ Assumed details, to reconcile against core's docs:
   `src/features/doctor-today/components/AppointmentStatusActions.tsx` is the
   one place to change.
 - The success response is used only to know the call worked; the UI reads the
-  new state from the refetched `GET /doctor/appointments/today` and
+  new state from the refetched `GET /appointments/doctor/today` and
   `GET /doctor/queue/today`, never from a hand-patched cache.
 - Marks added by this PR: today's list and practice insights invalidate on
   every status change; the live queue invalidates too, although a scheduled
@@ -1282,7 +1282,7 @@ and marks each one `documented` (in core's `docs/api/README.md`), `assumed`
 
 ### Phase W6 — Admin operations overview (issue #68, assumed docforum-core#123)
 
-- `GET /admin/overview` (admin) → `OperationsOverview` = `{generatedAt, queues: OverviewQueue[]}`.
+- `GET /admin/overview` (admin) → `OperationsOverview` = `{generatedAt, queues: OverviewQueue[]}`. **Status (#525, core `584634c`):** the route is now in core's OpenAPI; the `OperationsOverview` shape is still assumed.
 - `OverviewQueue` = `{key, label, count, oldestAt, href, available, detail?}`. `key` is `verifications | stuck_referrals | unrouted_orders | stuck_payments | failed_jobs | disputes`; `oldestAt` is the oldest waiting item (null when the queue is empty); `href` is an in-app drill-down path.
 - `available: false` means the backend could not report that section (source down, or not implemented). The board renders it muted with `detail` and still links to the console — a partial outage must not turn the landing page into an error.
 
@@ -1290,12 +1290,12 @@ The client never totals queues from other endpoints; counts and ages are the bac
 
 ### Phase W6 — Admin user management (issue #70, assumed docforum-core#39)
 
-- `GET /admin/users?search=&role=&status=&page=&pageSize=` → `{items, total, page, pageSize}` (`AdminUserPage`). Only `search`, `role` and `status` are sent when meaningful; `pageSize` is 10.
+- `GET /admin/users?search=&role=&status=&page=&pageSize=` → `{items, total, page, pageSize}` (`AdminUserPage`). Only `search`, `role` and `status` are sent when meaningful; `pageSize` is 10. **Status (#525, core `584634c`):** real but different: core takes `role`, `state`, `emailPrefix`, `limit` and `cursor` and returns `{items, nextCursor}` (tracked by #424).
 - `AdminUser` = `{id, email, fullName, role, status: active | deactivated, activeSessionCount, createdAt, lastActiveAt?, deactivatedAt?, deactivationReason?}`. The client shows no clinical data and no other PII.
-- `GET /admin/users/:id` → `AdminUser` (the dialog can render from the list row; the detail call exists for a future direct link).
-- `POST /admin/users/:id/deactivate` (body `{reason}`, 10–500 characters) → `AdminUser`. A `409` with code `LAST_ADMIN` (or a 409 message naming the last admin — the live envelope only carries `{message}`) means the last active admin cannot be disabled, and the UI says so explicitly.
+- `GET /admin/users/:id` → `AdminUser` (the dialog can render from the list row; the detail call exists for a future direct link). **Status (#525, core `584634c`):** still missing in core.
+- `POST /admin/users/:id/deactivate` (body `{reason}`, 10–500 characters) → `AdminUser`. A `409` with code `LAST_ADMIN` (or a 409 message naming the last admin — the live envelope only carries `{message}`) means the last active admin cannot be disabled, and the UI says so explicitly. **Status (#525, core `584634c`):** real route (in core's OpenAPI, with reactivate); the body limits and `LAST_ADMIN` code are not in core's docs.
 - `POST /admin/users/:id/reactivate` → `AdminUser`.
-- `GET /admin/invites` → `AdminInvite[]`; `POST /admin/invites` (body `{email}`) → `AdminInvite` (`409` for a duplicate pending invite); `DELETE /admin/invites/:id` → `{success}`.
+- `GET /admin/invites` → `AdminInvite[]`; `POST /admin/invites` (body `{email}`) → `AdminInvite` (`409` for a duplicate pending invite); `DELETE /admin/invites/:id` → `{success}`. **Status (#525, core `584634c`):** real but different: the list takes `status`, `limit` and `cursor` and returns `{items, nextCursor}` (tracked by #425); create and revoke are real.
 
 Search, role, status and page live in the URL (`q`, `role`, `status`, `page`); values outside the allowed sets are discarded before any request. Deactivation is never optimistic: the row updates only after the server confirms, because a silently failed deactivation is a security problem.
 
@@ -1637,13 +1637,13 @@ dispatch interface and the in-app inbox API) has not landed. Shapes mirror
 - `GET /notifications?cursor=&limit=` → `{items, nextCursor, unreadCount}`,
   newest first. `unreadCount` is the **inbox-wide** total, not the page's,
   so the bell badge is correct before every page is loaded. The UI never
-  counts loaded rows for the badge.
-- `POST /notifications/:id/read` → the updated `Notification`.
-- `POST /notifications/read-all` → `{updated, unreadCount}`.
+  counts loaded rows for the badge. **Status (#525, core `584634c`):** real but different: core takes `unread`, `limit` and `cursor` and returns `{items, nextCursor}`; the count comes from `GET /notifications/unread-count` (tracked by #411).
+- `POST /notifications/:id/read` → the updated `Notification`. **Status (#525, core `584634c`):** real; core documents no response body.
+- `POST /notifications/read-all` → `{updated, unreadCount}`. **Status (#525, core `584634c`):** real but different: core returns `{updated}` only (#411).
 - `GET /notifications/stream-ticket` → `{ticket, streamPath, expiresAt}`.
   The SSE URL carries the **ticket, never the access token**: `EventSource`
   cannot send an Authorization header, and a bearer token in a URL leaks into
-  logs/history/Referer. The ticket is single-use and short-lived.
+  logs/history/Referer. The ticket is single-use and short-lived. **Status (#525, core `584634c`):** still missing in core: `GET /notifications/stream` has no ticket step (tracked by #412).
 - Stream events are `notification` (`{notification, unreadCount}`) and `read`
   (`{notificationIds, unreadCount}`). `parseStreamEvent` ignores malformed or
   unknown messages instead of tearing down the stream, and the hook stops

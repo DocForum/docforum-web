@@ -72,6 +72,7 @@ export const paths = {
     order: (orderId: string) => patient(`orders/${orderId}`),
     dependents: patient(patientSections.dependents),
     referrals: patient(patientSections.referrals),
+    referral: (referralId: string) => patient(`${patientSections.referrals}/${referralId}`),
     waitlist: patient(patientSections.waitlist),
     health: patient(patientSections.health),
     facilities: patient(patientSections.facilities),

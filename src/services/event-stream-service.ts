@@ -8,7 +8,9 @@ import { useAuthStore } from '../store/auth-store';
 
 export const EVENT_STREAM_PATH = '/events';
 
-/** Assumed contract pending docforum-core#97: these are the event names the
+/** docforum-core#97 has landed as `GET /notifications/stream` with
+ * `notification`, `resync` and `token-expired` events (checked at
+ * docforum-core@584634c, issue #525; moving to it is #412). Until then, these are the event names the
  * frontend routes into React Query. Unknown names are still delivered to
  * wildcard subscribers. See ARCHITECTURE_ESSENTIALS.md "Known assumptions". */
 export interface ServerEventMap {
