@@ -19,6 +19,8 @@ export type OrderStatus = 'active' | 'superseded' | 'expired' | 'fulfilled' | 'c
 
 /** An individual line item on a lab order or prescription. */
 export interface OrderItem {
+  /** Optional order-row id, used to match fulfilment record items (#485). */
+  id?: string;
   /** Human-readable name (e.g. "FBC" or "Amoxicillin 250mg"). */
   name: string;
   /** Directions or instructions (optional). */

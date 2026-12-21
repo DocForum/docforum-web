@@ -24,8 +24,21 @@ export function ageTone(hours: number): AgeTone {
   return 'fresh';
 }
 
-/** Oldest first — the queue's whole point. The server is expected to sort,
- * but the console promises "oldest first" across every page loaded so far. */
+/** Whole hours of queue age: prefer core's real `queueAgeSeconds` field and
+ * fall back to `submittedAt` when a fixture still only carries a date. */
+export function queueAgeHours(
+  item: Pick<VerificationQueueItem, 'queueAgeSeconds' | 'submittedAt'>,
+  now: number,
+): number | null {
+  if (typeof item.queueAgeSeconds === 'number' && Number.isFinite(item.queueAgeSeconds)) {
+    return Math.max(0, Math.floor(item.queueAgeSeconds / 3600));
+  }
+  return hoursSince(item.submittedAt, now);
+}
+
+/** Legacy helper kept for callers that still construct old rows; the queue
+ * component itself trusts docforum-core's oldest-first order and never
+ * re-sorts loaded pages across cursors. */
 export function sortBySubmitted<T extends Pick<VerificationQueueItem, 'submittedAt'>>(
   items: T[],
 ): T[] {
@@ -51,8 +64,9 @@ export function oldestAgeLabel(
   t: Translator = englishTranslator,
 ): string | null {
   if (items.length === 0) return null;
-  const oldest = sortBySubmitted(items)[0];
-  const hours = hoursSince(oldest.submittedAt, now);
+  // Core returns the queue oldest first, so the first loaded row is the oldest.
+  const oldest = items[0];
+  const hours = queueAgeHours(oldest, now);
   if (hours === null) return null;
   if (hours >= 48) {
     return t('adminVerification.queue.ageDays', '{days, plural, one {# day} other {# days}} waiting', {

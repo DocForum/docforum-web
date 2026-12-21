@@ -168,6 +168,17 @@ function reviewNoun(decision: ClaimDecision, t: Translator): string {
   return t(`adminVerification.errors.noun.${id}`, noun);
 }
 
+/** If core's 409 envelope names the admin who got there first, surface it. */
+function conflictActor(error: ApiError): string | null {
+  const body = (error.body ?? error.details) as Record<string, unknown> | undefined;
+  if (!body || typeof body !== 'object') return null;
+  for (const key of ['reviewedByName', 'decidedByName', 'actorName', 'reviewedBy']) {
+    const value = body[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return null;
+}
+
 export function describeReviewError(
   error: unknown,
   decision: ClaimDecision,
@@ -177,13 +188,20 @@ export function describeReviewError(
   const noun = reviewNoun(decision, t);
   if (error instanceof ApiError) {
     if (error.status === 409 || error.status === 404) {
+      const actor = conflictActor(error);
       return {
         kind: 'conflict',
-        message: t(
-          'adminVerification.errors.reviewConflict',
-          'This claim changed while you were working on it — another admin reviewed it, or the doctor edited or ' +
-            'withdrew it. Nothing was changed by you; the queue has been refreshed.',
-        ),
+        message: actor
+          ? t(
+              'adminVerification.errors.reviewConflictActor',
+              '{actor} reviewed this claim first — nothing was changed by you. The queue has been refreshed.',
+              { actor },
+            )
+          : t(
+              'adminVerification.errors.reviewConflict',
+              'This claim changed while you were working on it — another admin reviewed it, or the doctor edited or ' +
+                'withdrew it. Nothing was changed by you; the queue has been refreshed.',
+            ),
       };
     }
     if (error.status === 400 || error.status === 422) {
