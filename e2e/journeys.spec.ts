@@ -112,8 +112,8 @@ async function chooseSlotFromSymptomSearch(page: Page, slotIndex = 0): Promise<s
 }
 
 async function fillIntakeAndConfirm(page: Page): Promise<void> {
-  await page.getByRole('textbox', { name: 'Symptom 1' }).fill('Demo cough (fake)');
-  await page.getByRole('textbox', { name: 'How long (symptom 1)' }).fill('3 days');
+  await page.getByRole('textbox', { name: 'Symptom 1', exact: true }).fill('Demo cough (fake)');
+  await page.getByRole('textbox', { name: 'How long (symptom 1)', exact: true }).fill('3 days');
   await page.getByLabel('Severity (symptom 1)').selectOption('mild');
   await page.getByRole('button', { name: 'Continue to confirmation' }).click();
   await expect(page.getByRole('heading', { name: 'Confirm your booking' })).toBeVisible();
@@ -331,7 +331,7 @@ test('doctor closes a visit, issues a prescription and a lab order, and the pati
   await expect(
     page.getByRole('heading', { name: 'Amoxicillin (fake), Ibuprofen (fake)' }),
   ).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Full blood count (fake)' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Full blood count (fake)', exact: true })).toBeVisible();
 });
 
 test('patient reschedules then cancels an appointment without a reload', async ({ page, visit }) => {
