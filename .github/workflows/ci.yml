@@ -143,8 +143,9 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Journeys, accessibility and landscape checks: real behaviour, so they
-      # block like any test.
+      # Journeys (Chromium, WebKit and Firefox — the pinned Playwright image
+      # bundles all three browsers), accessibility and landscape checks: real
+      # behaviour, so they block like any test. Visual stays Chromium-only.
       - name: Journeys + accessibility
         run: npm run test:e2e
         env:

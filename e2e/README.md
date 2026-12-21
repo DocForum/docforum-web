@@ -3,8 +3,14 @@
 `npm run test:e2e` starts one Vite mock server and runs Playwright against the
 existing browser MSW handlers in `src/mocks/`. Fixtures are visibly fake and
 use `example.test` addresses. CI uses
-`mcr.microsoft.com/playwright:v1.64.1-noble` to keep Chromium and font
-rendering stable.
+`mcr.microsoft.com/playwright:v1.64.1-noble` to keep browser and font
+rendering stable; the image bundles Chromium, WebKit and Firefox.
+
+`journeys.spec.ts` runs in three projects: `journeys` (Chromium),
+`journeys-webkit` (Desktop Safari engine) and `journeys-firefox` (issue #493).
+Accessibility, landscape and visual projects stay Chromium-only. If a journey
+can only pass in one engine, mark that single test with `test.fixme` for that
+project and link a tracking issue in the comment.
 
 - `journeys.spec.ts` checks interactions, role guards, a one-time MSW network
   failure with React Query retry, cold-start latency, and exact payment

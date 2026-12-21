@@ -8,8 +8,34 @@
 // the browser language back (`resetToBrowserLocale`). Persisting a switch
 // needs a docforum-core endpoint that does not exist yet.
 import { create } from 'zustand';
-import { resolveLocale, type Locale } from '../i18n/locales';
+import { isLocale, resolveLocale, type Locale } from '../i18n/locales';
 import { directionFor, type AppLocale } from '../i18n/format';
+
+// The person's own language choice is kept in localStorage so a reload does
+// not drop it back to the browser language before docforum-core exposes a
+// server-side locale preference (issue #492).
+export const LOCALE_STORAGE_KEY = 'docforum-locale';
+
+function readStoredLocale(): Locale | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
+    return isLocale(stored) ? stored : null;
+  } catch {
+    // Storage can be unavailable (private mode / blocked cookies).
+    return null;
+  }
+}
+
+function storeLocale(locale: Locale | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (locale === null) window.localStorage.removeItem(LOCALE_STORAGE_KEY);
+    else window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+  } catch {
+    // Preference stays session-only when storage is unavailable.
+  }
+}
 
 // Normalize the patient locale to an AppLocale for formatting consistency
 function patientLocaleToAppLocale(locale: Locale): AppLocale {
@@ -57,17 +83,23 @@ function syncDirection(locale: AppLocale): void {
   }
 }
 
+const storedLocale = readStoredLocale();
+const initialLocale = storedLocale ?? browserLocale();
+
 export const useLocaleStore = create<LocaleState>((set, get) => {
   const applyPatientLocale = (locale: Locale, manualOverride: boolean) => {
     const formattingLocale = patientLocaleToAppLocale(locale);
+    // A choice the person picked survives reloads; restoring the browser or
+    // server default clears it.
+    storeLocale(manualOverride ? locale : null);
     set({ patientLocale: locale, formattingLocale, manualOverride });
     syncDirection(formattingLocale);
   };
 
   return {
-    patientLocale: browserLocale(),
-    formattingLocale: formattingLocaleFor(browserLocale()),
-    manualOverride: false,
+    patientLocale: initialLocale,
+    formattingLocale: formattingLocaleFor(initialLocale),
+    manualOverride: storedLocale !== null,
     setPatientLocale: (locale) => applyPatientLocale(locale, true),
     setFormattingLocale: (locale) => {
       set({ formattingLocale: locale, manualOverride: true });
