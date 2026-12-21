@@ -10,6 +10,8 @@ import type {
   AccessLog,
   AccountInvite,
   AdminInvite,
+  AdminSpecialty,
+  AdminSymptom,
   AdminUser,
   Appointment,
   BackgroundJob,
@@ -236,6 +238,10 @@ export interface MockDb {
   symptoms: MockSymptom[];
   verifications: MockVerification[];
   specialtyClaims: SpecialtyClaim[];
+  /** Real admin catalog routes (issue #483): specialties, symptoms, mappings. */
+  adminSpecialties: AdminSpecialty[];
+  adminSymptoms: AdminSymptom[];
+  symptomSpecialtyWeights: Record<string, Array<{ specialtyId: string; weight: number }>>;
   auditEvents: AuditEvent[];
   accessLogs: AccessLog[];
   stuckReferrals: StuckReferral[];
@@ -269,6 +275,7 @@ export interface MockVerification {
   createdAt: string;
   updatedAt: string;
   verificationStatus: VerificationStatus;
+  isDeactivated?: boolean;
   documents: CredentialDocument[];
 }
 
@@ -2773,6 +2780,31 @@ export function createSeedDb(): MockDb {
     updatedAt: '2026-01-06T09:00:00.000Z',
   };
 
+  const adminSpecialties: AdminSpecialty[] = SPECIALTIES.map((specialty) => ({
+    id: specialty.id,
+    name: specialty.name,
+    slug: specialty.slug,
+    description: null,
+    active: true,
+    createdAt: '2026-01-01T09:00:00.000Z',
+    updatedAt: '2026-01-01T09:00:00.000Z',
+  }));
+  const adminSymptoms: AdminSymptom[] = SYMPTOM_VOCABULARY.map((symptom) => ({
+    id: `sym-${symptom.slug}`,
+    name: symptom.term,
+    slug: symptom.slug,
+    active: true,
+    createdAt: '2026-01-01T09:00:00.000Z',
+    updatedAt: '2026-01-01T09:00:00.000Z',
+  }));
+  const symptomSpecialtyWeights: Record<string, Array<{ specialtyId: string; weight: number }>> =
+    Object.fromEntries(
+      SYMPTOM_VOCABULARY.map((symptom) => [
+        `sym-${symptom.slug}`,
+        symptom.specialtyIds.map((specialtyId, index) => ({ specialtyId, weight: index === 0 ? 5 : 3 })),
+      ]),
+    );
+
   const adminSeed = createAdminSeed();
   return {
     dependents,
@@ -2842,6 +2874,9 @@ export function createSeedDb(): MockDb {
     symptoms: SYMPTOM_VOCABULARY.map((symptom) => ({ ...symptom })),
     verifications,
     specialtyClaims,
+    adminSpecialties,
+    adminSymptoms,
+    symptomSpecialtyWeights,
     closures,
     notificationPreferences,
     ...adminSeed,

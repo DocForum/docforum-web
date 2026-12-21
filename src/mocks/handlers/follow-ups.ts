@@ -25,8 +25,14 @@ export const followUpHandlers = [
   http.get(
     '*/follow-ups/mine',
     respond('json', ({ request }) => {
-      const status = new URL(request.url).searchParams.get('status');
-      return db.followUps.filter((followUp) => !status || followUp.status === status);
+      const url = new URL(request.url);
+      const status = url.searchParams.get('status');
+      const profileId = url.searchParams.get('patientProfileId');
+      return db.followUps.filter(
+        (followUp) =>
+          (!status || followUp.status === status) &&
+          (!profileId || followUp.patientProfileId === profileId),
+      );
     }),
   ),
   http.get(

@@ -40,6 +40,8 @@ describe('OrderDetail', () => {
   beforeEach(() => {
     useAuthStore.setState({ accessToken: 'test-token', user: null });
     vi.mocked(ordersService.getOrder).mockReset();
+    vi.mocked(ordersService.listOrderFulfillments).mockReset();
+    vi.mocked(ordersService.listOrderFulfillments).mockResolvedValue({ records: [] });
   });
 
   it('shows a loading skeleton while fetching', () => {
@@ -65,6 +67,82 @@ describe('OrderDetail', () => {
     expect(screen.getByRole('img', { name: 'Código QR de verificación del pedido' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Abrir el código QR a pantalla completa' })).toBeInTheDocument();
     expect(screen.getByText('Emitido')).toBeInTheDocument();
+  });
+
+  const ITEMS = [
+    { id: 'item-1', name: 'Full Blood Count', note: 'Fasting required' },
+    { id: 'item-2', name: 'Lipid Panel' },
+  ];
+
+  it('shows one facility group for a single fulfilment record', async () => {
+    vi.mocked(ordersService.getOrder).mockResolvedValue(makeOrder({ items: ITEMS }));
+    vi.mocked(ordersService.listOrderFulfillments).mockResolvedValue({
+      records: [
+        {
+          id: 'ful-1',
+          facilityId: 'fac-1',
+          facilityName: 'CarePoint Lab',
+          routedAt: '2026-10-15T10:05:00.000Z',
+          items: [
+            { orderItemId: 'item-1', name: 'ignored', status: 'dispensed' },
+            { orderItemId: 'item-2', name: 'ignored', status: 'pending' },
+          ],
+        },
+      ],
+    });
+    render(<OrderDetail orderId="ord-abc12345" />);
+
+    expect(await screen.findByRole('heading', { name: 'Where your items are' })).toBeInTheDocument();
+    const groups = screen.getAllByTestId('fulfillment-record');
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toHaveTextContent('CarePoint Lab');
+    // Names come from the order's own items, not the record row.
+    expect(groups[0]).toHaveTextContent('Full Blood Count');
+    expect(groups[0]).toHaveTextContent('Lipid Panel');
+    expect(ordersService.listOrderFulfillments).toHaveBeenCalledWith(
+      'ord-abc12345',
+      'lab_order',
+      'test-token',
+      expect.anything(),
+    );
+  });
+
+  it('shows a group per facility for a split order', async () => {
+    vi.mocked(ordersService.getOrder).mockResolvedValue(makeOrder({ items: ITEMS }));
+    vi.mocked(ordersService.listOrderFulfillments).mockResolvedValue({
+      records: [
+        {
+          id: 'ful-1',
+          facilityId: 'fac-1',
+          facilityName: 'CarePoint Lab',
+          routedAt: '2026-10-15T10:05:00.000Z',
+          items: [{ orderItemId: 'item-1', status: 'dispensed' }],
+        },
+        {
+          id: 'ful-2',
+          facilityId: 'fac-2',
+          facilityName: 'Example Lab',
+          routedAt: '2026-10-16T10:05:00.000Z',
+          items: [{ orderItemId: 'item-2', status: 'pending' }],
+        },
+      ],
+    });
+    render(<OrderDetail orderId="ord-abc12345" />);
+
+    const groups = await screen.findAllByTestId('fulfillment-record');
+    expect(groups).toHaveLength(2);
+    expect(groups[0]).toHaveTextContent('CarePoint Lab');
+    expect(groups[0]).toHaveTextContent('Full Blood Count');
+    expect(groups[1]).toHaveTextContent('Example Lab');
+    expect(groups[1]).toHaveTextContent('Lipid Panel');
+    expect(groups[1]).toHaveTextContent('Unfulfilled');
+  });
+
+  it('renders no "Where your items are" section when the order has zero records', async () => {
+    vi.mocked(ordersService.getOrder).mockResolvedValue(makeOrder());
+    render(<OrderDetail orderId="ord-abc12345" />);
+    await screen.findByRole('heading', { name: 'Order #ABC12345' });
+    expect(screen.queryByRole('heading', { name: 'Where your items are' })).not.toBeInTheDocument();
   });
 
   it('renders items list for the order', async () => {

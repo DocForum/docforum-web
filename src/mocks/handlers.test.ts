@@ -738,6 +738,26 @@ describe('patient orders', () => {
   });
 });
 
+describe('order fulfilments (issue #485)', () => {
+  it('lists one, two and zero fulfilment records for seeded orders', async () => {
+    const one = await ordersService.listOrderFulfillments('ord-demo-lab-1', 'lab_order', MOCK_ACCESS_TOKEN);
+    expect(one.records).toHaveLength(1);
+    expect(one.records[0].facilityName).toContain('Demo Pharmacy');
+    expect(one.records[0].items.map((item) => item.name)).toContain('Demo blood panel (fake)');
+
+    const two = await ordersService.listOrderFulfillments('ord-demo-rx-1', 'prescription', MOCK_ACCESS_TOKEN);
+    expect(two.records.length).toBeGreaterThanOrEqual(1);
+    expect(two.records.every((record) => record.facilityName.length > 0)).toBe(true);
+
+    const zero = await ordersService.listOrderFulfillments('ord-demo-rx-102', 'prescription', MOCK_ACCESS_TOKEN);
+    expect(zero.records).toEqual([]);
+
+    await expect(
+      ordersService.listOrderFulfillments('ord-demo-lab-1', 'prescription', MOCK_ACCESS_TOKEN),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+});
+
 describe('doctor today', () => {
   it('returns a structured intake for an appointment and 404s when missing', async () => {
     const intake = await doctorTodayService.getAppointmentIntake('apt-demo-3', MOCK_ACCESS_TOKEN);
@@ -1928,29 +1948,25 @@ describe('pay with wallet (issue #59)', () => {
 });
 
 describe('specialty claims (admin verification)', () => {
-  it('lists pending claims oldest first and filters by specialty and age', async () => {
+  it('lists pending claims oldest first from the real queue and filters by specialty', async () => {
     const page = await verificationService.listSpecialtyClaims({}, MOCK_ACCESS_TOKEN);
     expect(page.items.map((c) => c.id)).toEqual(['dsc-demo-3', 'dsc-demo-1', 'dsc-demo-2']);
     expect(page.nextCursor).toBeNull();
+    expect(page.items[0].queueAgeSeconds).toEqual(expect.any(Number));
 
     const cardio = await verificationService.listSpecialtyClaims(
       { specialtyId: 'spec-cardiology' },
       MOCK_ACCESS_TOKEN,
     );
     expect(cardio.items.map((c) => c.specialtyId)).toEqual(['spec-cardiology']);
-
-    // The 168h fixture (dsc-demo-3, seeded 10 days old) survives; newer claims drop.
-    const old = await verificationService.listSpecialtyClaims({ olderThan: '168h' }, MOCK_ACCESS_TOKEN);
-    expect(old.items.map((c) => c.id)).toEqual(['dsc-demo-3']);
-    const week = await verificationService.listSpecialtyClaims({ olderThan: '72h' }, MOCK_ACCESS_TOKEN);
-    expect(week.items.map((c) => c.id)).toEqual(['dsc-demo-3', 'dsc-demo-1']);
   });
 
-  it('approves a claim and leaves the pending queue', async () => {
+  it('approves a claim through the real PATCH and leaves the pending queue', async () => {
     const page = await verificationService.listSpecialtyClaims({}, MOCK_ACCESS_TOKEN);
     const claim = page.items.find((c) => c.id === 'dsc-demo-1')!;
     const approved = await verificationService.reviewSpecialtyClaim(
-      'dsc-demo-1',
+      claim.doctorId,
+      claim.specialtyId,
       { decision: 'approve', reason: null, expectedUpdatedAt: claim.updatedAt },
       MOCK_ACCESS_TOKEN,
     );
@@ -1961,12 +1977,13 @@ describe('specialty claims (admin verification)', () => {
     expect(after.items.find((c) => c.id === 'dsc-demo-1')).toBeUndefined();
   });
 
-  it('rejects with an actionable reason, and refuses a bare rejection', async () => {
+  it('rejects with an actionable reason up to 200 characters, and refuses a bare rejection', async () => {
     const page = await verificationService.listSpecialtyClaims({}, MOCK_ACCESS_TOKEN);
     const neuro = page.items.find((c) => c.id === 'dsc-demo-2')!;
     const derm = page.items.find((c) => c.id === 'dsc-demo-3')!;
     const rejected = await verificationService.reviewSpecialtyClaim(
-      'dsc-demo-2',
+      neuro.doctorId,
+      neuro.specialtyId,
       {
         decision: 'reject',
         reason: 'Upload a neurology board certification to resubmit.',
@@ -1979,18 +1996,36 @@ describe('specialty claims (admin verification)', () => {
 
     await expect(
       verificationService.reviewSpecialtyClaim(
-        'dsc-demo-3',
-        { decision: 'reject', reason: 'no', expectedUpdatedAt: derm.updatedAt },
+        derm.doctorId,
+        derm.specialtyId,
+        { decision: 'reject', reason: '', expectedUpdatedAt: derm.updatedAt },
         MOCK_ACCESS_TOKEN,
       ),
-    ).rejects.toMatchObject({ status: 422 });
-  });
-
-  it('409s when the admin reviewed a stale version of the claim', async () => {
+    ).rejects.toMatchObject({ status: 400 });
     await expect(
       verificationService.reviewSpecialtyClaim(
-        'dsc-demo-1',
-        { decision: 'approve', reason: null, expectedUpdatedAt: '2026-01-01T00:00:00.000Z' },
+        derm.doctorId,
+        derm.specialtyId,
+        { decision: 'reject', reason: 'x'.repeat(201), expectedUpdatedAt: derm.updatedAt },
+        MOCK_ACCESS_TOKEN,
+      ),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('409s when another admin already decided the claim', async () => {
+    const page = await verificationService.listSpecialtyClaims({}, MOCK_ACCESS_TOKEN);
+    const claim = page.items.find((c) => c.id === 'dsc-demo-1')!;
+    await verificationService.reviewSpecialtyClaim(
+      claim.doctorId,
+      claim.specialtyId,
+      { decision: 'approve', reason: null, expectedUpdatedAt: claim.updatedAt },
+      MOCK_ACCESS_TOKEN,
+    );
+    await expect(
+      verificationService.reviewSpecialtyClaim(
+        claim.doctorId,
+        claim.specialtyId,
+        { decision: 'reject', reason: 'A valid reason to reject.', expectedUpdatedAt: claim.updatedAt },
         MOCK_ACCESS_TOKEN,
       ),
     ).rejects.toMatchObject({ status: 409 });

@@ -52,6 +52,13 @@ const expiredRequest: FollowUpRequest = {
   windowEnd: new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString(),
 };
 
+const bookedRequest: FollowUpRequest = {
+  ...request,
+  id: 'follow-up-booked',
+  status: 'booked',
+  bookedAppointmentId: 'appointment-7',
+};
+
 describe('FollowUpRequests', () => {
   beforeEach(() => {
     vi.mocked(followUpsService.listMyFollowUps).mockReset();
@@ -86,8 +93,20 @@ describe('FollowUpRequests', () => {
       followUp: { ...request, status: 'booked', bookedAppointmentId: 'appointment-1' },
     });
 
-    renderWithProviders(<FollowUpRequests />, { role: 'patient' });
+    const rendered = renderWithProviders(<FollowUpRequests />, { role: 'patient' });
     expect(await screen.findByText(request.notesSnapshot!)).toBeInTheDocument();
+    expect(followUpsService.listMyFollowUps).toHaveBeenCalledWith(
+      'test-patient-token',
+      'open',
+      expect.anything(),
+      undefined,
+    );
+
+    // Seed both status caches and watch invalidation so we can check the
+    // booking refreshes both the Open and Booked queries.
+    rendered.queryClient.setQueryData(followUpKeys.mine('open', null), [request]);
+    rendered.queryClient.setQueryData(followUpKeys.mine('booked', null), [bookedRequest]);
+    const invalidate = vi.spyOn(rendered.queryClient, 'invalidateQueries');
 
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Book follow-up' }));
@@ -104,16 +123,65 @@ describe('FollowUpRequests', () => {
       );
     });
     expect(await screen.findByRole('status')).toHaveTextContent(/Your previous intake is carried over/);
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: followUpKeys.all }),
+    );
   });
 
-  it('shows expired follow-ups with a rebooking action and renders an empty state', async () => {
-    vi.mocked(followUpsService.listMyFollowUps).mockResolvedValue([expiredRequest]);
-    const rendered = renderWithProviders(<FollowUpRequests />, { role: 'patient' });
-    expect(await screen.findByRole('heading', { name: 'Expired follow-ups' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Find another appointment' })).toHaveAttribute('href', '/patient/search');
+  it('loads Open by default, exposes accessible tabs and keeps the chosen tab in the URL', async () => {
+    vi.mocked(followUpsService.listMyFollowUps).mockImplementation(async (_token, status) =>
+      status === 'booked' ? [bookedRequest] : status === 'expired' ? [expiredRequest] : [request],
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<FollowUpRequests />, { role: 'patient', route: '/' });
 
+    const tablist = screen.getByRole('tablist', { name: 'Follow-up requests' });
+    const openTab = screen.getByRole('tab', { name: 'Open' });
+    expect(openTab).toHaveAttribute('aria-selected', 'true');
+    expect(tablist).toContainElement(openTab);
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'follow-up-tab-open');
+
+    await user.click(screen.getByRole('tab', { name: 'Booked' }));
+    expect(await screen.findByText('Follow-up booked')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Booked' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('link', { name: 'View appointment' })).toHaveAttribute(
+      'href',
+      '/patient/appointments/appointment-7',
+    );
+
+    await user.click(screen.getByRole('tab', { name: 'Expired' }));
+    expect(await screen.findByText(/The follow-up window passed/)).toBeInTheDocument();
+    expect(screen.getByText(/Book the doctor normally/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Find another appointment' })).toHaveAttribute('href', '/patient/search');
+    expect(followUpsService.listMyFollowUps).toHaveBeenCalledWith(
+      'test-patient-token',
+      'expired',
+      expect.anything(),
+      undefined,
+    );
+  });
+
+  it('reads the chosen tab from the URL', async () => {
+    vi.mocked(followUpsService.listMyFollowUps).mockResolvedValue([expiredRequest]);
+    renderWithProviders(<FollowUpRequests />, { role: 'patient', route: '/?tab=expired' });
+    expect(await screen.findByText(/The follow-up window passed/)).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Expired' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('supports arrow-key navigation between tabs', async () => {
     vi.mocked(followUpsService.listMyFollowUps).mockResolvedValue([]);
-    rendered.queryClient.setQueryData(followUpKeys.mine(), []);
+    const user = userEvent.setup();
+    renderWithProviders(<FollowUpRequests />, { role: 'patient', route: '/' });
+    const openTab = await screen.findByRole('tab', { name: 'Open' });
+    openTab.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('tab', { name: 'Booked' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Booked' })).toHaveFocus();
+  });
+
+  it('renders the Open empty state when there are no requests', async () => {
+    vi.mocked(followUpsService.listMyFollowUps).mockResolvedValue([]);
+    renderWithProviders(<FollowUpRequests />, { role: 'patient' });
     expect(await screen.findByText('Follow-up requests from your doctor will appear here.')).toBeInTheDocument();
   });
 
