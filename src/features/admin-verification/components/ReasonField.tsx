@@ -9,9 +9,18 @@ interface ReasonFieldProps {
   onChange: (value: string) => void;
   error: string | null;
   disabled?: boolean;
+  maxLength?: number;
 }
 
-export function ReasonField({ label, hint, value, onChange, error, disabled }: ReasonFieldProps) {
+export function ReasonField({
+  label,
+  hint,
+  value,
+  onChange,
+  error,
+  disabled,
+  maxLength = REASON_MAX_LENGTH,
+}: ReasonFieldProps) {
   const id = useId();
   const length = normaliseReason(value).length;
 
@@ -31,7 +40,7 @@ export function ReasonField({ label, hint, value, onChange, error, disabled }: R
         onChange={(event) => onChange(event.target.value)}
         disabled={disabled}
         // A little headroom over the limit so pasted text isn't silently cut.
-        maxLength={REASON_MAX_LENGTH + 100}
+        maxLength={maxLength + 100}
         aria-invalid={Boolean(error)}
         aria-describedby={`${id}-hint ${id}-count${error ? ` ${id}-error` : ''}`}
       />
@@ -43,8 +52,8 @@ export function ReasonField({ label, hint, value, onChange, error, disabled }: R
         ) : (
           <span />
         )}
-        <span id={`${id}-count`} className={length > REASON_MAX_LENGTH ? styles.countOver : styles.count}>
-          {length}/{REASON_MAX_LENGTH}
+        <span id={`${id}-count`} className={length > maxLength ? styles.countOver : styles.count}>
+          {length}/{maxLength}
         </span>
       </div>
     </div>

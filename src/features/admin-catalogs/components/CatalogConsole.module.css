@@ -27,6 +27,7 @@
 .loading { display: flex; gap: .6rem; align-items: center; }
 .mapping > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: .8rem; align-items: end; }
 .weight { display: grid; }
+.fieldHint { color: #52606d; font-size: .85rem; font-weight: 400; }
 .backdrop { position: fixed; inset: 0; background: #12212c99; display: grid; place-items: center; padding: 1rem; z-index: 100; }
 .dialog { width: min(100%, 480px); background: white; border-radius: 14px; padding: 1.3rem; box-shadow: 0 20px 60px #0003; }
 .dialog h2 { margin-top: 0; }

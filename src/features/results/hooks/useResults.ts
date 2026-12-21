@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as resultsService from '../../../services/results-service';
 import { useAuthStore } from '../../../store/auth-store';
 import { resultKeys } from '../../../query-keys';
+import { onlinePollingInterval } from '../../../query-client';
 import { useRealtimeLive } from '../../../hooks/useRealtimeLive';
 import type { AbnormalResult } from '../../../types/models';
 
@@ -16,7 +17,9 @@ export function usePendingAbnormalResults() {
     queryKey: PENDING_ABNORMAL_RESULTS_KEY,
     queryFn: ({ signal }) => resultsService.listPendingAbnormalResults(accessToken!, signal),
     enabled: Boolean(accessToken),
-    refetchInterval: realtimeLive ? RESULTS_LIVE_POLL_MS : RESULTS_FALLBACK_POLL_MS,
+    refetchInterval: onlinePollingInterval(
+      realtimeLive ? RESULTS_LIVE_POLL_MS : RESULTS_FALLBACK_POLL_MS,
+    ),
     refetchIntervalInBackground: false,
   });
 }

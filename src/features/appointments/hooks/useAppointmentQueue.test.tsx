@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { useAppointmentQueue } from './useAppointmentQueue';
 import * as appointmentsService from '../../../services/appointments-service';
@@ -53,6 +53,34 @@ describe('useAppointmentQueue', () => {
     const callsAfterUnmount = read.mock.calls.length;
     await new Promise((resolve) => setTimeout(resolve, POLL_MS * 6));
     expect(read.mock.calls.length).toBe(callsAfterUnmount);
+  });
+
+  it('pauses interval refetches while offline and refetches once on reconnect', async () => {
+    vi.useFakeTimers();
+    onlineManager.setOnline(true);
+    const read = vi.mocked(appointmentsService.getAppointmentQueue).mockResolvedValue(QUEUE);
+    try {
+      renderHook(() => useAppointmentQueue('apt-1', true, POLL_MS), { wrapper });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(read).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        onlineManager.setOnline(false);
+        await vi.advanceTimersByTimeAsync(POLL_MS * 5);
+      });
+      expect(read).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        onlineManager.setOnline(true);
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(read).toHaveBeenCalledTimes(2);
+    } finally {
+      onlineManager.setOnline(true);
+      vi.useRealTimers();
+    }
   });
 
   it('never polls for a visit that is not happening today', async () => {

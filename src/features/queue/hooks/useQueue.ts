@@ -6,6 +6,7 @@ import { ApiError } from '../../../services/api-client';
 import { useAuthStore } from '../../../store/auth-store';
 import { invalidateFor } from '../../../invalidations';
 import { appointmentKeys, queueKeys } from '../../../query-keys';
+import { onlinePollingInterval } from '../../../query-client';
 import { useRealtimeLive } from '../../../hooks/useRealtimeLive';
 import type { QueueEntry } from '../../../types/models';
 
@@ -39,7 +40,7 @@ export function useQueue() {
     queryKey: QUEUE_KEY,
     queryFn: ({ signal }) => queueService.listQueue(accessToken!, signal),
     enabled: Boolean(accessToken),
-    refetchInterval: realtimeLive ? false : QUEUE_POLL_MS,
+    refetchInterval: onlinePollingInterval(realtimeLive ? false : QUEUE_POLL_MS),
     refetchIntervalInBackground: false,
   });
 }
@@ -51,7 +52,7 @@ export function useRunningDelay() {
     queryKey: RUNNING_DELAY_KEY,
     queryFn: ({ signal }) => queueService.getRunningDelay(accessToken!, signal),
     enabled: Boolean(accessToken),
-    refetchInterval: realtimeLive ? false : QUEUE_POLL_MS,
+    refetchInterval: onlinePollingInterval(realtimeLive ? false : QUEUE_POLL_MS),
     refetchIntervalInBackground: false,
   });
 }

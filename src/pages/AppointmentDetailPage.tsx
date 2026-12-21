@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/states/EmptyState';
@@ -69,6 +69,11 @@ export function AppointmentDetailPage() {
   const clinician = useClinician(appointment?.doctorProfileId);
   const [showReschedule, setShowReschedule] = useState(false);
   const [showCancel, setShowCancel] = useState(false);
+  const rescheduleTriggerRef = useRef<HTMLButtonElement>(null);
+  const cancelTriggerRef = useRef<HTMLButtonElement>(null);
+  const statusRef = useRef<HTMLSpanElement>(null);
+  const rescheduleWasOpen = useRef(false);
+  const cancelWasOpen = useRef(false);
   const showColdStartHint = useSlowRequestHint(detail.isPending);
   const now = new Date();
 
@@ -79,6 +84,33 @@ export function AppointmentDetailPage() {
     setShowReschedule(false);
     setShowCancel(false);
   }, [key]);
+
+  // The reschedule panel is inline (not a modal), so focus does not return on
+  // its own when it closes. Put focus back on the Reschedule trigger.
+  useEffect(() => {
+    if (showReschedule) {
+      rescheduleWasOpen.current = true;
+      return;
+    }
+    if (!rescheduleWasOpen.current) return;
+    rescheduleWasOpen.current = false;
+    rescheduleTriggerRef.current?.focus();
+  }, [showReschedule]);
+
+  // Cancel uses the shared Dialog, which restores focus to the trigger when it
+  // closes. After a successful cancellation the trigger is gone (the visit is
+  // settled), so fall back to the status pill that now reads "Cancelled".
+  useEffect(() => {
+    if (showCancel) {
+      cancelWasOpen.current = true;
+      return;
+    }
+    if (!cancelWasOpen.current) return;
+    cancelWasOpen.current = false;
+    const trigger = cancelTriggerRef.current;
+    if (trigger?.isConnected) trigger.focus();
+    else statusRef.current?.focus();
+  }, [showCancel]);
 
   if (detail.isPending) {
     return (
@@ -132,7 +164,9 @@ export function AppointmentDetailPage() {
     <div className={`container ${styles.page}`}>
       <div className={styles.header}>
         <Link to="/patient">← All appointments</Link>
-        <span className="statusPill">{STATUS_LABEL[appointment.status]}</span>
+        <span className="statusPill" ref={statusRef} tabIndex={-1}>
+          {STATUS_LABEL[appointment.status]}
+        </span>
         <h1 className={styles.title}>Your appointment</h1>
       </div>
 
@@ -199,8 +233,10 @@ export function AppointmentDetailPage() {
         )}
         {window.allowed ? (
           <div className={styles.actions}>
-            <Button onClick={() => setShowReschedule(true)}>Reschedule</Button>
-            <Button variant="secondary" onClick={() => setShowCancel(true)}>
+            <Button ref={rescheduleTriggerRef} onClick={() => setShowReschedule(true)}>
+              Reschedule
+            </Button>
+            <Button ref={cancelTriggerRef} variant="secondary" onClick={() => setShowCancel(true)}>
               Cancel appointment
             </Button>
           </div>
@@ -216,7 +252,7 @@ export function AppointmentDetailPage() {
                 even when rescheduling has closed — the dialog explains whether
                 it counts as a late cancellation. */}
             {appointment.status === 'scheduled' && (
-              <Button variant="secondary" onClick={() => setShowCancel(true)}>
+              <Button ref={cancelTriggerRef} variant="secondary" onClick={() => setShowCancel(true)}>
                 Cancel appointment
               </Button>
             )}

@@ -7,6 +7,8 @@ import type { Translator } from '../../i18n/useT';
 // the same specialty again).
 export const REASON_MIN_LENGTH = 10;
 export const REASON_MAX_LENGTH = 500;
+/** Specialty claim decisions cap the reason at 200 characters in core. */
+export const CLAIM_REASON_MAX_LENGTH = 200;
 
 /** Collapses runs of whitespace (including pasted newlines) to one space. */
 export function normaliseReason(raw: string): string {
@@ -21,6 +23,7 @@ export function validateReason(
   raw: string,
   required: boolean,
   t: Translator = englishTranslator,
+  maxLength: number = REASON_MAX_LENGTH,
 ): string | null {
   const reason = normaliseReason(raw);
   if (!reason) {
@@ -36,9 +39,9 @@ export function validateReason(
       min: REASON_MIN_LENGTH,
     });
   }
-  if (reason.length > REASON_MAX_LENGTH) {
+  if (reason.length > maxLength) {
     return t('adminVerification.claimReason.tooLong', 'Keep it under {max} characters.', {
-      max: REASON_MAX_LENGTH,
+      max: maxLength,
     });
   }
   return null;

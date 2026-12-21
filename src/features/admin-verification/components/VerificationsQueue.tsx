@@ -7,7 +7,7 @@ import { Skeleton } from '../../../components/states/Skeleton';
 import { useOptionalT } from '../../../i18n/useOptionalT';
 import type { Translator } from '../../../i18n/useT';
 import { useVerificationQueue } from '../hooks/useVerifications';
-import { ageTone, hoursSince, oldestAgeLabel, sortBySubmitted } from '../queue';
+import { ageTone, hoursSince, oldestAgeLabel, queueAgeHours } from '../queue';
 import { describeQueueError } from '../errors';
 import type { VerificationQueueItem } from '../../../types/models';
 import styles from './Verifications.module.css';
@@ -40,9 +40,20 @@ function submittedLabel(item: VerificationQueueItem, now: number, locale: string
   });
 }
 
+function waitingLabel(hours: number | null, t: Translator): string {
+  if (hours === null) return t('adminVerification.queue.waitingUnknown', 'Waiting');
+  if (hours >= 48) {
+    return t('adminVerification.queue.waitingDays', 'waiting {days, plural, one {# day} other {# days}}', {
+      days: Math.floor(hours / 24),
+    });
+  }
+  if (hours >= 1) return t('adminVerification.queue.waitingHours', 'waiting {hours}h', { hours });
+  return t('adminVerification.queue.waitingUnderHour', 'waiting under an hour');
+}
+
 function QueueRow({ item, now }: { item: VerificationQueueItem; now: number }) {
   const { locale, t } = useOptionalT();
-  const hours = hoursSince(item.submittedAt, now);
+  const hours = queueAgeHours(item, now);
   const tone = hours === null ? 'fresh' : ageTone(hours);
 
   return (
@@ -57,15 +68,25 @@ function QueueRow({ item, now }: { item: VerificationQueueItem; now: number }) {
           {t('adminVerification.queue.documents', '{count, plural, one {# document} other {# documents}}', {
             count: item.documentCount,
           })}
+          {item.isDeactivated ? (
+            <>
+              {' '}
+              ·{' '}
+              <span data-deactivated="true">
+                {t('adminVerification.queue.deactivated', 'Account deactivated — cannot be approved')}
+              </span>
+            </>
+          ) : null}
         </p>
         <p className={styles.queueMeta}>
           {submittedLabel(item, now, locale, t)}{' '}
           <span className={styles.ageBadge} data-tone={tone}>
+            {waitingLabel(hours, t)}
             {tone === 'critical'
-              ? t('adminVerification.queue.overdue', 'Overdue')
+              ? ` · ${t('adminVerification.queue.overdue', 'Overdue')}`
               : tone === 'elevated'
-                ? t('adminVerification.queue.waiting', 'Waiting')
-                : t('adminVerification.queue.inReview', 'In review')}
+                ? ` · ${t('adminVerification.queue.waiting', 'Waiting')}`
+                : ` · ${t('adminVerification.queue.inReview', 'In review')}`}
           </span>
         </p>
       </div>
@@ -86,7 +107,8 @@ export function VerificationsQueue() {
   const queue = useVerificationQueue();
   const now = Date.now();
 
-  const items = sortBySubmitted(queue.data?.pages.flatMap((page) => page.items) ?? []);
+  // Trust docforum-core's oldest-first order; do not re-sort across pages.
+  const items = queue.data?.pages.flatMap((page) => page.items) ?? [];
 
   let body: ReactNode;
   if (queue.isLoading) {
