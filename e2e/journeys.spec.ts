@@ -334,6 +334,126 @@ test('doctor closes a visit, issues a prescription and a lab order, and the pati
   await expect(page.getByRole('heading', { name: 'Full blood count (fake)' })).toBeVisible();
 });
 
+test('patient reschedules then cancels an appointment without a reload', async ({ page, visit }) => {
+  await visit('/patient/appointments');
+  await expect(page.getByRole('heading', { name: 'My appointments' })).toBeVisible();
+  const list = page.getByRole('list', { name: 'Your appointments' });
+  const scheduled = () => list.getByRole('listitem').filter({ hasText: 'Scheduled' });
+  // Fixture order: apt-pat-soon (45 minutes out) first, then apt-pat-upcoming
+  // (3 days out, referral-origin). Open the upcoming one.
+  await expect(scheduled().nth(1)).toBeVisible();
+  await scheduled().nth(1).getByRole('link', { name: 'View details' }).click();
+  await expect(page.getByRole('heading', { name: 'Your appointment' })).toBeVisible();
+  await expect(page.locator('.statusPill')).toHaveText('Scheduled');
+  await page.evaluate(() => {
+    (window as Window & { __journeyMarker?: string }).__journeyMarker = 'kept';
+  });
+
+  // Reschedule to the first open slot for the fixture doctor.
+  const slotsResponse = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === '/availability/doctors/prf-doctor-demo/slots' && response.ok();
+  });
+  await page.getByRole('button', { name: 'Reschedule', exact: true }).click();
+  const slots = (await (await slotsResponse).json()) as { startTime: string; endTime: string }[];
+  const newSlot = slots[0];
+  const { detailTime, listTime } = await page.evaluate(({ startTime, endTime }) => {
+    const start = new Date(startTime);
+    const end = new Date(endTime);
+    const clock = (date: Date) =>
+      new Intl.DateTimeFormat(undefined, {
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }).format(date);
+    const detailDay = new Intl.DateTimeFormat(undefined, {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    }).format(start);
+    const listDay = new Intl.DateTimeFormat('en-GB', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    }).format(start);
+    return {
+      detailTime: `${detailDay}, ${clock(start)} – ${clock(end)}`,
+      listTime: `${listDay}, ${clock(start)}-${clock(end)}`,
+    };
+  }, newSlot);
+
+  const panel = page.getByRole('region', { name: 'Reschedule this appointment' });
+  await expect(panel).toBeVisible();
+  await panel.getByRole('button', { name: detailTime, exact: true }).click();
+  await page.getByRole('button', { name: 'Review change' }).click();
+  await expect(panel.getByText(detailTime)).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm reschedule' }).click();
+  await expect(panel.getByRole('status')).toContainText(detailTime);
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Reschedule', exact: true })).toBeFocused();
+  await expect(page.getByText(detailTime)).toBeVisible();
+
+  // The list shows the new time after client-side navigation.
+  await page.getByRole('link', { name: /All appointments/ }).click();
+  await page.getByRole('link', { name: 'My appointments', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'My appointments' })).toBeVisible();
+  const rescheduledRow = scheduled().nth(1);
+  await expect(rescheduledRow).toContainText(listTime);
+  await rescheduledRow.getByRole('link', { name: 'View details' }).click();
+  await expect(page.getByText(detailTime)).toBeVisible();
+
+  // Cancel: policy copy, then the cancelled state on detail and list.
+  await page.getByRole('button', { name: 'Cancel appointment' }).click();
+  const dialog = page.getByRole('dialog');
+  const policy = dialog.getByTestId('policy-outcome');
+  await expect(policy).toBeVisible();
+  await expect(policy).toContainText('not a late cancellation');
+  await expect(policy).toContainText('back to the referral queue');
+  await dialog.getByRole('radio', { name: 'Something else came up' }).check();
+  await dialog.getByRole('button', { name: /Yes, cancel/ }).click();
+  await expect(dialog.getByRole('heading', { name: 'Appointment cancelled' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(dialog).toHaveCount(0);
+  const statusPill = page.locator('.statusPill');
+  await expect(statusPill).toHaveText('Cancelled');
+  await expect(statusPill).toBeFocused();
+  await expect(page.getByText('This appointment was cancelled.')).toBeVisible();
+
+  await page.getByRole('link', { name: /All appointments/ }).click();
+  await page.getByRole('link', { name: 'My appointments', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'My appointments' })).toBeVisible();
+  const cancelledRow = list.getByRole('listitem').filter({ hasText: 'Cancelled' });
+  await expect(cancelledRow).toHaveCount(1);
+  await expect(cancelledRow).toContainText(listTime);
+  expect(
+    await page.evaluate(() => (window as Window & { __journeyMarker?: string }).__journeyMarker),
+  ).toBe('kept');
+});
+
+test('patient sees the late-cancellation warning for an appointment inside the cutoff', async ({ page, visit }) => {
+  await visit('/patient/appointments');
+  const list = page.getByRole('list', { name: 'Your appointments' });
+  const soonRow = list.getByRole('listitem').filter({ hasText: 'Scheduled' }).nth(0);
+  await expect(soonRow).toBeVisible();
+  await soonRow.getByRole('link', { name: 'View details' }).click();
+  await expect(page.getByRole('button', { name: 'Reschedule', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Cancel appointment' }).click();
+  const dialog = page.getByRole('dialog');
+  const policy = dialog.getByTestId('policy-outcome');
+  await expect(policy).toContainText('inside the 2 hours cutoff');
+  await expect(policy).toContainText('recorded as a late cancellation');
+  await expect(policy).not.toContainText('not a late cancellation');
+  await dialog.getByRole('radio', { name: 'Something else came up' }).check();
+  await dialog.getByRole('button', { name: /Yes, cancel/ }).click();
+  await expect(dialog.getByRole('heading', { name: 'Appointment cancelled' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  const statusPill = page.locator('.statusPill');
+  await expect(statusPill).toHaveText('Cancelled');
+  await expect(statusPill).toBeFocused();
+});
+
 test('facility fulfills a pending order with attribution', async ({ page, visit }) => {
   await visit('/facility', 'facility');
   const item = page

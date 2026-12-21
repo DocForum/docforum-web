@@ -174,6 +174,47 @@ export const appointmentHandlers = [
     }),
   ),
 
+  // ASSUMED atomic reschedule (docforum-core#55): claim the new slot and release
+  // the old one in one transaction, or leave the appointment untouched.
+  http.post(
+    '*/appointments/:id/reschedule',
+    respond('json', async ({ params, request }) => {
+      const id = paramId(params);
+      const appointment = db.patientAppointments.find((row) => row.id === id);
+      if (!appointment) return notFound('appointment');
+      if (appointment.status !== 'scheduled') {
+        return conflict('appointment is not scheduled, so it cannot be rescheduled');
+      }
+
+      const body = (await request.json().catch(() => ({}))) as { newSlotId?: string };
+      if (!body.newSlotId) return badRequest('newSlotId is required');
+      if (body.newSlotId === appointment.availabilitySlotId) {
+        return conflict('the new slot must differ from the current slot');
+      }
+      const cutoffMs = 120 * 60_000;
+      if (Date.now() >= Date.parse(appointment.availabilitySlot.startTime) - cutoffMs) {
+        return badRequest('appointments can only be rescheduled more than 2 hours before the start time');
+      }
+
+      const newSlot = openSlots(appointment.doctorProfileId).find(
+        (slot) => slot.id === body.newSlotId,
+      );
+      if (!newSlot) return conflict('the new slot is no longer available');
+
+      const updatedAt = new Date().toISOString();
+      const updated: PatientAppointment = {
+        ...appointment,
+        availabilitySlotId: newSlot.id,
+        availabilitySlot: { ...newSlot, status: 'booked', updatedAt },
+        updatedAt,
+      };
+      db.patientAppointments = db.patientAppointments.map((row) =>
+        row.id === id ? updated : row,
+      );
+      return updated;
+    }),
+  ),
+
   http.post(
     '*/appointments/:id/cancel',
     respond('json', async ({ params, request }) => {

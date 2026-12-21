@@ -473,6 +473,59 @@ describe('dependents', () => {
   });
 });
 
+describe('patient appointment reschedule & cancel (issues #14/#15/#490)', () => {
+  it('reschedules atomically, refreshes the list and rejects taken, same or late slots', async () => {
+    const slots = await appointmentsService.getOpenSlots('prf-doctor-demo');
+    expect(slots.length).toBeGreaterThan(1);
+
+    const updated = await appointmentsService.rescheduleAppointment(
+      'apt-pat-upcoming',
+      slots[0].id,
+      MOCK_ACCESS_TOKEN,
+    );
+    expect(updated).toMatchObject({
+      id: 'apt-pat-upcoming',
+      availabilitySlotId: slots[0].id,
+      availabilitySlot: { id: slots[0].id, status: 'booked', startTime: slots[0].startTime },
+    });
+    const listed = await appointmentsService.listMyAppointments(MOCK_ACCESS_TOKEN);
+    expect(listed.find((row) => row.id === 'apt-pat-upcoming')?.availabilitySlot.startTime).toBe(
+      slots[0].startTime,
+    );
+
+    await expect(
+      appointmentsService.rescheduleAppointment('apt-pat-upcoming', slots[0].id, MOCK_ACCESS_TOKEN),
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(
+      appointmentsService.rescheduleAppointment('apt-pat-upcoming', 'slot-missing', MOCK_ACCESS_TOKEN),
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(
+      appointmentsService.rescheduleAppointment('apt-pat-soon', slots[1].id, MOCK_ACCESS_TOKEN),
+    ).rejects.toMatchObject({ status: 400 });
+
+    const cancelled = await appointmentsService.cancelAppointment(
+      'apt-pat-upcoming',
+      { reason: 'schedule_conflict', expectedUpdatedAt: updated.updatedAt },
+      MOCK_ACCESS_TOKEN,
+    );
+    expect(cancelled.status).toBe('cancelled');
+    const afterCancel = await appointmentsService.listMyAppointments(MOCK_ACCESS_TOKEN);
+    expect(afterCancel.find((row) => row.id === 'apt-pat-upcoming')?.status).toBe('cancelled');
+  });
+
+  it('marks a cancellation inside the policy cutoff as late', async () => {
+    const soon = (await appointmentsService.listMyAppointments(MOCK_ACCESS_TOKEN)).find(
+      (row) => row.id === 'apt-pat-soon',
+    )!;
+    const cancelled = await appointmentsService.cancelAppointment(
+      'apt-pat-soon',
+      { reason: 'schedule_conflict', expectedUpdatedAt: soon.updatedAt },
+      MOCK_ACCESS_TOKEN,
+    );
+    expect(cancelled.cancellation).toMatchObject({ late: true, slotReleased: true });
+  });
+});
+
 describe('health profile', () => {
   it('lists, adds, versions and deletes entries per section', async () => {
     const allergies = await healthService.listHealthEntries(
