@@ -8,11 +8,8 @@ import { useOptionalT } from '../../../i18n/useOptionalT';
 import { useSpecialtyCatalog, useSpecialtyClaims } from '../hooks/useSpecialtyClaims';
 import { describeClaimsQueueError } from '../errors';
 import {
-  CLAIM_AGES,
-  claimAgeLabel,
   groupClaimsByDoctor,
   parseQueueSearch,
-  sortClaims,
   specialtyOptions,
   toQueueSearch,
 } from '../claims';
@@ -20,7 +17,6 @@ import { DoctorClaimsCard } from './DoctorClaimsCard';
 import { ReviewClaimDialog } from './ReviewClaimDialog';
 import type { ClaimDecision, SpecialtyClaim } from '../../../types/models';
 import type { QueueFilters } from '../claims';
-import type { ClaimAge } from '../../../services/admin-verification-service';
 import styles from './SpecialtyClaims.module.css';
 
 interface OpenReview {
@@ -39,8 +35,9 @@ interface Notice {
  * Admin queue of pending doctor↔specialty claims (PRD §8.1.5): claims are
  * grouped by doctor, each shown with its supporting document, and approved
  * or rejected individually — no bulk actions, every claim deserves a look.
- * Both filters are server-side; `specialtyId` and `olderThan` live in the
- * URL so a filtered view is shareable.
+ * The specialty filter is passed through to core's real verification queue
+ * (`kind=specialty&specialty=`) and lives in the URL so a filtered view is
+ * shareable.
  */
 export function SpecialtyClaimsConsole() {
   const t = useOptionalT().t;
@@ -50,10 +47,11 @@ export function SpecialtyClaimsConsole() {
   const [openReview, setOpenReview] = useState<OpenReview | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
 
-  const queue = useSpecialtyClaims(filters.specialtyId, filters.olderThan);
+  const queue = useSpecialtyClaims(filters.specialtyId);
   const catalog = useSpecialtyCatalog();
 
-  const loaded = useMemo(() => sortClaims(queue.data?.pages.flatMap((page) => page.items) ?? []), [queue.data]);
+  // Trust core's oldest-first order; do not re-sort across pages.
+  const loaded = useMemo(() => queue.data?.pages.flatMap((page) => page.items) ?? [], [queue.data]);
   const groups = useMemo(() => groupClaimsByDoctor(loaded), [loaded]);
   // Ages are shown as of the last fetch, so they agree with what the server judged age on.
   const now = queue.dataUpdatedAt || Date.now();
@@ -75,7 +73,7 @@ export function SpecialtyClaimsConsole() {
     setNotice({ tone: 'warning', message });
   }, []);
 
-  const filtered = Boolean(filters.specialtyId || filters.olderThan);
+  const filtered = Boolean(filters.specialtyId);
 
   let body;
   if (queue.isLoading) {
@@ -113,7 +111,7 @@ export function SpecialtyClaimsConsole() {
           filtered
             ? {
                 label: t('adminVerification.claims.resetFilters', 'Reset filters'),
-                onClick: () => updateFilters({ specialtyId: '', olderThan: null }),
+                onClick: () => updateFilters({ specialtyId: '' }),
               }
             : {
                 label: t('adminVerification.claims.refresh', 'Refresh queue'),
@@ -164,22 +162,6 @@ export function SpecialtyClaimsConsole() {
             {options.map((specialty) => (
               <option key={specialty.id} value={specialty.id}>
                 {specialty.name}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className={styles.selectField}>
-          <span className={styles.fieldLabel}>{t('adminVerification.claims.claimedAtLeast', 'Claimed at least')}</span>
-          <select
-            className={styles.select}
-            value={filters.olderThan ?? ''}
-            onChange={(event) => updateFilters({ olderThan: (event.target.value || null) as ClaimAge | null })}
-          >
-            <option value="">{t('adminVerification.claims.anyAge', 'Any age')}</option>
-            {CLAIM_AGES.map((age) => (
-              <option key={age.value} value={age.value}>
-                {claimAgeLabel(age.value, t)}
               </option>
             ))}
           </select>

@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CLAIM_AGES,
+  claimAgeHours,
   formatAge,
   formatBytes,
   groupClaimsByDoctor,
   hoursSince,
   parseQueueSearch,
-  sortClaims,
   specialtyOptions,
   toQueueSearch,
 } from './claims';
@@ -32,26 +31,24 @@ function claim(overrides: Partial<SpecialtyClaim> & Pick<SpecialtyClaim, 'id' | 
 }
 
 describe('parseQueueSearch / toQueueSearch', () => {
-  it('defaults to every specialty and any age', () => {
-    expect(parseQueueSearch(new URLSearchParams())).toEqual({ specialtyId: '', olderThan: null });
+  it('defaults to every specialty', () => {
+    expect(parseQueueSearch(new URLSearchParams())).toEqual({ specialtyId: '' });
   });
 
-  it('round-trips non-default filters', () => {
-    const params = toQueueSearch({ specialtyId: 'spec-neuro', olderThan: '72h' });
-    expect(params.toString()).toBe('specialtyId=spec-neuro&olderThan=72h');
-    expect(parseQueueSearch(params)).toEqual({ specialtyId: 'spec-neuro', olderThan: '72h' });
+  it('round-trips a specialty filter', () => {
+    const params = toQueueSearch({ specialtyId: 'spec-neuro' });
+    expect(params.toString()).toBe('specialtyId=spec-neuro');
+    expect(parseQueueSearch(params)).toEqual({ specialtyId: 'spec-neuro' });
   });
 
-  it('drops unrecognised ages from hand-edited links', () => {
+  it('ignores unrelated query parameters from hand-edited links', () => {
     expect(parseQueueSearch(new URLSearchParams('olderThan=9999h&specialtyId=spec-x'))).toEqual({
       specialtyId: 'spec-x',
-      olderThan: null,
     });
-    expect(CLAIM_AGES.map((a) => a.value)).toEqual(['24h', '72h', '168h']);
   });
 
   it('leaves defaults out of the URL', () => {
-    expect(toQueueSearch({ specialtyId: '', olderThan: null }).toString()).toBe('');
+    expect(toQueueSearch({ specialtyId: '' }).toString()).toBe('');
   });
 });
 
@@ -60,6 +57,11 @@ describe('hoursSince / formatAge', () => {
     expect(hoursSince(hoursAgo(5), Date.now())).toBe(5);
     expect(hoursSince(hoursAgo(-2), Date.now())).toBe(0);
     expect(hoursSince('not a date', Date.now())).toBeNull();
+  });
+
+  it('prefers queueAgeSeconds when core sends it', () => {
+    const base = claim({ id: 'c1', doctorId: 'd1', createdAt: hoursAgo(1) });
+    expect(claimAgeHours({ ...base, queueAgeSeconds: 3 * 24 * 3600 }, Date.now())).toBe(72);
   });
 
   it('formats hours, days and the day+hour mix', () => {
@@ -72,9 +74,8 @@ describe('hoursSince / formatAge', () => {
 });
 
 describe('groupClaimsByDoctor', () => {
-  it('groups flat claims per doctor, claims oldest first, doctors by oldest claim', () => {
+  it('groups flat claims per doctor while keeping core\'s oldest-first order', () => {
     const groups = groupClaimsByDoctor([
-      claim({ id: 'c-young', doctorId: 'doc-a', createdAt: hoursAgo(2) }),
       claim({ id: 'c-old-b', doctorId: 'doc-b', createdAt: hoursAgo(100) }),
       claim({ id: 'c-old-a', doctorId: 'doc-a', createdAt: hoursAgo(50) }),
       claim({
@@ -84,6 +85,7 @@ describe('groupClaimsByDoctor', () => {
         specialtyId: 'spec-derm',
         specialty: { id: 'spec-derm', name: 'Dermatology', slug: 'dermatology' },
       }),
+      claim({ id: 'c-young', doctorId: 'doc-a', createdAt: hoursAgo(2) }),
     ]);
 
     expect(groups.map((g) => g.doctorId)).toEqual(['doc-b', 'doc-a']);
@@ -115,18 +117,6 @@ describe('specialtyOptions', () => {
   it('keeps the selected specialty visible even when a filter removed it from the page', () => {
     const options = specialtyOptions([derm], 'spec-cardio');
     expect(options.map((s) => s.id)).toContain('spec-cardio');
-  });
-});
-
-describe('sortClaims', () => {
-  it('sorts oldest first without mutating the input', () => {
-    const input = [
-      claim({ id: 'new', doctorId: 'd', createdAt: hoursAgo(1) }),
-      claim({ id: 'old', doctorId: 'd', createdAt: hoursAgo(48) }),
-    ];
-    const sorted = sortClaims(input);
-    expect(sorted.map((c) => c.id)).toEqual(['old', 'new']);
-    expect(input.map((c) => c.id)).toEqual(['new', 'old']);
   });
 });
 

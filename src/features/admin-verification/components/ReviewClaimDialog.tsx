@@ -4,7 +4,7 @@ import { FormError } from '../../../components/FormError';
 import { useOptionalT } from '../../../i18n/useOptionalT';
 import { useReviewSpecialtyClaim } from '../hooks/useSpecialtyClaims';
 import { describeReviewError } from '../errors';
-import { normaliseReason, validateReason } from '../reason';
+import { CLAIM_REASON_MAX_LENGTH, normaliseReason, validateReason } from '../reason';
 import { ActionDialog } from './ActionDialog';
 import { ReasonField } from './ReasonField';
 import type { ClaimDecision, SpecialtyClaim } from '../../../types/models';
@@ -40,14 +40,15 @@ export function ReviewClaimDialog({
   const rejecting = decision === 'reject';
 
   const handleSubmit = async () => {
-    const nextError = validateReason(reason, rejecting, t);
+    const nextError = validateReason(reason, rejecting, t, CLAIM_REASON_MAX_LENGTH);
     setReasonError(nextError);
     setFailure(null);
     if (nextError) return;
 
     try {
       await review.mutateAsync({
-        claimId: claim.id,
+        doctorProfileId: claim.doctorId,
+        specialtyId: claim.specialtyId,
         input: {
           decision,
           reason: normaliseReason(reason) || null,
@@ -166,6 +167,7 @@ export function ReviewClaimDialog({
         }}
         error={reasonError}
         disabled={review.isPending}
+        maxLength={CLAIM_REASON_MAX_LENGTH}
       />
       <FormError message={failure} />
     </ActionDialog>

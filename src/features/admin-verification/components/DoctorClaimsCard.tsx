@@ -4,7 +4,7 @@ import { useOptionalT } from '../../../i18n/useOptionalT';
 import type { Translator } from '../../../i18n/useT';
 import * as verificationService from '../../../services/admin-verification-service';
 import { useAuthStore } from '../../../store/auth-store';
-import { formatAge, formatBytes, hoursSince } from '../claims';
+import { claimAgeHours, formatAge, formatBytes } from '../claims';
 import type { DoctorClaims } from '../claims';
 import type { ClaimDecision, SpecialtyClaim } from '../../../types/models';
 import styles from './SpecialtyClaims.module.css';
@@ -91,7 +91,7 @@ export function DoctorClaimsCard({ group, now, onReview }: DoctorClaimsCardProps
 
       <ul className={styles.claims}>
         {group.claims.map((claim) => {
-          const hours = hoursSince(claim.createdAt, now);
+          const hours = claimAgeHours(claim, now);
           const claimId = `claim-${claim.id}`;
           return (
             <li key={claim.id} className={styles.claim}>
@@ -104,6 +104,11 @@ export function DoctorClaimsCard({ group, now, onReview }: DoctorClaimsCardProps
                     {t('adminVerification.claims.claimed', 'Claimed {age} ago', { age: formatAge(hours, t) })}
                   </span>
                 )}
+                {claim.isDeactivated ? (
+                  <span className={styles.age} data-deactivated="true">
+                    {t('adminVerification.claims.deactivated', 'Deactivated account — cannot be approved')}
+                  </span>
+                ) : null}
                 <code className={styles.claimId} title={t('adminVerification.claims.claimIdTitle', 'Claim id')}>
                   {claim.id}
                 </code>
@@ -140,7 +145,12 @@ export function DoctorClaimsCard({ group, now, onReview }: DoctorClaimsCardProps
               )}
 
               <div className={styles.claimActions}>
-                <Button type="button" onClick={() => onReview(claim, 'approve')} aria-describedby={claimId}>
+                <Button
+                  type="button"
+                  onClick={() => onReview(claim, 'approve')}
+                  aria-describedby={claimId}
+                  disabled={Boolean(claim.isDeactivated)}
+                >
                   {t('adminVerification.decision.approve', 'Approve')}
                 </Button>
                 <Button
