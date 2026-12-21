@@ -46,6 +46,31 @@ describe('TwoFactorSection', () => {
     expect(sessionStorage.length).toBe(0);
   });
 
+  it.each([
+    { count: 10, text: 'Two-factor authentication is on. 10 recovery codes remain unused.', warning: false, level: '' },
+    { count: 2, text: 'Two-factor authentication is on. 2 recovery codes remain unused.', warning: true, level: 'warning' },
+    { count: 1, text: 'Two-factor authentication is on. 1 recovery code remains unused.', warning: true, level: 'warning' },
+    { count: 0, text: 'Two-factor authentication is on. 0 recovery codes remain unused.', warning: true, level: 'critical' },
+  ])('shows the plural count and warning state for $count remaining codes', async ({ count, text, warning, level }) => {
+    vi.mocked(authService.getTwoFactorStatus).mockResolvedValue({ enabled: true, unusedRecoveryCodes: count });
+    render(<TwoFactorSection />);
+
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    const callout = screen.queryByTestId('recovery-codes-warning');
+    if (!warning) {
+      expect(callout).not.toBeInTheDocument();
+      return;
+    }
+    expect(callout).toHaveAttribute('data-level', level);
+    expect(callout).toHaveTextContent(/turn two-factor authentication off and on again/i);
+    if (count === 0) {
+      expect(callout).toHaveTextContent('No recovery codes left');
+      expect(callout).toHaveAttribute('role', 'alert');
+    } else {
+      expect(callout).toHaveTextContent('Recovery codes are running out');
+    }
+  });
+
   it('keeps the session active when disabling fails with an invalid code', async () => {
     vi.mocked(authService.getTwoFactorStatus).mockResolvedValue({ enabled: true, unusedRecoveryCodes: 4 });
     vi.mocked(authService.disableTwoFactor).mockRejectedValue(

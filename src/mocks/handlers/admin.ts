@@ -4,11 +4,35 @@
 // against a real docforum-core. Shapes follow src/types/models.ts, whose W6
 // admin shapes are assumed contracts — see ARCHITECTURE_ESSENTIALS.md
 // "Known assumptions — Phase W6".
-import { http } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { db } from '../db';
-import { conflict, notFound, paramId, respond } from '../helpers';
+import { badRequest, conflict, notFound, paramId, respond } from '../helpers';
 import { ADMIN_USER } from '../fixtures';
-import type { AuditEvent, FeatureFlag } from '../../types/models';
+import type {
+  AdminSpecialty,
+  AdminSymptom,
+  AdminSymptomSpecialtyMapping,
+  AuditEvent,
+  FeatureFlag,
+} from '../../types/models';
+
+function duplicate(message: string, code: 'DUPLICATE_NAME' | 'DUPLICATE_SLUG') {
+  return HttpResponse.json({ message, code }, { status: 409 });
+}
+
+function symptomMappings(symptomId: string): AdminSymptomSpecialtyMapping[] {
+  return (db.symptomSpecialtyWeights[symptomId] ?? []).flatMap((entry) => {
+    const specialty = db.adminSpecialties.find((item) => item.id === entry.specialtyId);
+    if (!specialty) return [];
+    return [{
+      id: `${symptomId}:${entry.specialtyId}`,
+      symptomId,
+      specialtyId: entry.specialtyId,
+      specialtyName: specialty.name,
+      weight: entry.weight,
+    }];
+  });
+}
 
 /** Simple offset cursor — opaque to the UI, which only passes it back. */
 function readCursor(request: Request): number {
@@ -32,6 +56,184 @@ function page<T>(items: T[], request: Request) {
 }
 
 export const adminHandlers = [
+  // --- Real admin catalog routes (issue #483) -------------------------------
+  http.get('*/admin/specialties', respond('list', () => db.adminSpecialties.map((item) => ({ ...item })))),
+
+  http.post(
+    '*/admin/specialties',
+    respond('json', async ({ request }) => {
+      const body = (await request.json().catch(() => ({}))) as {
+        name?: string;
+        slug?: string;
+        description?: string;
+      };
+      const name = (body.name ?? '').trim();
+      const slug = (body.slug ?? '').trim();
+      if (!name || !slug) return badRequest('name and slug are required');
+      if (db.adminSpecialties.some((item) => item.name.toLowerCase() === name.toLowerCase())) {
+        return duplicate('A specialty with this name already exists.', 'DUPLICATE_NAME');
+      }
+      if (db.adminSpecialties.some((item) => item.slug === slug)) {
+        return duplicate('A specialty with this slug already exists.', 'DUPLICATE_SLUG');
+      }
+      const now = new Date().toISOString();
+      const created: AdminSpecialty = {
+        id: `spec-${slug}-${Date.now()}`,
+        name,
+        slug,
+        description: body.description?.trim() || null,
+        active: true,
+        createdAt: now,
+        updatedAt: now,
+      };
+      db.adminSpecialties.push(created);
+      return created;
+    }),
+  ),
+
+  http.patch(
+    '*/admin/specialties/:id',
+    respond('json', async ({ params, request }) => {
+      const item = db.adminSpecialties.find((candidate) => candidate.id === paramId(params));
+      if (!item) return notFound('specialty');
+      const body = (await request.json().catch(() => ({}))) as {
+        name?: string;
+        description?: string | null;
+      };
+      const name = (body.name ?? item.name).trim();
+      if (!name) return badRequest('name is required');
+      if (
+        db.adminSpecialties.some(
+          (candidate) =>
+            candidate.id !== item.id && candidate.name.toLowerCase() === name.toLowerCase(),
+        )
+      ) {
+        return duplicate('A specialty with this name already exists.', 'DUPLICATE_NAME');
+      }
+      // Slug is deliberately not accepted: core keeps specialty slugs immutable.
+      item.name = name;
+      if (body.description !== undefined) item.description = body.description?.trim() || null;
+      item.updatedAt = new Date().toISOString();
+      return item;
+    }),
+  ),
+
+  http.post(
+    '*/admin/specialties/:id/retire',
+    respond('json', ({ params }) => {
+      const item = db.adminSpecialties.find((candidate) => candidate.id === paramId(params));
+      if (!item) return notFound('specialty');
+      item.active = false;
+      item.updatedAt = new Date().toISOString();
+      return item;
+    }),
+  ),
+
+  http.get('*/admin/symptoms', respond('list', () => db.adminSymptoms.map((item) => ({ ...item })))),
+
+  http.post(
+    '*/admin/symptoms',
+    respond('json', async ({ request }) => {
+      const body = (await request.json().catch(() => ({}))) as { name?: string; slug?: string };
+      const name = (body.name ?? '').trim();
+      const slug = (body.slug ?? '').trim();
+      if (!name || !slug) return badRequest('name and slug are required');
+      if (db.adminSymptoms.some((item) => item.name.toLowerCase() === name.toLowerCase())) {
+        return duplicate('A symptom with this name already exists.', 'DUPLICATE_NAME');
+      }
+      if (db.adminSymptoms.some((item) => item.slug === slug)) {
+        return duplicate('A symptom with this slug already exists.', 'DUPLICATE_SLUG');
+      }
+      const now = new Date().toISOString();
+      const created: AdminSymptom = {
+        id: `sym-${slug}-${Date.now()}`,
+        name,
+        slug,
+        active: true,
+        createdAt: now,
+        updatedAt: now,
+      };
+      db.adminSymptoms.push(created);
+      db.symptomSpecialtyWeights[created.id] = [];
+      return created;
+    }),
+  ),
+
+  http.get(
+    '*/admin/symptoms/:id/specialties',
+    respond('json', ({ params }) => {
+      const symptomId = paramId(params);
+      if (!db.adminSymptoms.some((item) => item.id === symptomId)) return notFound('symptom');
+      return symptomMappings(symptomId);
+    }),
+  ),
+
+  http.put(
+    '*/admin/symptoms/:id/specialties',
+    respond('json', async ({ params, request }) => {
+      const symptomId = paramId(params);
+      if (!db.adminSymptoms.some((item) => item.id === symptomId)) return notFound('symptom');
+      const body = (await request.json().catch(() => ({}))) as {
+        mappings?: Array<{ specialtyId?: string; weight?: number }>;
+      };
+      if (!Array.isArray(body.mappings)) return badRequest('mappings is required');
+      const seen = new Set<string>();
+      const next: Array<{ specialtyId: string; weight: number }> = [];
+      for (const mapping of body.mappings) {
+        const specialtyId = String(mapping.specialtyId ?? '');
+        const weight = Number(mapping.weight);
+        if (!db.adminSpecialties.some((item) => item.id === specialtyId)) {
+          return badRequest('unknown specialtyId');
+        }
+        if (seen.has(specialtyId)) return badRequest('duplicate specialtyId in mappings');
+        if (!Number.isInteger(weight) || weight < 1 || weight > 5) {
+          return badRequest('weight must be an integer from 1 to 5');
+        }
+        seen.add(specialtyId);
+        next.push({ specialtyId, weight });
+      }
+      // PUT replaces the whole mapping set; omitted specialties are removed.
+      db.symptomSpecialtyWeights[symptomId] = next;
+      return symptomMappings(symptomId);
+    }),
+  ),
+
+  http.patch(
+    '*/admin/symptoms/:id',
+    respond('json', async ({ params, request }) => {
+      const item = db.adminSymptoms.find((candidate) => candidate.id === paramId(params));
+      if (!item) return notFound('symptom');
+      const body = (await request.json().catch(() => ({}))) as {
+        name?: string;
+        slug?: string;
+        active?: boolean;
+      };
+      const name = (body.name ?? item.name).trim();
+      const slug = (body.slug ?? item.slug).trim();
+      if (!name || !slug) return badRequest('name and slug are required');
+      if (
+        body.name !== undefined &&
+        db.adminSymptoms.some(
+          (candidate) =>
+            candidate.id !== item.id && candidate.name.toLowerCase() === name.toLowerCase(),
+        )
+      ) {
+        return duplicate('A symptom with this name already exists.', 'DUPLICATE_NAME');
+      }
+      if (
+        body.slug !== undefined &&
+        db.adminSymptoms.some((candidate) => candidate.id !== item.id && candidate.slug === slug)
+      ) {
+        return duplicate('A symptom with this slug already exists.', 'DUPLICATE_SLUG');
+      }
+      item.name = name;
+      item.slug = slug;
+      if (body.active !== undefined) item.active = body.active;
+      item.updatedAt = new Date().toISOString();
+      return item;
+    }),
+  ),
+
   http.get(
     '*/admin/audit-events',
     respond('json', ({ request }) => {
