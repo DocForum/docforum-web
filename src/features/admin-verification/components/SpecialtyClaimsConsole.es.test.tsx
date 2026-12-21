@@ -57,7 +57,6 @@ describe('SpecialtyClaimsConsole in Spanish (#249)', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Especialidad')).toBeInTheDocument();
     expect(screen.getByText('Todas las especialidades')).toBeInTheDocument();
-    expect(screen.getByText('Reclamada desde hace al menos')).toBeInTheDocument();
     expect(screen.getByText('1 reclamación pendiente')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ver documento' })).toBeInTheDocument();
     expect(screen.queryByText('Specialty claims')).not.toBeInTheDocument();

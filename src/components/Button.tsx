@@ -1,10 +1,10 @@
-import type { ButtonHTMLAttributes } from 'react';
+import type { ComponentPropsWithRef } from 'react';
 import { Spinner } from './Spinner';
 import styles from './Button.module.css';
 
 type Variant = 'primary' | 'secondary' | 'danger';
 
-interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+interface ButtonProps extends ComponentPropsWithRef<'button'> {
   variant?: Variant;
   loading?: boolean;
   /** Small variant for tight spaces (e.g. header toolbar). */

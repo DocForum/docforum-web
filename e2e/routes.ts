@@ -87,5 +87,6 @@ export const routes: ReadonlyArray<{
   { path: '/admin/system', role: 'admin', heading: 'System' },
   { path: '/admin/flags', role: 'admin', heading: 'Feature flags' },
   { path: '/admin/catalogs', role: 'admin', heading: 'Catalogs' },
+  { path: '/admin/metrics', role: 'admin', heading: 'Success metrics' },
   { path: '/missing-route', role: 'patient', heading: 'not found' },
 ];

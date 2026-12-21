@@ -42,8 +42,13 @@ export function logout(accessToken: string, csrfToken?: string | null): Promise<
   return api.auth.logout({ accessToken });
 }
 
-export function verifyTwoFactor(mfaToken: string, code: string): Promise<AuthSession> {
-  return apiFetch<AuthSession>('/auth/2fa/verify', {
+/** `recoveryCodeUsed` is optional: docforum-core may return it on the verify
+ * response (see ARCHITECTURE_ESSENTIALS.md "Known assumptions"). When it is
+ * absent the login flow cannot tell that a recovery code was spent. */
+export type TwoFactorVerifyResult = AuthSession & { recoveryCodeUsed?: boolean };
+
+export function verifyTwoFactor(mfaToken: string, code: string): Promise<TwoFactorVerifyResult> {
+  return apiFetch<TwoFactorVerifyResult>('/auth/2fa/verify', {
     method: 'POST',
     body: { mfaToken, code },
   });

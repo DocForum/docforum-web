@@ -24,6 +24,14 @@ to actually do anything: run `docforum-core`'s backend yourself (see its
 `CONTRIBUTING.md`), or point `VITE_API_BASE_URL` at a hosted instance.
 `npm run dev` defaults to `http://localhost:4000`.
 
+Both `npm run dev` and `npm run dev:mock` load
+[@tanstack/react-query-devtools](https://tanstack.com/query/latest/docs/framework/react/devtools)
+through a dynamic import that only runs when `import.meta.env.DEV` is true.
+Use its toggle (bottom-right; the mock DevPanel is bottom-left) to inspect the
+React Query cache and see which keys a screen reads. It is not installed in
+production or PR preview builds — `npm run check:dist` and `npm run check:preview`
+fail if devtools code ever appears in the build output.
+
 ### Run with no backend at all: the mock API
 
 `npm run dev:mock` starts the same Vite dev server with an
@@ -134,6 +142,12 @@ can walk through a change without checking it out:
 - `pr-preview-comment.yml` runs on `workflow_run` and comments a link to the
   artifact. It resolves the PR from the build run itself, so it also works for
   fork PRs (GitHub leaves `workflow_run.pull_requests` empty for those).
+- The comment also includes a small **bundle size** table: first-load JavaScript
+  and the largest lazy chunk, gzip, for the PR's production build next to the
+  latest `main` baseline from `ci.yml`. `scripts/check-bundle-budget.mjs --json
+  <file>` writes the two byte counts; the preview build includes that file in
+  the artifact, and the comment job reads only those two finite numbers from
+  it. If the baseline is missing, the table shows the PR's numbers alone.
 - The artifact is **never published** to GitHub Pages or any other shared
   origin. A PR controls its own build, so serving it from `docforum.github.io`
   would put contributor JavaScript on the real app's origin. Artifacts are
