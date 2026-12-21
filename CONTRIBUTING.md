@@ -24,6 +24,14 @@ to actually do anything: run `docforum-core`'s backend yourself (see its
 `CONTRIBUTING.md`), or point `VITE_API_BASE_URL` at a hosted instance.
 `npm run dev` defaults to `http://localhost:4000`.
 
+Both `npm run dev` and `npm run dev:mock` load
+[@tanstack/react-query-devtools](https://tanstack.com/query/latest/docs/framework/react/devtools)
+through a dynamic import that only runs when `import.meta.env.DEV` is true.
+Use its toggle (bottom-right; the mock DevPanel is bottom-left) to inspect the
+React Query cache and see which keys a screen reads. It is not installed in
+production or PR preview builds — `npm run check:dist` and `npm run check:preview`
+fail if devtools code ever appears in the build output.
+
 ### Run with no backend at all: the mock API
 
 `npm run dev:mock` starts the same Vite dev server with an
@@ -140,6 +148,12 @@ can walk through a change without checking it out:
 - `pr-preview-comment.yml` runs on `workflow_run` and comments a link to the
   artifact. It resolves the PR from the build run itself, so it also works for
   fork PRs (GitHub leaves `workflow_run.pull_requests` empty for those).
+- The comment also includes a small **bundle size** table: first-load JavaScript
+  and the largest lazy chunk, gzip, for the PR's production build next to the
+  latest `main` baseline from `ci.yml`. `scripts/check-bundle-budget.mjs --json
+  <file>` writes the two byte counts; the preview build includes that file in
+  the artifact, and the comment job reads only those two finite numbers from
+  it. If the baseline is missing, the table shows the PR's numbers alone.
 - The artifact is **never published** to GitHub Pages or any other shared
   origin. A PR controls its own build, so serving it from `docforum.github.io`
   would put contributor JavaScript on the real app's origin. Artifacts are
@@ -198,6 +212,32 @@ of inventing local spinners and error paragraphs:
 - `PageError` — a route whose primary query failed, with retry and a way out.
 - `QueryState` — picks skeleton / error / empty / content from a React Query
   result, so a screen never reimplements that decision.
+
+## 8. Dependency update PRs
+
+Dependabot (`.github/dependabot.yml`) opens npm update PRs every week, at most
+five at a time:
+
+- **`production`**: minor and patch updates to `dependencies`, in one PR.
+- **`dev-tooling`**: minor and patch updates to `devDependencies` (Vite,
+  Vitest, ESLint, Storybook, MSW and the rest), in one PR.
+- **Majors**: one PR per package, never grouped, so each breaking change
+  is reviewed on its own.
+
+Maintainers handle them like any other PR:
+
+- They run the same CI, including the malware scan and the bundle budget.
+  Don't merge one that fails; fix the code in the same PR, or close it and
+  open an issue.
+- They don't need a `changelog.d/` fragment or a `ROADMAP.md` change.
+- They don't update the visual baselines. If the visual job reports a diff,
+  refresh the baselines with the existing workflow after merging.
+- `@playwright/test` is ignored by Dependabot, because it has to match the
+  Playwright image pinned in `.github/workflows/ci.yml` and
+  `.github/workflows/visual-baselines.yml`
+  (`mcr.microsoft.com/playwright:vX.Y.Z-noble`). Bump it by hand: change the
+  version in `package.json` and both image tags to the same `X.Y.Z` in one
+  PR, run `npm install`, then refresh the visual baselines after merging.
 
 ## Found a bug instead?
 

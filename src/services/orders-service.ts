@@ -11,6 +11,7 @@ import type {
   FacilityWithDistance,
   Order,
   OrderFulfillmentProgress,
+  OrderFulfillmentRecords,
   PatientOrder,
   QualifiedOrderFacility,
   ReportProblemInput,
@@ -95,6 +96,25 @@ export function reportProblem(
     body: input,
     accessToken,
   });
+}
+
+/**
+ * Every fulfilment record for a patient's order (#485), so a split order shows
+ * which facility each item went to. ASSUMED extra fields beyond `{ records }`;
+ * see docs.d/485-order-fulfilments.md. Owned by the patient session (no
+ * patientProfileId is sent, so the section is hidden for dependents).
+ */
+export function listOrderFulfillments(
+  orderId: string,
+  orderType: PatientOrder['orderType'],
+  accessToken: string,
+  signal?: AbortSignal,
+): Promise<OrderFulfillmentRecords> {
+  const query = new URLSearchParams({ orderType });
+  return apiFetch<OrderFulfillmentRecords>(
+    `/pharmacy-orders/orders/${encodeURIComponent(orderId)}/fulfillments?${query.toString()}`,
+    { accessToken, signal },
+  );
 }
 
 /**

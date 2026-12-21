@@ -47,12 +47,15 @@ jobs:
           # GitHub Pages has no server-side rewrites; keep HashRouter for this build.
           # BrowserRouter is the default for all other deployments.
           VITE_USE_HASH_ROUTER: "true"
+          # Error-monitoring environment (issue #521); the release is the
+          # commit SHA, taken from GITHUB_SHA by vite.config.ts.
+          VITE_DEPLOY_ENV: production
       - run: npm run check:dist
       - run: npm run check:pages
       - run: npm run build-storybook
         env:
           STORYBOOK_BASE_PATH: /docforum-web/storybook/
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist
 

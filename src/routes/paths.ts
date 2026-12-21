@@ -72,6 +72,7 @@ export const paths = {
     order: (orderId: string) => patient(`orders/${orderId}`),
     dependents: patient(patientSections.dependents),
     referrals: patient(patientSections.referrals),
+    referral: (referralId: string) => patient(`${patientSections.referrals}/${referralId}`),
     waitlist: patient(patientSections.waitlist),
     health: patient(patientSections.health),
     facilities: patient(patientSections.facilities),
@@ -127,5 +128,6 @@ export const paths = {
     system: '/admin/system',
     flags: '/admin/flags',
     catalogs: '/admin/catalogs',
+    metrics: '/admin/metrics',
   },
 } as const;

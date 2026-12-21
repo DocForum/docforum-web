@@ -1,5 +1,8 @@
-// Admin user management (issue #70). ASSUMED contract against
-// docforum-core#39 ("Admin account lifecycle"), which has not landed — see
+// Admin user management (issue #70). Checked against docforum-core@584634c (issue #525):
+// `GET /admin/users` and `GET /admin/invites` are real but take different
+// query parameters and page as `{items, nextCursor}` (tracked by #424 and
+// #425); deactivate/reactivate and invite create/revoke are real routes;
+// `GET /admin/users/:id` is still missing in core. See
 // ARCHITECTURE_ESSENTIALS.md "Known assumptions — Phase W6".
 import { apiFetch } from './api-client';
 import type {
