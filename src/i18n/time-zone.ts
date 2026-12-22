@@ -159,6 +159,20 @@ export function formatZoneName(
   return parts.find((part) => part.type === 'timeZoneName')?.value ?? timeZone;
 }
 
+/** Long localized label for a zone at a given instant, e.g. "Greenwich Mean Time". */
+export function formatLongZoneName(
+  timeZone: string,
+  at: DateInput = new Date(),
+  locale?: string,
+): string {
+  const date = toDate(at) ?? new Date();
+  const parts = new Intl.DateTimeFormat(locale, {
+    timeZone,
+    timeZoneName: 'long',
+  }).formatToParts(date);
+  return parts.find((part) => part.type === 'timeZoneName')?.value ?? timeZone;
+}
+
 export function zonesDiffer(a: string, b: string): boolean {
   return a !== b;
 }

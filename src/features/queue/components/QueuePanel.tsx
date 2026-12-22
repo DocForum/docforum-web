@@ -7,19 +7,15 @@ import {
   useUpdateRunningDelay,
   UNDO_WINDOW_MS,
 } from '../hooks/useQueue';
-import {
-  AppointmentStatusActions,
-  formatVisitTime,
-} from '../../doctor-today/components/AppointmentStatusActions';
+import { AppointmentStatusActions } from '../../doctor-today/components/AppointmentStatusActions';
 import { useNavigate } from "react-router-dom";
 import { Button } from '../../../components/Button';
 import { FormError } from '../../../components/FormError';
 import { LiveRegion } from '../../../components/LiveRegion';
 import { useAnnouncer } from '../../../hooks/useAnnouncer';
 import { useFormat } from '../../../i18n/useFormat';
-import { useTimeZone } from '../../../i18n/TimeZoneProvider';
+import { DualZoneTime } from '../../../i18n/components/ZonedTime';
 import { useT } from '../../../i18n/useT';
-import { formatTime } from '../../../i18n/time-zone';
 import type { QueueEntry } from '../../../types/models';
 import { ApiError } from '../../../services/api-client';
 import styles from './QueuePanel.module.css';
@@ -66,9 +62,8 @@ const QueueAnnouncements = memo(function QueueAnnouncements({ entries }: { entri
   return <LiveRegion message={message} />;
 });
 
-export function QueuePanel() {
+export function QueuePanel({ scheduleTimeZone }: { scheduleTimeZone?: string } = {}) {
   const t = useT();
-  const { timeZone } = useTimeZone();
   const { data: queue = [] } = useQueue();
   const { startVisit, completeVisit, undo, isPending, hasPendingUndo, startError, completeError } = useVisitActions();
   const { data: appointments = [] } = useAppointments();
@@ -204,7 +199,15 @@ export function QueuePanel() {
           <ul className={styles.scheduledList}>
             {scheduled.map((appointment) => (
               <li key={appointment.id} className={styles.scheduledRow}>
-                <span className={styles.scheduledTime}>{formatVisitTime(appointment.startsAt)}</span>
+                <span className={styles.scheduledTime}>
+                  <DualZoneTime
+                    value={appointment.startsAt}
+                    counterpartZone={scheduleTimeZone}
+                    counterpartLabel={t('doctorToday.scheduleTimeLabel', 'Schedule time')}
+                    yourLabel={t('doctorToday.yourTimeLabel', 'Your time')}
+                    mode="time"
+                  />
+                </span>
                 <span className={styles.scheduledPatient}>{appointment.patientName}</span>
                 <span className={styles.statusPill} data-status="scheduled">
                   Scheduled
@@ -244,7 +247,13 @@ export function QueuePanel() {
                     {entry.fullName}
                   </th>
                   <td>
-                    <time dateTime={entry.checkedInAt}>{formatTime(entry.checkedInAt, timeZone)}</time>
+                    <DualZoneTime
+                      value={entry.checkedInAt}
+                      counterpartZone={scheduleTimeZone}
+                      counterpartLabel={t('doctorToday.scheduleTimeLabel', 'Schedule time')}
+                      yourLabel={t('doctorToday.yourTimeLabel', 'Your time')}
+                      mode="time"
+                    />
                   </td>
                   <td>
                     <span className={styles.statusPill} data-status={entry.status}>
