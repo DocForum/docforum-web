@@ -11,9 +11,14 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import * as appointmentsService from '../../../services/appointments-service';
 import { useAuthStore } from '../../../store/auth-store';
+import { useProfileStore } from '../../../store/profile-store';
 import { appointmentKeys } from '../../../query-keys';
 
-export const APPOINTMENTS_KEY = appointmentKeys.mine();
+const useProfileId = () => useProfileStore((selectedProfile) => selectedProfile?.id);
+
+export const APPOINTMENTS_KEY = appointmentKeys.mine(
+  useProfileStore.getState().selectedProfileId,
+);
 
 export const appointmentsKeys = {
   all: ['appointments'] as const,
@@ -31,10 +36,16 @@ export const appointmentsKeys = {
  * in flight (the "never zero appointments mid-reschedule" constraint). */
 export function useMyAppointments() {
   const accessToken = useAuthStore((state) => state.accessToken);
+  const profileId = useProfileStore((state) => state.selectedProfileId ?? null);
 
   return useQuery({
-    queryKey: APPOINTMENTS_KEY,
-    queryFn: ({ signal }) => appointmentsService.listMyAppointments(accessToken!, signal),
+    queryKey: appointmentKeys.mine(profileId),
+    queryFn: () => {
+      if (profileId) {
+        return appointmentsService.listMyAppointments(accessToken!, profileId);
+      }
+      return appointmentsService.listMyAppointments(accessToken!);
+    },
     enabled: Boolean(accessToken),
     placeholderData: keepPreviousData,
   });
@@ -47,11 +58,14 @@ export function useMyAppointments() {
  * `null` is "not yours / not found", never "you have no appointments". */
 export function useAppointmentDetail(appointmentId?: string) {
   const accessToken = useAuthStore((state) => state.accessToken);
+  const profileId = useProfileStore((state) => state.selectedProfileId ?? null);
 
   return useQuery({
     queryKey: appointmentsKeys.detail(appointmentId ?? 'unknown'),
     queryFn: async () => {
-      const appointments = await appointmentsService.listMyAppointments(accessToken!);
+      const appointments = profileId
+        ? await appointmentsService.listMyAppointments(accessToken!, profileId)
+        : await appointmentsService.listMyAppointments(accessToken!);
       return appointments.find((appointment) => appointment.id === appointmentId) ?? null;
     },
     enabled: Boolean(appointmentId && accessToken),

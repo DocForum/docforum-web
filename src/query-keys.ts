@@ -30,11 +30,9 @@ export const orderKeys = {
 export const appointmentKeys = {
   all: ['appointments'] as const,
   today: () => ['appointments', 'today'] as const,
-  /** The patient's own list: real `GET /appointments/mine`, scoped by the
-   *  server from the session — deliberately not profile-scoped here, because
-   *  this frontend has no patientProfileId to scope by (documented gap in
-   *  `services/appointments-service.ts`). */
-  mine: () => ['appointments', 'mine'] as const,
+  /** The patient's own list, scoped by the acting-for profile ID when available.
+   *  Falls back to session-scoped `GET /appointments/mine` when no profileId is given. */
+  mine: (profileId?: string) => ['appointments', 'mine', profileId] as const,
   /** Profile-scoped list, for when a list query takes a profile id (#2/#3). */
   list: (profileId: string) => ['appointments', 'list', profileId] as const,
   detail: (appointmentId: string) => ['appointments', 'detail', appointmentId] as const,

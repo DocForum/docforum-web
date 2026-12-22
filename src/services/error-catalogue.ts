@@ -190,6 +190,13 @@ const CATALOGUE: Record<string, Entry> = {
     defaultMessage: 'Your account cannot be deleted while orders or funded payments are still active.',
     action: 'none',
   },
+  GUARDIANSHIP_INACTIVE: {
+    messageId: 'errors.guardianshipInactive',
+    defaultMessage: 'Your guardianship period is inactive. Contact support to reactivate.',
+    action: 'contact_support',
+    actionMessageId: 'errors.actions.contactSupport',
+    defaultActionMessage: 'Contact support',
+  },
 
   // Consultation
   CONSULTATION_NOTE_SIGNED: {
@@ -217,6 +224,35 @@ const CATALOGUE: Record<string, Entry> = {
     messageId: 'errors.walletAlreadyLinked',
     defaultMessage: 'A wallet is already linked to this facility.',
     action: 'none',
+  },
+
+  // New codes (issue #500)
+  REQUEST_BODY: {
+    messageId: 'errors.requestBody',
+    defaultMessage: 'The request body is invalid or missing required fields.',
+    action: 'fix_input',
+    actionMessageId: 'errors.actions.reviewFields',
+    defaultActionMessage: 'Review fields',
+  },
+  FOLLOW_UP: {
+    messageId: 'errors.followUp',
+    defaultMessage: 'A follow‑up is required to complete this action.',
+    action: 'contact_support',
+    actionMessageId: 'errors.actions.contactSupport',
+    defaultActionMessage: 'Contact support',
+  },
+  ATTACHMENT_LINK: {
+    messageId: 'errors.attachmentLink',
+    defaultMessage: 'Could not generate an attachment link. Try again.',
+    action: 'retry',
+    actionMessageId: 'errors.actions.retry',
+    defaultActionMessage: 'Try again',
+  },
+  DUPLICATE_RECORD: {
+    messageId: 'errors.duplicateRecord',
+    defaultMessage: 'A record with that identifier already exists.',
+    action: 'none',
+    defaultActionMessage: 'Dismiss',
   },
 };
 

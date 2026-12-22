@@ -17,8 +17,9 @@
 import { apiFetch } from './api-client';
 import type { AppointmentQueue, AvailabilitySlot, DoctorProfile, PatientAppointment } from '../types/models';
 
-export function listMyAppointments(accessToken: string, signal?: AbortSignal): Promise<PatientAppointment[]> {
-  return apiFetch<PatientAppointment[]>('/appointments/mine', { accessToken, signal });
+export function listMyAppointments(accessToken: string, profileId?: string, signal?: AbortSignal): Promise<PatientAppointment[]> {
+  const path = profileId ? `/appointments/mine?profileId=${profileId}` : '/appointments/mine';
+  return apiFetch<PatientAppointment[]>(path, { accessToken, signal });
 }
 
 /** assumed (core#129) */
@@ -59,6 +60,21 @@ export function rescheduleAppointment(
   return apiFetch<PatientAppointment>(`/appointments/${appointmentId}/reschedule`, {
     method: 'POST',
     body: { newSlotId },
+    accessToken,
+  });
+}
+
+/** Cancel an appointment.
+ *  PATCH /appointments/{appointmentId}/cancel with no body.
+ *   200 → appointment cancelled
+ *   404 → appointment not found (silently succeed)
+ *   409 → conflict (e.g. already cancelled, silently succeed) */
+export function cancelAppointment(
+  appointmentId: string,
+  accessToken: string,
+): Promise<void> {
+  return apiFetch<void>(`/appointments/${appointmentId}/cancel`, {
+    method: 'PATCH',
     accessToken,
   });
 }

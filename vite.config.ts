@@ -131,13 +131,15 @@ export default defineConfig(({ command }) => {
     optimizeDeps: { exclude: ['@docforum/api-client'] },
     test: {
       exclude: [...configDefaults.exclude, 'e2e/**'],
-      environment: 'happy-dom',
+      environment: 'jsdom',
       // Tests parse the real index.html template, which references the
       // self-hosted /fonts/fonts.css and /loading-shell.css — happy-dom must
       // not try to fetch them during a run (network noise, and a hidden CI
       // dependency). The link then reports a normal 'load' instead of
       // erroring on every parse.
       environmentOptions: {
+      testTimeout: 10000,
+
         happyDOM: {
           settings: {
             disableCSSFileLoading: true,

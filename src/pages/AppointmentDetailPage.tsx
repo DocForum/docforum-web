@@ -6,10 +6,12 @@ import { QueuePanel } from '../features/appointments/components/QueuePanel';
 import { RescheduleDialog } from '../features/appointments/components/RescheduleDialog';
 import { rescheduleWindow } from '../features/appointments/cutoff';
 import { useAppointmentDetail, useClinician } from '../features/appointments/hooks/useAppointments';
+import { cancelAppointment } from '../services/appointments-service';
 import { formatSlotDate, formatSlotTime, isOnSlotDay } from '../features/appointments/slot';
 import { formatInstant, formatSlotDateTime } from '../features/appointments/slots';
 import { useSlowRequestHint } from '../hooks/useSlowRequestHint';
 import { ApiError } from '../services/api-client';
+import { useAuthStore } from '../store/auth-store';
 import type { AppointmentStatus, PatientAppointment } from '../types/models';
 import styles from './AppointmentDetailPage.module.css';
 
@@ -64,7 +66,10 @@ export function AppointmentDetailPage() {
   const detail = useAppointmentDetail(key);
   const appointment = detail.data ?? null;
   const clinician = useClinician(appointment?.doctorProfileId);
+  const accessToken = useAuthStore((state) => state.accessToken);
   const [showReschedule, setShowReschedule] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [isCancelling, setIsCancelling] = useState(false);
   const showColdStartHint = useSlowRequestHint(detail.isPending);
   const now = new Date();
 
@@ -74,6 +79,20 @@ export function AppointmentDetailPage() {
   useEffect(() => {
     setShowReschedule(false);
   }, [key]);
+
+  const handleCancel = async () => {
+    if (!accessToken || !appointment) return;
+    setCancelError(null);
+    setIsCancelling(true);
+    try {
+      await cancelAppointment(appointment.id, accessToken);
+      await detail.refetch();
+    } catch (err) {
+      setCancelError(err instanceof ApiError ? err.message : 'Failed to cancel appointment.');
+    } finally {
+      setIsCancelling(false);
+    }
+  };
 
   if (detail.isPending) {
     return (
@@ -193,14 +212,25 @@ export function AppointmentDetailPage() {
         )}
 
         <h2 className={styles.sectionTitle}>Actions</h2>
+        {cancelError && (
+          <p className="error" role="alert">
+            {cancelError}
+          </p>
+        )}
         {window.allowed ? (
           <div className={styles.actions}>
             <Button onClick={() => setShowReschedule(true)}>Reschedule</Button>
+            <Button onClick={handleCancel} loading={isCancelling} disabled={appointment.status !== 'scheduled'}>
+              Cancel
+            </Button>
           </div>
         ) : (
           <div className={styles.actions}>
             <Button disabled aria-describedby="reschedule-reason">
               Reschedule
+            </Button>
+            <Button onClick={handleCancel} loading={isCancelling} disabled={appointment.status !== 'scheduled'}>
+              Cancel
             </Button>
             <p id="reschedule-reason" role="status" className={styles.reason}>
               {window.blockedReason}
