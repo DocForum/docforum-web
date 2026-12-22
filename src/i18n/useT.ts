@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { cloneElement, isValidElement, type ReactNode } from 'react';
 import { createIntl, createIntlCache, useIntl } from 'react-intl';
 
 export type MessageValues = Record<string, string | number | boolean | Date | null | undefined>;
@@ -49,6 +49,20 @@ export function useT(): Translator {
  */
 export function useRichT(): RichTextTranslator {
   const intl = useIntl();
-  return (id, defaultMessage, tags, values): ReactNode =>
-    intl.formatMessage({ id, defaultMessage }, { ...values, ...tags }) as ReactNode;
+  return (id, defaultMessage, tags, values): ReactNode => {
+    // react-intl returns the formatted message as an array of chunks, so each
+    // element returned by a tag function needs a stable key to avoid React's
+    // "Each child in a list should have a unique key prop" warning.
+    let tagIndex = 0;
+    const keyedTags: RichTextTags = {};
+    for (const [name, renderTag] of Object.entries(tags)) {
+      keyedTags[name] = (chunks) => {
+        const element = renderTag(chunks);
+        const key = `${id}-${name}-${tagIndex}`;
+        tagIndex += 1;
+        return isValidElement(element) ? cloneElement(element, { key }) : element;
+      };
+    }
+    return intl.formatMessage({ id, defaultMessage }, { ...values, ...keyedTags }) as ReactNode;
+  };
 }
