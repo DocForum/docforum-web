@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { act } from 'react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { fireEvent, render, screen } from '../test/render';
@@ -62,10 +63,12 @@ describe('LanguageSwitcher language names (#454)', () => {
     }
   });
 
-  it('keeps the lang attribute in step when the locale changes', async () => {
+  it('keeps the lang attribute in step when the locale changes', () => {
     render(<LanguageSwitcher />);
 
-    await userEvent.selectOptions(switcher(), 'es');
+    act(() => {
+      useLocaleStore.getState().setPatientLocale('es');
+    });
 
     for (const value of SUPPORTED_LOCALES) {
       const option = screen.getByRole('option', { name: LOCALE_LABELS[value].native });
