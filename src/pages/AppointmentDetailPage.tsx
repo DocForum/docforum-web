@@ -13,6 +13,7 @@ import { formatSlotDate, formatSlotTime, isOnSlotDay } from '../features/appoint
 import { formatInstant, formatSlotDateTime } from '../features/appointments/slots';
 import { useSlowRequestHint } from '../hooks/useSlowRequestHint';
 import { ApiError } from '../services/api-client';
+import { paths } from '../routes/paths';
 import type { AppointmentStatus, PatientAppointment } from '../types/models';
 import styles from './AppointmentDetailPage.module.css';
 
@@ -134,7 +135,7 @@ export function AppointmentDetailPage() {
           title="We couldn't load your appointment."
           message={`${detail.error instanceof ApiError ? `${detail.error.message} ` : ''}Nothing about your appointment has changed — please try again.`}
           onRetry={() => void detail.refetch()}
-          fallback={{ label: 'All appointments', to: '/patient' }}
+          fallback={{ label: 'All appointments', to: paths.patient.root }}
         />
       </div>
     );
@@ -148,7 +149,7 @@ export function AppointmentDetailPage() {
           <EmptyState
             title="We couldn't find that appointment on your account."
             description="It may have been cancelled, or this link points at an appointment that isn't yours. Your appointment list is unchanged."
-            action={{ label: 'Back to your care summary', to: '/patient' }}
+            action={{ label: 'Back to your care summary', to: paths.patient.root }}
             size="page"
           />
         </div>
@@ -163,7 +164,7 @@ export function AppointmentDetailPage() {
   return (
     <div className={`container ${styles.page}`}>
       <div className={styles.header}>
-        <Link to="/patient">← All appointments</Link>
+        <Link to={paths.patient.root}>← All appointments</Link>
         <span className="statusPill" ref={statusRef} tabIndex={-1}>
           {STATUS_LABEL[appointment.status]}
         </span>
@@ -227,7 +228,7 @@ export function AppointmentDetailPage() {
         <h2 className={styles.sectionTitle}>Actions</h2>
         {appointment.status === 'scheduled' && !appointment.intake && (
           <p className={styles.detail}>
-            <Link to={`/patient/appointments/${appointment.id}/intake`}>Complete your intake</Link>
+            <Link to={paths.patient.intake(appointment.id)}>Complete your intake</Link>
             {' — '}answers save as you type in this tab.
           </p>
         )}
@@ -266,7 +267,7 @@ export function AppointmentDetailPage() {
       )}
 
       <p className={styles.back}>
-        <Link to="/patient">Back to your care summary</Link>
+        <Link to={paths.patient.root}>Back to your care summary</Link>
       </p>
     </div>
   );
