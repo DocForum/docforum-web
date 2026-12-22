@@ -15,17 +15,26 @@ import {
 import styles from './SessionsSection.module.css';
 import { paths } from '../../../routes/paths';
 import { formatInstant } from '../../../i18n/format';
+import { useT, type Translator } from '../../../i18n/useT';
 
 type PendingAction = { kind: 'one'; session: ActiveSession } | { kind: 'others' };
 
-function formatLastActive(iso: string): string {
+function formatLastActive(iso: string, t: Translator): string {
   const then = new Date(iso).getTime();
-  if (Number.isNaN(then)) return 'unknown';
+  if (Number.isNaN(then)) return t('sessions.lastActive.unknown', 'unknown');
   const minutes = Math.max(0, Math.round((Date.now() - then) / 60_000));
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1) return t('sessions.lastActive.justNow', 'just now');
+  if (minutes < 60) {
+    return t('sessions.lastActive.minutes', '{count, plural, one {# min ago} other {# min ago}}', {
+      count: minutes,
+    });
+  }
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
+  if (hours < 24) {
+    return t('sessions.lastActive.hours', '{count, plural, one {# h ago} other {# h ago}}', {
+      count: hours,
+    });
+  }
   return formatInstant(iso, { dateStyle: 'medium' });
 }
 
@@ -35,6 +44,7 @@ function formatLastActive(iso: string): string {
  * other one, and treats revoking the current session as a real sign-out.
  */
 export function SessionsSection() {
+  const t = useT();
   const { data: sessions, isLoading, isError, refetch, isFetching } = useSessions();
   const revokeSessionMutation = useRevokeSession();
   const revokeOthersMutation = useRevokeOtherSessions();
@@ -62,13 +72,19 @@ export function SessionsSection() {
           navigate(paths.login, { replace: true });
           return;
         }
-        setNotice(`Signed out ${pending.session.device}.`);
+        setNotice(
+          t('sessions.notice.signedOutDevice', 'Signed out {device}.', {
+            device: pending.session.device,
+          }),
+        );
       } else {
         const result = await revokeOthersMutation.mutateAsync();
         setNotice(
-          result.revokedCount === 1
-            ? 'Signed out 1 other session.'
-            : `Signed out ${result.revokedCount} other sessions.`,
+          t(
+            'sessions.notice.signedOutOthers',
+            'Signed out {count, plural, one {# other session} other {# other sessions}}.',
+            { count: result.revokedCount },
+          ),
         );
       }
       setPending(null);
@@ -80,7 +96,9 @@ export function SessionsSection() {
             list ? list.filter((session) => session.id !== pending.session.id) : list,
           );
         }
-        setNotice('That session was already signed out.');
+        setNotice(
+          t('sessions.notice.alreadySignedOut', 'That session was already signed out.'),
+        );
         setPending(null);
         void refetch();
         return;
@@ -89,7 +107,10 @@ export function SessionsSection() {
       setNotice(
         error instanceof Error
           ? error.message
-          : 'Could not sign that session out. Please try again.',
+          : t(
+              'sessions.notice.signOutError',
+              'Could not sign that session out. Please try again.',
+            ),
       );
     }
   }
@@ -99,11 +120,13 @@ export function SessionsSection() {
       <div className={styles.header}>
         <div>
           <h2 id="sessions-heading" className={styles.title}>
-            Active sessions
+            {t('sessions.title', 'Active sessions')}
           </h2>
           <p className={styles.description}>
-            Devices currently signed in to your account. Sign out anything you no longer use — for
-            example, a clinic kiosk you forgot to log out of.
+            {t(
+              'sessions.description',
+              'Devices currently signed in to your account. Sign out anything you no longer use — for example, a clinic kiosk you forgot to log out of.',
+            )}
           </p>
         </div>
       </div>
@@ -116,13 +139,13 @@ export function SessionsSection() {
 
       {isLoading ? (
         <p className={styles.loading} role="status">
-          <Spinner size={14} /> Loading your sessions…
+          <Spinner size={14} /> {t('sessions.loading', 'Loading your sessions…')}
         </p>
       ) : isError ? (
         <div className={styles.error} role="alert">
-          <p>We couldn’t load your sessions.</p>
+          <p>{t('sessions.loadError', 'We couldn’t load your sessions.')}</p>
           <Button variant="secondary" size="small" onClick={() => void refetch()} loading={isFetching}>
-            Try again
+            {t('sessions.tryAgain', 'Try again')}
           </Button>
         </div>
       ) : (
@@ -133,11 +156,19 @@ export function SessionsSection() {
                 <div className={styles.sessionDetails}>
                   <p className={styles.device}>
                     {session.device}
-                    {session.isCurrent && <span className={styles.currentBadge}>This device</span>}
+                    {session.isCurrent && (
+                      <span className={styles.currentBadge}>
+                        {t('sessions.thisDevice', 'This device')}
+                      </span>
+                    )}
                   </p>
                   <p className={styles.meta}>
-                    {session.approximateLocation ?? 'Location unavailable'} · Last active{' '}
-                    {formatLastActive(session.lastActiveAt)}
+                    {session.approximateLocation ??
+                      t('sessions.locationUnavailable', 'Location unavailable')}{' '}
+                    ·{' '}
+                    {t('sessions.lastActive', 'Last active {time}', {
+                      time: formatLastActive(session.lastActiveAt, t),
+                    })}
                   </p>
                 </div>
                 <Button
@@ -145,17 +176,21 @@ export function SessionsSection() {
                   size="small"
                   onClick={() => setPending({ kind: 'one', session })}
                 >
-                  {session.isCurrent ? 'Sign out this device' : 'Sign out'}
+                  {session.isCurrent
+                    ? t('sessions.signOutThisDevice', 'Sign out this device')
+                    : t('sessions.signOut', 'Sign out')}
                 </Button>
               </li>
             ))}
           </ul>
 
           {otherSessions.length === 0 ? (
-            <p className={styles.empty}>No other devices are signed in.</p>
+            <p className={styles.empty}>
+              {t('sessions.noOtherDevices', 'No other devices are signed in.')}
+            </p>
           ) : (
             <Button variant="danger" onClick={() => setPending({ kind: 'others' })}>
-              Sign out everywhere else
+              {t('sessions.signOutEverywhere', 'Sign out everywhere else')}
             </Button>
           )}
         </>
@@ -172,14 +207,22 @@ export function SessionsSection() {
             <h3 id="session-confirm-heading" className={styles.dialogTitle}>
               {pending.kind === 'one'
                 ? pending.session.isCurrent
-                  ? 'Sign out this device?'
-                  : `Sign out ${pending.session.device}?`
-                : 'Sign out all other devices?'}
+                  ? t('sessions.confirm.thisDeviceTitle', 'Sign out this device?')
+                  : t('sessions.confirm.deviceTitle', 'Sign out {device}?', {
+                      device: pending.session.device,
+                    })
+                : t('sessions.confirm.allOthersTitle', 'Sign out all other devices?')}
             </h3>
             <p className={styles.dialogBody}>
               {pending.kind === 'one' && pending.session.isCurrent
-                ? 'You will be logged out of DocForum on this device and will need to log in again.'
-                : 'That device will need to log in again. Your current session stays signed in.'}
+                ? t(
+                    'sessions.confirm.thisDeviceBody',
+                    'You will be logged out of DocForum on this device and will need to log in again.',
+                  )
+                : t(
+                    'sessions.confirm.otherDeviceBody',
+                    'That device will need to log in again. Your current session stays signed in.',
+                  )}
             </p>
             <div className={styles.dialogActions}>
               <Button
@@ -188,10 +231,10 @@ export function SessionsSection() {
                 disabled={isBusy}
                 autoFocus
               >
-                Cancel
+                {t('sessions.confirm.cancel', 'Cancel')}
               </Button>
               <Button variant="danger" onClick={() => void confirm()} loading={isBusy}>
-                Sign out
+                {t('sessions.confirm.signOut', 'Sign out')}
               </Button>
             </div>
           </div>

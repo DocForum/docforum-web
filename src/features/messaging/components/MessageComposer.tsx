@@ -9,6 +9,7 @@ import { formatBytes, MAX_ATTACHMENT_BYTES } from '../attachment-validation';
 import type { StagedAttachment } from '../hooks/useAttachmentUploader';
 import { useAttachmentUploader } from '../hooks/useAttachmentUploader';
 import { useSendMessage } from '../hooks/useMessageThread';
+import { useT } from '../../../i18n/useT';
 import styles from './MessageComposer.module.css';
 
 interface Props {
@@ -23,13 +24,14 @@ interface Props {
 const ACCEPT = 'image/jpeg,image/png,image/webp,application/pdf';
 
 export function MessageComposer({ threadId, disabled = false, onSent, onSend }: Props) {
+  const t = useT();
   // PHI draft: in memory only, keyed by thread, cleared on send or logout.
   const body = useMessageDraftStore((state) => state.drafts[threadId] ?? '');
   const setDraft = useMessageDraftStore((state) => state.setDraft);
   const clearDraft = useMessageDraftStore((state) => state.clearDraft);
   const [sending, setSending] = useState(false);
   const [deliveryError, setDeliveryError] = useState<string | null>(null);
-  const uploader = useAttachmentUploader(threadId);
+  const uploader = useAttachmentUploader(threadId, t);
   const sendMutation = useSendMessage(threadId);
   const attachInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
@@ -62,7 +64,9 @@ export function MessageComposer({ threadId, disabled = false, onSent, onSend }: 
         uploader.reset();
       } catch (error) {
         setDeliveryError(
-          error instanceof ApiError ? error.message : 'Could not send. Please try again.',
+          error instanceof ApiError
+            ? error.message
+            : t('messageComposer.sendError', 'Could not send. Please try again.'),
         );
       } finally {
         setSending(false);
@@ -90,7 +94,7 @@ export function MessageComposer({ threadId, disabled = false, onSent, onSend }: 
     (sendMutation.error instanceof ApiError
       ? sendMutation.error.message
       : sendMutation.error
-        ? 'Could not send. Please try again.'
+        ? t('messageComposer.sendError', 'Could not send. Please try again.')
         : null);
 
   return (
@@ -115,8 +119,8 @@ export function MessageComposer({ threadId, disabled = false, onSent, onSend }: 
         className={styles.textarea}
         value={body}
         onChange={(event) => setDraft(threadId, event.target.value)}
-        placeholder="Write a message…"
-        aria-label="Message"
+        placeholder={t('messageComposer.placeholder', 'Write a message…')}
+        aria-label={t('messageComposer.ariaLabel', 'Message')}
         rows={3}
         disabled={disabled}
       />
@@ -148,7 +152,7 @@ export function MessageComposer({ threadId, disabled = false, onSent, onSend }: 
           onClick={() => attachInput.current?.click()}
           disabled={disabled || uploader.isAtCapacity}
         >
-          Attach file
+          {t('messageComposer.attachFile', 'Attach file')}
         </Button>
         <Button
           type="button"
@@ -156,11 +160,15 @@ export function MessageComposer({ threadId, disabled = false, onSent, onSend }: 
           onClick={() => cameraInput.current?.click()}
           disabled={disabled || uploader.isAtCapacity}
         >
-          Take photo
+          {t('messageComposer.takePhoto', 'Take photo')}
         </Button>
-        <span className={styles.hint}>JPEG, PNG, WebP or PDF · up to {formatBytes(MAX_ATTACHMENT_BYTES)}</span>
+        <span className={styles.hint}>
+          {t('messageComposer.hint', 'JPEG, PNG, WebP or PDF · up to {size}', {
+            size: formatBytes(MAX_ATTACHMENT_BYTES),
+          })}
+        </span>
         <Button type="submit" loading={sendMutation.isPending || sending} disabled={!canSend}>
-          Send
+          {t('messageComposer.send', 'Send')}
         </Button>
       </div>
     </form>
@@ -178,6 +186,8 @@ function StagedRow({
   onRetry: () => void;
   onRemove: () => void;
 }) {
+  const t = useT();
+
   return (
     <li className={styles.stagedRow}>
       <div className={styles.stagedMain}>
@@ -187,8 +197,12 @@ function StagedRow({
             <div className={styles.progressBar} style={{ width: `${item.progress}%` }} />
           </div>
         )}
-        {item.status === 'done' && <span className={styles.stagedDone}>Uploaded</span>}
-        {item.status === 'cancelled' && <span className={styles.stagedError}>Cancelled</span>}
+        {item.status === 'done' && (
+          <span className={styles.stagedDone}>{t('messageComposer.uploaded', 'Uploaded')}</span>
+        )}
+        {item.status === 'cancelled' && (
+          <span className={styles.stagedError}>{t('messageComposer.cancelled', 'Cancelled')}</span>
+        )}
         {item.status === 'error' && (
           <span className={styles.stagedError} role="alert">
             {item.error}
@@ -199,16 +213,16 @@ function StagedRow({
       <div className={styles.stagedActions}>
         {item.status === 'uploading' && (
           <button type="button" className={styles.linkButton} onClick={onCancel}>
-            Cancel
+            {t('messageComposer.cancel', 'Cancel')}
           </button>
         )}
         {(item.status === 'error' || item.status === 'cancelled') && (
           <button type="button" className={styles.linkButton} onClick={onRetry}>
-            Retry
+            {t('messageComposer.retry', 'Retry')}
           </button>
         )}
         <button type="button" className={styles.linkButton} onClick={onRemove}>
-          Remove
+          {t('messageComposer.remove', 'Remove')}
         </button>
       </div>
     </li>

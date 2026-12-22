@@ -98,24 +98,24 @@ export function TurnaroundMetricsCard({ referrals, messages }: TurnaroundMetrics
             <span className={styles.statLabel}>{t('insights.referrals.distributionLabel', 'Turnaround distribution (accepted referrals)')}</span>
             <div className={styles.distributionBar} role="img" aria-label={t('insights.referrals.distributionAriaLabel', 'Referral turnaround distribution')}>
               <div
-                className={styles.distributionSegment}
-                style={{ width: `${refUnder24Pct}%`, background: 'var(--color-accent)' }}
+                className={`${styles.distributionSegment} ${styles.chart1}`}
+                style={{ width: `${refUnder24Pct}%` }}
                 title={t('insights.common.labelCount', '{label}: {count}', {
                   label: t('insights.common.under24h', 'Under 24 hours'),
                   count: formatNumber(referrals.breakdownUnder24h),
                 })}
               />
               <div
-                className={styles.distributionSegment}
-                style={{ width: `${ref24to48Pct}%`, background: '#b87b28' }}
+                className={`${styles.distributionSegment} ${styles.chart2}`}
+                style={{ width: `${ref24to48Pct}%` }}
                 title={t('insights.common.labelCount', '{label}: {count}', {
                   label: t('insights.common.from24to48h', '24 to 48 hours'),
                   count: formatNumber(referrals.breakdown24to48h),
                 })}
               />
               <div
-                className={styles.distributionSegment}
-                style={{ width: `${refOver48Pct}%`, background: '#8c5b00' }}
+                className={`${styles.distributionSegment} ${styles.chart3}`}
+                style={{ width: `${refOver48Pct}%` }}
                 title={t('insights.common.labelCount', '{label}: {count}', {
                   label: t('insights.common.over48h', 'Over 48 hours'),
                   count: formatNumber(referrals.breakdownOver48h),
@@ -124,21 +124,21 @@ export function TurnaroundMetricsCard({ referrals, messages }: TurnaroundMetrics
             </div>
             <div className={styles.chartLegend}>
               <div className={styles.legendItem}>
-                <span className={styles.legendColor} style={{ background: 'var(--color-accent)' }} />
+                <span className={`${styles.legendColor} ${styles.chart1}`} />
                 <span>{t('insights.common.labelWithCount', '{label} ({count})', {
                   label: t('insights.common.under24hShort', '<24h'),
                   count: formatNumber(referrals.breakdownUnder24h),
                 })}</span>
               </div>
               <div className={styles.legendItem}>
-                <span className={styles.legendColor} style={{ background: '#b87b28' }} />
+                <span className={`${styles.legendColor} ${styles.chart2}`} />
                 <span>{t('insights.common.labelWithCount', '{label} ({count})', {
                   label: t('insights.common.from24to48hShort', '24–48h'),
                   count: formatNumber(referrals.breakdown24to48h),
                 })}</span>
               </div>
               <div className={styles.legendItem}>
-                <span className={styles.legendColor} style={{ background: '#8c5b00' }} />
+                <span className={`${styles.legendColor} ${styles.chart3}`} />
                 <span>{t('insights.common.labelWithCount', '{label} ({count})', {
                   label: t('insights.common.over48hShort', '>48h'),
                   count: formatNumber(referrals.breakdownOver48h),
@@ -174,7 +174,7 @@ export function TurnaroundMetricsCard({ referrals, messages }: TurnaroundMetrics
                 <td className="num">{formatNumber(referrals.breakdownOver48h)}</td>
                 <td className="num">{formatPercent(refOver48Pct)}</td>
               </tr>
-              <tr style={{ fontWeight: 600 }}>
+              <tr className={styles.totalRow}>
                 <th scope="row">{t('insights.referrals.totalAccepted', 'Total Accepted')}</th>
                 <td className="num">{formatNumber(referrals.totalAccepted)}</td>
                 <td className="num">{formatPercent(100)}</td>
@@ -256,24 +256,24 @@ export function TurnaroundMetricsCard({ referrals, messages }: TurnaroundMetrics
             <span className={styles.statLabel}>{t('insights.messages.distributionLabel', 'Initial reply speed distribution')}</span>
             <div className={styles.distributionBar} role="img" aria-label={t('insights.messages.distributionAriaLabel', 'Message response speed distribution')}>
               <div
-                className={styles.distributionSegment}
-                style={{ width: `${msgWithin2hPct}%`, background: 'var(--color-accent)' }}
+                className={`${styles.distributionSegment} ${styles.chart1}`}
+                style={{ width: `${msgWithin2hPct}%` }}
                 title={t('insights.common.labelCount', '{label}: {count}', {
                   label: t('insights.common.within2h', 'Within 2 hours'),
                   count: formatNumber(messages.respondedWithin2hCount),
                 })}
               />
               <div
-                className={styles.distributionSegment}
-                style={{ width: `${msg2to24hPct}%`, background: '#b87b28' }}
+                className={`${styles.distributionSegment} ${styles.chart2}`}
+                style={{ width: `${msg2to24hPct}%` }}
                 title={t('insights.common.labelCount', '{label}: {count}', {
                   label: t('insights.common.from2to24h', '2 to 24 hours'),
                   count: formatNumber(messages.respondedWithin24hCount - messages.respondedWithin2hCount),
                 })}
               />
               <div
-                className={styles.distributionSegment}
-                style={{ width: `${msgOver24hPct}%`, background: 'var(--color-surface-hover)' }}
+                className={`${styles.distributionSegment} ${styles.segmentNeutral}`}
+                style={{ width: `${msgOver24hPct}%` }}
                 title={t('insights.common.labelCount', '{label}: {count}', {
                   label: t('insights.common.over24h', 'Over 24 hours'),
                   count: formatNumber(msgTotal - messages.respondedWithin24hCount),
@@ -282,21 +282,21 @@ export function TurnaroundMetricsCard({ referrals, messages }: TurnaroundMetrics
             </div>
             <div className={styles.chartLegend}>
               <div className={styles.legendItem}>
-                <span className={styles.legendColor} style={{ background: 'var(--color-accent)' }} />
+                <span className={`${styles.legendColor} ${styles.chart1}`} />
                 <span>{t('insights.common.labelWithCount', '{label} ({count})', {
                   label: t('insights.common.within2hShort', '<2h'),
                   count: formatNumber(messages.respondedWithin2hCount),
                 })}</span>
               </div>
               <div className={styles.legendItem}>
-                <span className={styles.legendColor} style={{ background: '#b87b28' }} />
+                <span className={`${styles.legendColor} ${styles.chart2}`} />
                 <span>{t('insights.common.labelWithCount', '{label} ({count})', {
                   label: t('insights.common.from2to24hShort', '2–24h'),
                   count: formatNumber(Math.max(0, messages.respondedWithin24hCount - messages.respondedWithin2hCount)),
                 })}</span>
               </div>
               <div className={styles.legendItem}>
-                <span className={styles.legendColor} style={{ background: 'var(--color-surface-hover)', border: '1px solid var(--color-border)' }} />
+                <span className={`${styles.legendColor} ${styles.legendNeutral}`} />
                 <span>{t('insights.common.labelWithCount', '{label} ({count})', {
                   label: t('insights.common.over24hShort', '>24h'),
                   count: formatNumber(Math.max(0, msgTotal - messages.respondedWithin24hCount)),
@@ -336,7 +336,7 @@ export function TurnaroundMetricsCard({ referrals, messages }: TurnaroundMetrics
                 </td>
                 <td className="num">{formatPercent(msgOver24hPct)}</td>
               </tr>
-              <tr style={{ fontWeight: 600 }}>
+              <tr className={styles.totalRow}>
                 <th scope="row">{t('insights.messages.totalThreads', 'Total Threads')}</th>
                 <td className="num">{formatNumber(messages.totalThreads)}</td>
                 <td className="num">{formatPercent(100)}</td>

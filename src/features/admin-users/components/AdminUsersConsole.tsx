@@ -4,35 +4,37 @@ import { Button } from '../../../components/Button';
 import { InlineError } from '../../../components/states/InlineError';
 import { Skeleton } from '../../../components/states/Skeleton';
 import type { AdminUser, AdminUserRoleFilter, AdminUserStatusFilter } from '../../../types/models';
+import { useT } from '../../../i18n/useT';
 import { useAdminUsers } from '../hooks/useAdminUsers';
-import { parseAdminUserQuery, toAdminUserSearch } from '../query';
+import { adminRoleLabel, adminUserStatusLabel, parseAdminUserQuery, toAdminUserSearch } from '../query';
 import { AdminInvitesPanel } from './AdminInvitesPanel';
 import { AdminUserDialog } from './AdminUserDialog';
 import styles from './AdminUsers.module.css';
-
-const ROLE_OPTIONS: { value: AdminUserRoleFilter; label: string }[] = [
-  { value: 'all', label: 'All roles' },
-  { value: 'patient', label: 'Patients' },
-  { value: 'doctor', label: 'Doctors' },
-  { value: 'facility', label: 'Facility staff' },
-  { value: 'admin', label: 'Admins' },
-];
-
-const STATUS_OPTIONS: { value: AdminUserStatusFilter; label: string }[] = [
-  { value: 'all', label: 'All statuses' },
-  { value: 'active', label: 'Active' },
-  { value: 'deactivated', label: 'Deactivated' },
-];
 
 /** Searchable, filterable, paginated user list with deactivate/reactivate
  * (issue #70). Search, role, status and page live in the URL so a refresh or a
  * shared link lands on the same view; invalid values are dropped and said so. */
 export function AdminUsersConsole() {
+  const t = useT();
   const [searchParams, setSearchParams] = useSearchParams();
   const { query, droppedInvalid } = parseAdminUserQuery(searchParams);
   const users = useAdminUsers(query);
   const [searchInput, setSearchInput] = useState(query.search);
   const [selected, setSelected] = useState<AdminUser | null>(null);
+
+  const roleOptions: { value: AdminUserRoleFilter; label: string }[] = [
+    { value: 'all', label: t('adminUsers.roleFilter.all', 'All roles') },
+    { value: 'patient', label: t('adminUsers.roleFilter.patient', 'Patients') },
+    { value: 'doctor', label: t('adminUsers.roleFilter.doctor', 'Doctors') },
+    { value: 'facility', label: t('adminUsers.roleFilter.facility', 'Facility staff') },
+    { value: 'admin', label: t('adminUsers.roleFilter.admin', 'Admins') },
+  ];
+
+  const statusOptions: { value: AdminUserStatusFilter; label: string }[] = [
+    { value: 'all', label: t('adminUsers.statusFilter.all', 'All statuses') },
+    { value: 'active', label: t('adminUsers.statusFilter.active', 'Active') },
+    { value: 'deactivated', label: t('adminUsers.statusFilter.deactivated', 'Deactivated') },
+  ];
 
   useEffect(() => {
     setSearchInput(query.search);
@@ -48,16 +50,19 @@ export function AdminUsersConsole() {
     <div className={styles.page}>
       {droppedInvalid && (
         <p className={styles.notice} role="status">
-          Some of the filters in the link weren&apos;t recognised, so they were ignored.
+          {t('adminUsers.invalidFilters', "Some of the filters in the link weren't recognised, so they were ignored.")}
         </p>
       )}
 
       <section className="card" aria-labelledby="admin-users-heading">
         <h1 id="admin-users-heading" className={styles.title}>
-          Users
+          {t('adminUsers.title', 'Users')}
         </h1>
         <p className={styles.muted}>
-          Find an account to deactivate or reactivate it. Lists show only the details needed to identify an account.
+          {t(
+            'adminUsers.subtitle',
+            'Find an account to deactivate or reactivate it. Lists show only the details needed to identify an account.',
+          )}
         </p>
 
         <form
@@ -70,7 +75,7 @@ export function AdminUsersConsole() {
         >
           <div className={styles.field}>
             <label htmlFor="user-search" className={styles.label}>
-              Search by email or name
+              {t('adminUsers.searchLabel', 'Search by email or name')}
             </label>
             <input
               id="user-search"
@@ -78,13 +83,13 @@ export function AdminUsersConsole() {
               className={styles.input}
               value={searchInput}
               onChange={(event) => setSearchInput(event.target.value)}
-              placeholder="name@example.org"
+              placeholder={t('adminUsers.searchPlaceholder', 'name@example.org')}
             />
           </div>
 
           <div className={styles.field}>
             <label htmlFor="user-role" className={styles.label}>
-              Role
+              {t('adminUsers.roleLabel', 'Role')}
             </label>
             <select
               id="user-role"
@@ -92,7 +97,7 @@ export function AdminUsersConsole() {
               value={query.role}
               onChange={(event) => update({ role: event.target.value as AdminUserRoleFilter, page: 1 })}
             >
-              {ROLE_OPTIONS.map((option) => (
+              {roleOptions.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
@@ -102,7 +107,7 @@ export function AdminUsersConsole() {
 
           <div className={styles.field}>
             <label htmlFor="user-status" className={styles.label}>
-              Status
+              {t('adminUsers.statusLabel', 'Status')}
             </label>
             <select
               id="user-status"
@@ -112,7 +117,7 @@ export function AdminUsersConsole() {
                 update({ status: event.target.value as AdminUserStatusFilter, page: 1 })
               }
             >
-              {STATUS_OPTIONS.map((option) => (
+              {statusOptions.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
@@ -121,7 +126,7 @@ export function AdminUsersConsole() {
           </div>
 
           <div className={styles.filterActions}>
-            <Button type="submit">Search</Button>
+            <Button type="submit">{t('adminUsers.search', 'Search')}</Button>
             <Button
               type="button"
               variant="secondary"
@@ -130,41 +135,44 @@ export function AdminUsersConsole() {
                 setSearchParams(new URLSearchParams());
               }}
             >
-              Clear
+              {t('adminUsers.clear', 'Clear')}
             </Button>
           </div>
         </form>
 
-        {users.isPending && <Skeleton lines={5} label="Loading users" />}
+        {users.isPending && <Skeleton lines={5} label={t('adminUsers.loading', 'Loading users')} />}
 
         {users.isError && (
           <InlineError
-            title="We couldn't load users"
-            message="Nothing has changed. Please try again."
+            title={t('adminUsers.errorTitle', "We couldn't load users")}
+            message={t('adminUsers.errorMessage', 'Nothing has changed. Please try again.')}
             onRetry={() => users.refetch()}
           />
         )}
 
         {users.data && users.data.items.length === 0 && (
-          <p className={styles.muted}>No accounts match those filters.</p>
+          <p className={styles.muted}>{t('adminUsers.empty', 'No accounts match those filters.')}</p>
         )}
 
         {users.data && users.data.items.length > 0 && (
           <>
             <table className={styles.table}>
               <caption className={styles.srOnly}>
-                Users matching the current filters, page {users.data.page} of {totalPages}
+                {t('adminUsers.caption', 'Users matching the current filters, page {page} of {totalPages}', {
+                  page: users.data.page,
+                  totalPages,
+                })}
               </caption>
               <thead>
                 <tr>
-                  <th scope="col">Name</th>
-                  <th scope="col">Email</th>
-                  <th scope="col">Role</th>
-                  <th scope="col">Status</th>
+                  <th scope="col">{t('adminUsers.col.name', 'Name')}</th>
+                  <th scope="col">{t('adminUsers.col.email', 'Email')}</th>
+                  <th scope="col">{t('adminUsers.col.role', 'Role')}</th>
+                  <th scope="col">{t('adminUsers.col.status', 'Status')}</th>
                   <th scope="col" className={styles.numeric}>
-                    Sessions
+                    {t('adminUsers.col.sessions', 'Sessions')}
                   </th>
-                  <th scope="col">Action</th>
+                  <th scope="col">{t('adminUsers.col.action', 'Action')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -172,16 +180,16 @@ export function AdminUsersConsole() {
                   <tr key={user.id}>
                     <th scope="row">{user.fullName}</th>
                     <td>{user.email}</td>
-                    <td className={styles.capitalise}>{user.role}</td>
+                    <td className={styles.capitalise}>{adminRoleLabel(user.role, t)}</td>
                     <td>
                       <span className={user.status === 'active' ? styles.statusActive : styles.statusOff}>
-                        {user.status === 'active' ? 'Active' : 'Deactivated'}
+                        {adminUserStatusLabel(user.status, t)}
                       </span>
                     </td>
                     <td className={styles.numeric}>{user.activeSessionCount}</td>
                     <td>
                       <Button variant="secondary" size="small" onClick={() => setSelected(user)}>
-                        Manage
+                        {t('adminUsers.manage', 'Manage')}
                       </Button>
                     </td>
                   </tr>
@@ -196,11 +204,14 @@ export function AdminUsersConsole() {
                 disabled={query.page <= 1}
                 onClick={() => update({ page: query.page - 1 })}
               >
-                Previous
+                {t('adminUsers.previous', 'Previous')}
               </Button>
               <span className={styles.muted}>
-                Page {users.data.page} of {totalPages} · {users.data.total}{' '}
-                {users.data.total === 1 ? 'account' : 'accounts'}
+                {t(
+                  'adminUsers.pagination',
+                  'Page {page} of {totalPages} · {total, plural, one {# account} other {# accounts}}',
+                  { page: users.data.page, totalPages, total: users.data.total },
+                )}
               </span>
               <Button
                 variant="secondary"
@@ -208,7 +219,7 @@ export function AdminUsersConsole() {
                 disabled={query.page >= totalPages}
                 onClick={() => update({ page: query.page + 1 })}
               >
-                Next
+                {t('adminUsers.next', 'Next')}
               </Button>
             </div>
           </>

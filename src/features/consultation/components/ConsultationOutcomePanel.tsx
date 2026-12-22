@@ -6,11 +6,14 @@ import { ApiError } from '../../../services/api-client';
 import { useAppointment } from '../../appointment/hooks/useAppointment';
 import type {
   ConsultationOutcome,
+  ConsultationOrderStatus,
   IssuedLabOrder,
   IssuedPrescription,
   ConsultationLabOrder,
   ConsultationPrescription,
   ConsultationReferral,
+  PaymentIntentStatus,
+  ReferralStatus,
 } from '../../../types/models';
 import {
   useConsultationForAppointment,
@@ -26,12 +29,64 @@ import { formatStroops } from '../../../services/payments-service';
 import { LabOrderForm, PrescriptionForm } from './OrderForms';
 import styles from './ConsultationOutcomePanel.module.css';
 import { formatInstant } from '../../../i18n/format';
+import { useT, type Translator } from '../../../i18n/useT';
 
-const OUTCOME_LABELS: Record<ConsultationOutcome, string> = {
-  resolved: 'Resolved',
-  referred: 'Referred',
-  follow_up_needed: 'Follow-up needed',
-};
+function outcomeLabels(t: Translator): Record<ConsultationOutcome, string> {
+  return {
+    resolved: t('consultation.outcome.resolved', 'Resolved'),
+    referred: t('consultation.outcome.referred', 'Referred'),
+    follow_up_needed: t('consultation.outcome.follow_up_needed', 'Follow-up needed'),
+  };
+}
+
+function orderStatusLabel(status: ConsultationOrderStatus, t: Translator): string {
+  switch (status) {
+    case 'issued':
+      return t('consultation.orderStatus.issued', 'Issued');
+    case 'partially_fulfilled':
+      return t('consultation.orderStatus.partiallyFulfilled', 'Partially fulfilled');
+    case 'fulfilled':
+      return t('consultation.orderStatus.fulfilled', 'Fulfilled');
+    case 'expired':
+      return t('consultation.orderStatus.expired', 'Expired');
+    case 'superseded':
+      return t('consultation.orderStatus.superseded', 'Superseded');
+  }
+}
+
+function paymentStatusLabel(status: PaymentIntentStatus, t: Translator): string {
+  switch (status) {
+    case 'created':
+      return t('consultation.paymentStatus.created', 'Created');
+    case 'awaiting_signature':
+      return t('consultation.paymentStatus.awaitingSignature', 'Awaiting signature');
+    case 'escrowed':
+      return t('consultation.paymentStatus.escrowed', 'Escrowed');
+    case 'released':
+      return t('consultation.paymentStatus.released', 'Released');
+    case 'refunded':
+      return t('consultation.paymentStatus.refunded', 'Refunded');
+    case 'failed':
+      return t('consultation.paymentStatus.failed', 'Failed');
+  }
+}
+
+function referralStatusLabel(status: ReferralStatus, t: Translator): string {
+  switch (status) {
+    case 'pending':
+      return t('consultation.referralStatus.pending', 'Pending');
+    case 'accepted':
+      return t('consultation.referralStatus.accepted', 'Accepted');
+    case 'declined':
+      return t('consultation.referralStatus.declined', 'Declined');
+    case 'completed':
+      return t('consultation.referralStatus.completed', 'Completed');
+    case 'expired':
+      return t('consultation.referralStatus.expired', 'Expired');
+    case 'cancelled':
+      return t('consultation.referralStatus.cancelled', 'Cancelled');
+  }
+}
 
 function formatDateTime(iso: string) {
   return formatInstant(iso, {
@@ -68,22 +123,33 @@ interface ReferralValidation {
 }
 
 /** Mirrors the server's atomic batch rules (issue #266) before any request. */
-function validateReferralTargets(targets: ReferralTargetDraft[]): ReferralValidation | null {
+function validateReferralTargets(
+  targets: ReferralTargetDraft[],
+  t: Translator,
+): ReferralValidation | null {
   if (targets.length === 0) {
-    return { message: 'Add at least one referral target.' };
+    return {
+      message: t('consultation.referrals.validation.noTargets', 'Add at least one referral target.'),
+    };
   }
 
   for (const target of targets) {
     if (!target.targetSpecialtyId && !target.targetDoctorId) {
       return {
-        message: 'Each referral target needs a specialty or a doctor.',
+        message: t(
+          'consultation.referrals.validation.targetRequired',
+          'Each referral target needs a specialty or a doctor.',
+        ),
         targetKey: target.key,
         field: 'specialty',
       };
     }
     if (!target.snapshotNotes.trim()) {
       return {
-        message: 'Snapshot notes are required for every referral target.',
+        message: t(
+          'consultation.referrals.validation.notesRequired',
+          'Snapshot notes are required for every referral target.',
+        ),
         targetKey: target.key,
         field: 'notes',
       };
@@ -96,26 +162,37 @@ function validateReferralTargets(targets: ReferralTargetDraft[]): ReferralValida
       : `specialty:${target.targetSpecialtyId}`,
   );
   if (new Set(keys).size !== keys.length) {
-    return { message: 'Remove duplicate referral targets.' };
+    return {
+      message: t('consultation.referrals.validation.duplicateTargets', 'Remove duplicate referral targets.'),
+    };
   }
 
   return null;
 }
 
-function referralErrorCopy(error: unknown): string {
+function referralErrorCopy(error: unknown, t: Translator): string {
   if (error instanceof ApiError) {
     if (error.status === 400 || error.code === 'REFERRAL_DUPLICATE_TARGET') {
-      return 'One or more targets are duplicated or invalid. Remove duplicate targets and try again.';
+      return t(
+        'consultation.referrals.error.duplicate',
+        'One or more targets are duplicated or invalid. Remove duplicate targets and try again.',
+      );
     }
     if (error.status === 422) {
       return error.code === 'REFERRAL_NO_ELIGIBLE_TARGET'
-        ? 'No eligible doctor could be found for one of these specialties. Choose a specific doctor or try again later.'
-        : 'One of these referrals breaks the routing rules. Check the specialty, doctor, and referral limits.';
+        ? t(
+            'consultation.referrals.error.noEligibleDoctor',
+            'No eligible doctor could be found for one of these specialties. Choose a specific doctor or try again later.',
+          )
+        : t(
+            'consultation.referrals.error.routingRules',
+            'One of these referrals breaks the routing rules. Check the specialty, doctor, and referral limits.',
+          );
     }
     if (error.message.trim()) return error.message;
   }
   if (error instanceof Error && error.message.trim()) return error.message;
-  return 'The referrals could not be created. Try again.';
+  return t('consultation.referrals.error.generic', 'The referrals could not be created. Try again.');
 }
 
 function ReferralTargetRow({
@@ -137,6 +214,7 @@ function ReferralTargetRow({
   onChange: (patch: Partial<ReferralTargetDraft>) => void;
   onRemove: () => void;
 }) {
+  const t = useT();
   const doctorsQuery = useReferralDoctors(target.targetSpecialtyId || null);
   const eligibleDoctors = (doctorsQuery.data ?? []).filter(
     (doctor) => doctor.verificationStatus === 'verified' && doctor.id !== currentDoctorId,
@@ -147,11 +225,15 @@ function ReferralTargetRow({
 
   return (
     <fieldset className={styles.fieldset}>
-      <legend className={styles.legend}>Referral target {index + 1}</legend>
+      <legend className={styles.legend}>
+        {t('consultation.referralTarget.legend', 'Referral target {number}', {
+          number: index + 1,
+        })}
+      </legend>
 
       <div className={styles.field}>
         <label htmlFor={`referral-${target.key}-specialty`} className={styles.label}>
-          Target specialty
+          {t('consultation.referralTarget.specialtyLabel', 'Target specialty')}
         </label>
         <select
           id={`referral-${target.key}-specialty`}
@@ -162,7 +244,9 @@ function ReferralTargetRow({
             onChange({ targetSpecialtyId: event.target.value, targetDoctorId: '' })
           }
         >
-          <option value="">Choose a specialty</option>
+          <option value="">
+            {t('consultation.referralTarget.specialtyPlaceholder', 'Choose a specialty')}
+          </option>
           {specialties.map((specialty) => (
             <option key={specialty.id} value={specialty.id}>
               {specialty.name}
@@ -170,14 +254,19 @@ function ReferralTargetRow({
           ))}
         </select>
         {specialties.length === 0 ? (
-          <p className={styles.hint}>No specialties are available to refer to yet.</p>
+          <p className={styles.hint}>
+            {t(
+              'consultation.referralTarget.noSpecialties',
+              'No specialties are available to refer to yet.',
+            )}
+          </p>
         ) : null}
       </div>
 
       {target.targetSpecialtyId ? (
         <div className={styles.field}>
           <label htmlFor={`referral-${target.key}-doctor`} className={styles.label}>
-            Optional doctor
+            {t('consultation.referralTarget.doctorLabel', 'Optional doctor')}
           </label>
           <select
             id={`referral-${target.key}-doctor`}
@@ -185,7 +274,9 @@ function ReferralTargetRow({
             value={target.targetDoctorId}
             onChange={(event) => onChange({ targetDoctorId: event.target.value })}
           >
-            <option value="">Any eligible doctor</option>
+            <option value="">
+              {t('consultation.referralTarget.doctorAny', 'Any eligible doctor')}
+            </option>
             {eligibleDoctors.map((doctor) => (
               <option key={doctor.id} value={doctor.id}>
                 {doctor.fullName}
@@ -194,8 +285,10 @@ function ReferralTargetRow({
           </select>
           {doctorsQuery.isError ? (
             <p className={styles.hint} role="status">
-              Couldn’t load doctors for this specialty. The referral can still be
-              sent to any eligible doctor.
+              {t(
+                'consultation.referralTarget.doctorsLoadError',
+                'Couldn’t load doctors for this specialty. The referral can still be sent to any eligible doctor.',
+              )}
             </p>
           ) : null}
         </div>
@@ -203,7 +296,7 @@ function ReferralTargetRow({
 
       <div className={styles.field}>
         <label htmlFor={`referral-${target.key}-notes`} className={styles.label}>
-          Snapshot notes
+          {t('consultation.referralTarget.notesLabel', 'Snapshot notes')}
         </label>
         <textarea
           id={`referral-${target.key}-notes`}
@@ -213,13 +306,18 @@ function ReferralTargetRow({
           onChange={(event) => onChange({ snapshotNotes: event.target.value })}
           rows={3}
           maxLength={20000}
-          placeholder="Why this patient is being referred (PHI — kept out of logs and analytics)"
+          placeholder={t(
+            'consultation.referralTarget.notesPlaceholder',
+            'Why this patient is being referred (PHI — kept out of logs and analytics)',
+          )}
         />
       </div>
 
       {canRemove ? (
         <Button type="button" variant="secondary" onClick={onRemove}>
-          Remove target {index + 1}
+          {t('consultation.referralTarget.remove', 'Remove target {number}', {
+            number: index + 1,
+          })}
         </Button>
       ) : null}
     </fieldset>
@@ -233,11 +331,19 @@ function IssuedOrders({
   issued: (IssuedPrescription | IssuedLabOrder)[];
   patientProfileId?: string;
 }) {
+  const t = useT();
   if (issued.length === 0) return null;
+
+  const urgencyLabel = (urgency: ConsultationLabOrder['urgency']) =>
+    urgency === 'urgent'
+      ? t('consultation.labOrder.urgency.urgent', 'Urgent')
+      : t('consultation.labOrder.urgency.routine', 'Routine');
 
   return (
     <section className={styles.issued} aria-labelledby="issued-orders-heading">
-      <h3 id="issued-orders-heading">Issued this session</h3>
+      <h3 id="issued-orders-heading">
+        {t('consultation.issued.title', 'Issued this session')}
+      </h3>
       <ul className={styles.issuedList}>
         {issued.map((order) => {
           const isPrescription = 'items' in order;
@@ -245,37 +351,57 @@ function IssuedOrders({
             <li key={order.id} className={styles.issuedCard} id={`issued-order-${order.id}`}>
               <div className={styles.issuedHeader}>
                 <p className={styles.issuedTitle}>
-                  {isPrescription ? 'Prescription' : 'Lab order'} ·{' '}
-                  {isPrescription
-                    ? order.items.map((item) => item.drugName).join(', ')
-                    : (order as ConsultationLabOrder).testType}
+                  {t('consultation.issued.titleLine', '{kind} · {detail}', {
+                    kind: isPrescription
+                      ? t('consultation.issued.kindPrescription', 'Prescription')
+                      : t('consultation.issued.kindLabOrder', 'Lab order'),
+                    detail: isPrescription
+                      ? order.items.map((item) => item.drugName).join(', ')
+                      : (order as ConsultationLabOrder).testType,
+                  })}
                 </p>
-                <span className={styles.statusPill}>{order.status}</span>
+                <span className={styles.statusPill}>
+                  {orderStatusLabel(order.status, t)}
+                </span>
               </div>
               <p className={styles.issuedMeta}>
-                Issued {formatDateTime(order.createdAt)} ·{' '}
-                {formatStroops(order.amountStroops, 'XLM')} · Payment intent{' '}
-                {order.paymentIntent.status}
+                {t(
+                  'consultation.issued.meta',
+                  'Issued {date} · {amount} · Payment intent {status}',
+                  {
+                    date: formatDateTime(order.createdAt),
+                    amount: formatStroops(order.amountStroops, 'XLM'),
+                    status: paymentStatusLabel(order.paymentIntent.status, t),
+                  },
+                )}
               </p>
 
               <details className={styles.details}>
-                <summary>View order details</summary>
+                <summary>{t('consultation.issued.viewDetails', 'View order details')}</summary>
                 <dl className={styles.detailList}>
-                  <dt>Order ID</dt>
+                  <dt>{t('consultation.issued.orderId', 'Order ID')}</dt>
                   <dd className={styles.mono}>{order.id}</dd>
-                  <dt>Facility</dt>
+                  <dt>{t('consultation.issued.facility', 'Facility')}</dt>
                   <dd className={styles.mono}>{order.facilityProfileId}</dd>
-                  <dt>Amount (stroops)</dt>
+                  <dt>{t('consultation.issued.amountStroops', 'Amount (stroops)')}</dt>
                   <dd className={styles.mono}>{order.amountStroops}</dd>
                   {isPrescription ? (
                     <>
-                      <dt>Medications</dt>
+                      <dt>{t('consultation.issued.medications', 'Medications')}</dt>
                       <dd>
                         <ol className={styles.itemList}>
                           {(order as ConsultationPrescription).items.map((item) => (
                             <li key={item.id}>
-                              {item.drugName} — {item.dosage}, {item.frequency}, for{' '}
-                              {item.duration}
+                              {t(
+                                'consultation.issued.medicationLine',
+                                '{name} — {dosage}, {frequency}, for {duration}',
+                                {
+                                  name: item.drugName,
+                                  dosage: item.dosage,
+                                  frequency: item.frequency,
+                                  duration: item.duration,
+                                },
+                              )}
                             </li>
                           ))}
                         </ol>
@@ -283,18 +409,23 @@ function IssuedOrders({
                     </>
                   ) : (
                     <>
-                      <dt>Urgency</dt>
-                      <dd>{(order as ConsultationLabOrder).urgency}</dd>
-                      <dt>Instructions</dt>
-                      <dd>{(order as ConsultationLabOrder).notes || 'None'}</dd>
+                      <dt>{t('consultation.issued.urgency', 'Urgency')}</dt>
+                      <dd>{urgencyLabel((order as ConsultationLabOrder).urgency)}</dd>
+                      <dt>{t('consultation.issued.instructions', 'Instructions')}</dt>
+                      <dd>
+                        {(order as ConsultationLabOrder).notes ||
+                          t('consultation.issued.none', 'None')}
+                      </dd>
                     </>
                   )}
                 </dl>
               </details>
 
               <p className={styles.issuedNote}>
-                Orders are append-only. To correct one, issue a superseding order
-                from this consultation — issued orders can’t be edited.
+                {t(
+                  'consultation.issued.appendOnlyNote',
+                  'Orders are append-only. To correct one, issue a superseding order from this consultation — issued orders can’t be edited.',
+                )}
               </p>
 
               {patientProfileId && (
@@ -302,7 +433,7 @@ function IssuedOrders({
                   className={styles.issuedLink}
                   to={`/doctor/patient-chart/${patientProfileId}`}
                 >
-                  Open this patient’s chart
+                  {t('consultation.issued.openChart', 'Open this patient’s chart')}
                 </Link>
               )}
             </li>
@@ -314,17 +445,26 @@ function IssuedOrders({
 }
 
 function CreatedReferrals({ referrals }: { referrals: ConsultationReferral[] }) {
+  const t = useT();
   if (referrals.length === 0) return null;
 
   return (
     <section className={styles.issued} aria-labelledby="referrals-created-heading">
-      <h3 id="referrals-created-heading">Referrals created</h3>
+      <h3 id="referrals-created-heading">
+        {t('consultation.createdReferrals.title', 'Referrals created')}
+      </h3>
       <ul className={styles.issuedList}>
         {referrals.map((referral) => (
           <li key={referral.id} className={styles.issuedCard}>
             <div className={styles.issuedHeader}>
-              <p className={styles.issuedTitle}>Referral to {referral.targetSpecialty}</p>
-              <span className={styles.statusPill}>{referral.status}</span>
+              <p className={styles.issuedTitle}>
+                {t('consultation.createdReferrals.titleLine', 'Referral to {specialty}', {
+                  specialty: referral.targetSpecialty,
+                })}
+              </p>
+              <span className={styles.statusPill}>
+                {referralStatusLabel(referral.status, t)}
+              </span>
             </div>
             {referral.reason ? <p className={styles.issuedMeta}>{referral.reason}</p> : null}
           </li>
@@ -346,6 +486,8 @@ interface ConsultationOutcomePanelProps {
  * prescriptions/lab orders are issued against the same consultation id.
  */
 export function ConsultationOutcomePanel({ appointmentId }: ConsultationOutcomePanelProps) {
+  const t = useT();
+  const labels = outcomeLabels(t);
   const consultationQuery = useConsultationForAppointment(appointmentId);
   const consultation = consultationQuery.data ?? null;
   const createConsultation = useCreateConsultation(appointmentId);
@@ -370,7 +512,7 @@ export function ConsultationOutcomePanel({ appointmentId }: ConsultationOutcomeP
   const isUnverified = verificationStatus != null && verificationStatus !== 'verified';
 
   const checkReferralTargets = () => {
-    const next = validateReferralTargets(targets);
+    const next = validateReferralTargets(targets, t);
     setValidation(next);
     return next === null;
   };
@@ -379,7 +521,7 @@ export function ConsultationOutcomePanel({ appointmentId }: ConsultationOutcomeP
   // and inline message clear as the problem is fixed.
   const updateTargets = (next: ReferralTargetDraft[]) => {
     setTargets(next);
-    if (validation) setValidation(validateReferralTargets(next));
+    if (validation) setValidation(validateReferralTargets(next, t));
   };
 
   // Error summary (#242): a failed close moves focus to the summary, whose
@@ -414,7 +556,7 @@ export function ConsultationOutcomePanel({ appointmentId }: ConsultationOutcomeP
       });
       setReferrals(created);
     } catch (error) {
-      setReferralError(referralErrorCopy(error));
+      setReferralError(referralErrorCopy(error, t));
     }
   };
 
@@ -450,10 +592,14 @@ export function ConsultationOutcomePanel({ appointmentId }: ConsultationOutcomeP
     <section className={styles.panel} aria-labelledby="consultation-outcome-heading">
       <header className={styles.header}>
         <div>
-          <h2 id="consultation-outcome-heading">Outcome and orders</h2>
+          <h2 id="consultation-outcome-heading">
+            {t('consultation.panel.title', 'Outcome and orders')}
+          </h2>
           <p className={styles.subtitle}>
-            Close the consultation once, then issue prescriptions, lab orders or
-            referrals against it.
+            {t(
+              'consultation.panel.subtitle',
+              'Close the consultation once, then issue prescriptions, lab orders or referrals against it.',
+            )}
           </p>
         </div>
       </header>
@@ -461,15 +607,20 @@ export function ConsultationOutcomePanel({ appointmentId }: ConsultationOutcomeP
       {isUnverified && (
         <div className={styles.notice} role="status">
           <p className={styles.noticeTitle}>
-            This profile is {verificationStatus === 'rejected' ? 'not verified' : 'still pending verification'}
+            {t(
+              'consultation.verification.noticeTitle',
+              'This profile is {status, select, rejected {not verified} other {still pending verification}}',
+              { status: verificationStatus === 'rejected' ? 'rejected' : 'pending' },
+            )}
           </p>
           <p>
-            docforum-core only lets verified doctors issue orders. You can close
-            the consultation, but prescriptions and lab orders will be rejected
-            until verification is complete.
+            {t(
+              'consultation.verification.body',
+              'docforum-core only lets verified doctors issue orders. You can close the consultation, but prescriptions and lab orders will be rejected until verification is complete.',
+            )}
           </p>
           <Link className={styles.alertLink} to="/doctor/verification">
-            Check verification status
+            {t('consultation.verification.checkStatus', 'Check verification status')}
           </Link>
         </div>
       )}
@@ -479,7 +630,7 @@ export function ConsultationOutcomePanel({ appointmentId }: ConsultationOutcomeP
           <ErrorSummary items={summaryItems} submitCount={submitCount} />
           <div className={styles.field}>
             <label htmlFor="consultation-outcome" className={styles.label}>
-              Consultation outcome
+              {t('consultation.form.outcomeLabel', 'Consultation outcome')}
             </label>
             <select
               id="consultation-outcome"
@@ -490,7 +641,7 @@ export function ConsultationOutcomePanel({ appointmentId }: ConsultationOutcomeP
                 setValidation(null);
               }}
             >
-              {Object.entries(OUTCOME_LABELS).map(([value, label]) => (
+              {Object.entries(labels).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
                 </option>
@@ -500,7 +651,7 @@ export function ConsultationOutcomePanel({ appointmentId }: ConsultationOutcomeP
 
           <div className={styles.field}>
             <label htmlFor="consultation-notes" className={styles.label}>
-              Outcome notes (clinical, stored encrypted)
+              {t('consultation.form.notesLabel', 'Outcome notes (clinical, stored encrypted)')}
             </label>
             <textarea
               id="consultation-notes"
@@ -509,15 +660,20 @@ export function ConsultationOutcomePanel({ appointmentId }: ConsultationOutcomeP
               onChange={(event) => setNotes(event.target.value)}
               rows={4}
               maxLength={20000}
-              placeholder="Optional summary of the visit (PHI — kept out of logs and analytics)"
+              placeholder={t(
+                'consultation.form.notesPlaceholder',
+                'Optional summary of the visit (PHI — kept out of logs and analytics)',
+              )}
             />
           </div>
 
           {outcome === 'referred' ? (
             <div>
               <p className={styles.hint}>
-                One batch creates every referral atomically. Choose a specialty,
-                optionally a specific doctor, and add snapshot notes for each target.
+                {t(
+                  'consultation.referrals.batchHint',
+                  'One batch creates every referral atomically. Choose a specialty, optionally a specific doctor, and add snapshot notes for each target.',
+                )}
               </p>
               {targets.map((target, index) => (
                 <ReferralTargetRow
@@ -545,7 +701,7 @@ export function ConsultationOutcomePanel({ appointmentId }: ConsultationOutcomeP
                 variant="secondary"
                 onClick={() => setTargets((current) => [...current, newReferralTarget()])}
               >
-                Add referral target
+                {t('consultation.referrals.addTarget', 'Add referral target')}
               </Button>
             </div>
           ) : null}
@@ -560,34 +716,40 @@ export function ConsultationOutcomePanel({ appointmentId }: ConsultationOutcomeP
             <p className={styles.error} role="alert">
               {createConsultation.error instanceof Error
                 ? createConsultation.error.message
-                : 'The consultation could not be closed.'}
+                : t('consultation.closeError', 'The consultation could not be closed.')}
             </p>
           )}
           {conflict && (
             <p className={styles.error} role="alert">
-              This visit already has a consultation — it can only be closed once.
-              Ask an admin to check the record if you need to correct the outcome.
+              {t(
+                'consultation.conflict',
+                'This visit already has a consultation — it can only be closed once. Ask an admin to check the record if you need to correct the outcome.',
+              )}
             </p>
           )}
 
           <Button type="submit" loading={createConsultation.isPending}>
-            Close consultation
+            {t('consultation.close', 'Close consultation')}
           </Button>
         </form>
       ) : (
         <>
           <div className={styles.closedSummary}>
             <p>
-              <strong>Consultation closed</strong> · {OUTCOME_LABELS[consultation.outcome ?? 'resolved']}{' '}
-              · {formatDateTime(consultation.createdAt)}
+              <strong>{t('consultation.closed', 'Consultation closed')}</strong> ·{' '}
+              {labels[consultation.outcome ?? 'resolved']} · {formatDateTime(consultation.createdAt)}
             </p>
-            <p className={styles.mono}>Consultation ID {consultation.id}</p>
+            <p className={styles.mono}>
+              {t('consultation.id', 'Consultation ID {id}', { id: consultation.id })}
+            </p>
           </div>
 
           {outcome === 'referred' && referrals.length === 0 ? (
             <div className={styles.alert} role={referralError ? 'alert' : 'status'}>
               <p className={styles.alertTitle}>
-                {referralError ? 'Referrals not created' : 'Creating referrals…'}
+                {referralError
+                  ? t('consultation.referrals.notCreated', 'Referrals not created')
+                  : t('consultation.referrals.creating', 'Creating referrals…')}
               </p>
               {referralError ? (
                 <>
@@ -598,7 +760,7 @@ export function ConsultationOutcomePanel({ appointmentId }: ConsultationOutcomeP
                     loading={createReferral.isPending}
                     onClick={() => void submitReferrals(consultation.id)}
                   >
-                    Retry referrals
+                    {t('consultation.referrals.retry', 'Retry referrals')}
                   </Button>
                 </>
               ) : null}
@@ -607,7 +769,11 @@ export function ConsultationOutcomePanel({ appointmentId }: ConsultationOutcomeP
 
           <CreatedReferrals referrals={referrals} />
 
-          <div className={styles.tabs} role="tablist" aria-label="Order type">
+          <div
+            className={styles.tabs}
+            role="tablist"
+            aria-label={t('consultation.tabs.label', 'Order type')}
+          >
             <button
               type="button"
               role="tab"
@@ -615,7 +781,7 @@ export function ConsultationOutcomePanel({ appointmentId }: ConsultationOutcomeP
               className={tab === 'prescription' ? styles.tabActive : styles.tab}
               onClick={() => setTab('prescription')}
             >
-              Prescription
+              {t('consultation.tabs.prescription', 'Prescription')}
             </button>
             <button
               type="button"
@@ -624,7 +790,7 @@ export function ConsultationOutcomePanel({ appointmentId }: ConsultationOutcomeP
               className={tab === 'lab_order' ? styles.tabActive : styles.tab}
               onClick={() => setTab('lab_order')}
             >
-              Lab order
+              {t('consultation.tabs.labOrder', 'Lab order')}
             </button>
           </div>
 

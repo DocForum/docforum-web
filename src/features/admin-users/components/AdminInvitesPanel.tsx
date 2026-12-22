@@ -6,11 +6,13 @@ import { ApiError } from '../../../services/api-client';
 import { useAdminInvites, useRevokeAdminInvite, useSendAdminInvite } from '../hooks/useAdminUsers';
 import styles from './AdminUsers.module.css';
 import { formatInstant } from '../../../i18n/format';
+import { useT } from '../../../i18n/useT';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Pending admin invites (issue #70): send, list and revoke. */
 export function AdminInvitesPanel() {
+  const t = useT();
   const fieldId = useId();
   const invites = useAdminInvites();
   const send = useSendAdminInvite();
@@ -24,7 +26,7 @@ export function AdminInvitesPanel() {
     if (send.isPending) return;
     const value = email.trim().toLowerCase();
     if (!EMAIL_PATTERN.test(value)) {
-      setFormError('Enter a valid email address, for example name@example.org.');
+      setFormError(t('adminInvites.error.invalidEmail', 'Enter a valid email address, for example name@example.org.'));
       return;
     }
     setFormError(null);
@@ -35,8 +37,8 @@ export function AdminInvitesPanel() {
         onError: (error) => {
           setFormError(
             error instanceof ApiError && error.status === 409
-              ? 'An invite is already pending for that address.'
-              : "We couldn't send that invite. Nothing was sent — please try again.",
+              ? t('adminInvites.error.alreadyPending', 'An invite is already pending for that address.')
+              : t('adminInvites.error.send', "We couldn't send that invite. Nothing was sent — please try again."),
           );
         },
       },
@@ -45,14 +47,17 @@ export function AdminInvitesPanel() {
 
   return (
     <section className="card" aria-labelledby="admin-invites-heading">
-      <h2 id="admin-invites-heading">Invite an admin</h2>
+      <h2 id="admin-invites-heading">{t('adminInvites.title', 'Invite an admin')}</h2>
       <p className={styles.muted}>
-        Invited people set their own password from the email link. Only admins can invite other admins.
+        {t(
+          'adminInvites.subtitle',
+          'Invited people set their own password from the email link. Only admins can invite other admins.',
+        )}
       </p>
 
       <form className={styles.inviteForm} onSubmit={handleSubmit} noValidate>
         <label htmlFor={fieldId} className={styles.label}>
-          Email address
+          {t('adminInvites.emailLabel', 'Email address')}
         </label>
         <div className={styles.inviteRow}>
           <input
@@ -66,11 +71,11 @@ export function AdminInvitesPanel() {
             }}
             aria-invalid={Boolean(formError)}
             aria-describedby={formError ? `${fieldId}-error` : undefined}
-            placeholder="name@example.org"
+            placeholder={t('adminInvites.emailPlaceholder', 'name@example.org')}
             autoComplete="email"
           />
           <Button type="submit" loading={send.isPending}>
-            Send invite
+            {t('adminInvites.send', 'Send invite')}
           </Button>
         </div>
         {formError && (
@@ -80,26 +85,29 @@ export function AdminInvitesPanel() {
         )}
       </form>
 
-      {invites.isPending && <Skeleton lines={2} label="Loading pending invites" />}
+      {invites.isPending && <Skeleton lines={2} label={t('adminInvites.loading', 'Loading pending invites')} />}
       {invites.isError && (
         <InlineError
-          title="Couldn't load pending invites"
-          message="The list of invitations didn't load. Sending a new invite still works."
+          title={t('adminInvites.error.loadTitle', "Couldn't load pending invites")}
+          message={t(
+            'adminInvites.error.loadMessage',
+            "The list of invitations didn't load. Sending a new invite still works.",
+          )}
           onRetry={() => invites.refetch()}
         />
       )}
       {invites.data && invites.data.length === 0 && (
-        <p className={styles.muted}>No admin invitations are pending.</p>
+        <p className={styles.muted}>{t('adminInvites.empty', 'No admin invitations are pending.')}</p>
       )}
       {invites.data && invites.data.length > 0 && (
         <table className={styles.table}>
-          <caption className={styles.srOnly}>Pending admin invitations</caption>
+          <caption className={styles.srOnly}>{t('adminInvites.tableCaption', 'Pending admin invitations')}</caption>
           <thead>
             <tr>
-              <th scope="col">Email</th>
-              <th scope="col">Invited</th>
-              <th scope="col">Expires</th>
-              <th scope="col">Action</th>
+              <th scope="col">{t('adminInvites.col.email', 'Email')}</th>
+              <th scope="col">{t('adminInvites.col.invited', 'Invited')}</th>
+              <th scope="col">{t('adminInvites.col.expires', 'Expires')}</th>
+              <th scope="col">{t('adminInvites.col.action', 'Action')}</th>
             </tr>
           </thead>
           <tbody>
@@ -119,15 +127,15 @@ export function AdminInvitesPanel() {
                           revoke.mutate(invite.id, { onSettled: () => setConfirmRevokeId(null) })
                         }
                       >
-                        Confirm revoke
+                        {t('adminInvites.confirmRevoke', 'Confirm revoke')}
                       </Button>
                       <Button variant="secondary" size="small" onClick={() => setConfirmRevokeId(null)}>
-                        Keep
+                        {t('adminInvites.keep', 'Keep')}
                       </Button>
                     </span>
                   ) : (
                     <Button variant="secondary" size="small" onClick={() => setConfirmRevokeId(invite.id)}>
-                      Revoke
+                      {t('adminInvites.revoke', 'Revoke')}
                     </Button>
                   )}
                 </td>
@@ -139,7 +147,10 @@ export function AdminInvitesPanel() {
 
       {revoke.isError && (
         <p className={styles.error} role="alert">
-          We couldn&apos;t revoke that invite. It may already have been used — the list will refresh.
+          {t(
+            'adminInvites.error.revoke',
+            "We couldn't revoke that invite. It may already have been used — the list will refresh.",
+          )}
         </p>
       )}
     </section>

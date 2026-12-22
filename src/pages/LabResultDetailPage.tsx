@@ -4,26 +4,29 @@ import { Button } from '../components/Button';
 import { ResultFlagBadge } from '../features/results/lab/components/ResultFlagBadge';
 import { LabResultViewer } from '../features/results/lab/components/LabResultViewer';
 import {
-  FLAG_EXPLANATION,
-  STATUS_LABEL,
   acknowledgementCopy,
   canViewFile,
+  flagExplanation,
+  statusLabel,
+  valueFlagLabel,
 } from '../features/results/lab/flags';
 import { useLabResult } from '../features/results/lab/hooks/useLabResults';
 import { ApiError } from '../services/api-client';
 import styles from '../features/results/lab/components/LabResults.module.css';
 import { formatInstant } from '../i18n/format';
+import { useT, type Translator } from '../i18n/useT';
 
-function formatDate(iso: string | null | undefined): string {
-  if (!iso) return 'Date unavailable';
+function formatDate(iso: string | null | undefined, t: Translator): string {
+  if (!iso) return t('labResults.dateUnavailable', 'Date unavailable');
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return 'Date unavailable';
+  if (Number.isNaN(date.getTime())) return t('labResults.dateUnavailable', 'Date unavailable');
   return formatInstant(date, { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
 /** Lab result detail (issue #24): summary, doctor-notified reassurance for
  * flagged values, an accessible values table, and a lazy in-app viewer. */
 export function LabResultDetailPage() {
+  const t = useT();
   const { resultId } = useParams<{ resultId: string }>();
   const query = useLabResult(resultId ?? '');
 
@@ -32,7 +35,7 @@ export function LabResultDetailPage() {
       <div className="container">
         <div className="card" aria-busy="true">
           <p>
-            <Spinner size={16} /> Loading your result…
+            <Spinner size={16} /> {t('labResultDetail.loading', 'Loading your result…')}
           </p>
         </div>
       </div>
@@ -45,16 +48,28 @@ export function LabResultDetailPage() {
       <div className="container">
         <div className="card" role="alert">
           <h1 className={styles.title}>
-            {notFound ? "We couldn't find that result" : "We couldn't load that result"}
+            {notFound
+              ? t('labResultDetail.notFoundTitle', "We couldn't find that result")
+              : t('labResultDetail.loadErrorTitle', "We couldn't load that result")}
           </h1>
           <p>
             {notFound
-              ? 'It may have been removed, or this link points at a result that is not on your account.'
-              : 'Nothing has changed — your result is still safe. Please try again.'}
+              ? t(
+                  'labResultDetail.notFoundBody',
+                  'It may have been removed, or this link points at a result that is not on your account.',
+                )
+              : t(
+                  'labResultDetail.loadErrorBody',
+                  'Nothing has changed — your result is still safe. Please try again.',
+                )}
           </p>
           <div className={styles.viewerButtons}>
-            {!notFound && <Button onClick={() => query.refetch()}>Try again</Button>}
-            <Link to="/patient/results">All lab results</Link>
+            {!notFound && (
+              <Button onClick={() => query.refetch()}>
+                {t('labResultDetail.tryAgain', 'Try again')}
+              </Button>
+            )}
+            <Link to="/patient/results">{t('labResultDetail.allResults', 'All lab results')}</Link>
           </div>
         </div>
       </div>
@@ -66,39 +81,46 @@ export function LabResultDetailPage() {
     return (
       <div className="container">
         <div className="card">
-          <h1 className={styles.title}>Lab result</h1>
-          <p>We couldn&apos;t find that result on your account.</p>
-          <Link to="/patient/results">All lab results</Link>
+          <h1 className={styles.title}>{t('labResultDetail.title', 'Lab result')}</h1>
+          <p>
+            {t('labResultDetail.missingBody', "We couldn't find that result on your account.")}
+          </p>
+          <Link to="/patient/results">{t('labResultDetail.allResults', 'All lab results')}</Link>
         </div>
       </div>
     );
   }
 
-  const nextStep = acknowledgementCopy(result.acknowledgement, result.flag);
+  const nextStep = acknowledgementCopy(result.acknowledgement, result.flag, t);
   const viewable = canViewFile(result.status) && result.file;
 
   return (
     <div className={`container ${styles.page}`}>
       <div className={styles.header}>
-        <Link to="/patient/results">← All lab results</Link>
+        <Link to="/patient/results">{t('labResultDetail.back', '← All lab results')}</Link>
         <div className={styles.itemHead}>
           <h1 className={styles.title}>{result.testName}</h1>
           <ResultFlagBadge flag={result.flag} />
         </div>
         <p className={styles.muted}>
-          {result.facilityName} · Resulted {formatDate(result.resultedAt)}
-          {result.doctorName ? ` · Ordered by ${result.doctorName}` : ''}
+          {result.facilityName} ·{' '}
+          {t('labResultDetail.resulted', 'Resulted {date}', {
+            date: formatDate(result.resultedAt, t),
+          })}
+          {result.doctorName && (
+            <> · {t('labResultDetail.orderedBy', 'Ordered by {doctor}', { doctor: result.doctorName })}</>
+          )}
         </p>
       </div>
 
       <div className="card">
         <dl className={styles.details}>
-          <dt>Status</dt>
-          <dd>{STATUS_LABEL[result.status]}</dd>
-          <dt>Summary</dt>
+          <dt>{t('labResultDetail.status', 'Status')}</dt>
+          <dd>{statusLabel(result.status, t)}</dd>
+          <dt>{t('labResultDetail.summary', 'Summary')}</dt>
           <dd>{result.summary}</dd>
-          <dt>What this means</dt>
-          <dd>{FLAG_EXPLANATION[result.flag]}</dd>
+          <dt>{t('labResultDetail.whatThisMeans', 'What this means')}</dt>
+          <dd>{flagExplanation(result.flag, t)}</dd>
         </dl>
 
         {nextStep && (
@@ -110,15 +132,19 @@ export function LabResultDetailPage() {
 
         {result.status === 'held' && (
           <p className={styles.heldNote}>
-            This result is held until your doctor reviews it. That is a routine safety step for some results — it
-            does not mean something is wrong. The report will appear here once it is released.
+            {t(
+              'labResultDetail.heldNote',
+              'This result is held until your doctor reviews it. That is a routine safety step for some results — it does not mean something is wrong. The report will appear here once it is released.',
+            )}
           </p>
         )}
 
         {result.status === 'pending' && (
           <p className={styles.heldNote}>
-            The lab has not released this result yet. You will see it here as soon as it is ready — there is
-            nothing you need to do.
+            {t(
+              'labResultDetail.pendingNote',
+              'The lab has not released this result yet. You will see it here as soon as it is ready — there is nothing you need to do.',
+            )}
           </p>
         )}
 
@@ -126,40 +152,40 @@ export function LabResultDetailPage() {
             stay hidden, even if the API sent them. */}
         {result.values.length > 0 && canViewFile(result.status) && (
           <div className={styles.tableScroll}>
-          <table className={styles.values}>
-            <caption>Measured values</caption>
-            <thead>
-              <tr>
-                <th scope="col">Test</th>
-                <th scope="col" className={styles.numeric}>
-                  Result
-                </th>
-                <th scope="col">Unit</th>
-                <th scope="col">Reference range</th>
-                <th scope="col">Flag</th>
-              </tr>
-            </thead>
-            <tbody>
-              {result.values.map((value) => (
-                <tr
-                  key={`${value.name}-${value.value}`}
-                  className={
-                    value.flag === 'critical'
-                      ? styles.rowCritical
-                      : value.flag === 'abnormal'
-                        ? styles.rowFlagged
-                        : undefined
-                  }
-                >
-                  <th scope="row">{value.name}</th>
-                  <td className={styles.numeric}>{value.value}</td>
-                  <td>{value.unit ?? '—'}</td>
-                  <td>{value.referenceRange ?? '—'}</td>
-                  <td>{value.flag === 'normal' ? 'In range' : value.flag === 'abnormal' ? 'Outside range' : 'Needs attention'}</td>
+            <table className={styles.values}>
+              <caption>{t('labResultDetail.valuesCaption', 'Measured values')}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{t('labResultDetail.colTest', 'Test')}</th>
+                  <th scope="col" className={styles.numeric}>
+                    {t('labResultDetail.colResult', 'Result')}
+                  </th>
+                  <th scope="col">{t('labResultDetail.colUnit', 'Unit')}</th>
+                  <th scope="col">{t('labResultDetail.colReferenceRange', 'Reference range')}</th>
+                  <th scope="col">{t('labResultDetail.colFlag', 'Flag')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {result.values.map((value) => (
+                  <tr
+                    key={`${value.name}-${value.value}`}
+                    className={
+                      value.flag === 'critical'
+                        ? styles.rowCritical
+                        : value.flag === 'abnormal'
+                          ? styles.rowFlagged
+                          : undefined
+                    }
+                  >
+                    <th scope="row">{value.name}</th>
+                    <td className={styles.numeric}>{value.value}</td>
+                    <td>{value.unit ?? '—'}</td>
+                    <td>{value.referenceRange ?? '—'}</td>
+                    <td>{valueFlagLabel(value.flag, t)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
 

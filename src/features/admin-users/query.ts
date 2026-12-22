@@ -1,10 +1,14 @@
 // URL/filter helpers for admin user management (issue #70) — pure so the URL
 // contract and the last-admin rule are testable without a DOM.
+import { englishTranslator } from '../../i18n/englishTranslator';
+import type { Translate } from '../../i18n/useT';
 import { ApiError } from '../../services/api-client';
 import type {
   AdminUserQuery,
   AdminUserRoleFilter,
+  AdminUserStatus,
   AdminUserStatusFilter,
+  Role,
 } from '../../types/models';
 
 export const ADMIN_USERS_PAGE_SIZE = 10;
@@ -47,14 +51,43 @@ export function toAdminUserSearch(query: AdminUserQuery): URLSearchParams {
   return params;
 }
 
+export function adminRoleLabel(role: Role, t: Translate = englishTranslator): string {
+  switch (role) {
+    case 'patient':
+      return t('adminUsers.roleValue.patient', 'Patient');
+    case 'doctor':
+      return t('adminUsers.roleValue.doctor', 'Doctor');
+    case 'facility':
+      return t('adminUsers.roleValue.facility', 'Facility staff');
+    case 'admin':
+      return t('adminUsers.roleValue.admin', 'Admin');
+    default:
+      return role;
+  }
+}
+
+export function adminUserStatusLabel(status: AdminUserStatus, t: Translate = englishTranslator): string {
+  return status === 'active'
+    ? t('adminUsers.status.active', 'Active')
+    : t('adminUsers.status.deactivated', 'Deactivated');
+}
+
 /** 10–500 characters, whitespace collapsed; returns the reason or an error. */
-export function validateDeactivationReason(raw: string): { reason: string } | { error: string } {
+export function validateDeactivationReason(
+  raw: string,
+  t: Translate = englishTranslator,
+): { reason: string } | { error: string } {
   const reason = raw.replace(/\s+/g, ' ').trim();
   if (reason.length < 10) {
-    return { error: 'Write at least 10 characters explaining why this account is being deactivated.' };
+    return {
+      error: t(
+        'adminUsers.validation.tooShort',
+        'Write at least 10 characters explaining why this account is being deactivated.',
+      ),
+    };
   }
   if (reason.length > 500) {
-    return { error: 'Keep the reason to 500 characters or fewer.' };
+    return { error: t('adminUsers.validation.tooLong', 'Keep the reason to 500 characters or fewer.') };
   }
   return { reason };
 }
