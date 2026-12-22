@@ -7,6 +7,8 @@ const ROADMAP_URL = 'https://github.com/DocForum/docforum-web/blob/main/ROADMAP.
 const strong: RichTextTag = (chunks) => <strong>{chunks}</strong>;
 const linkTo = (to: string): RichTextTag => (chunks) => <Link to={to}>{chunks}</Link>;
 const externalLink = (href: string): RichTextTag => (chunks) => <a href={href}>{chunks}</a>;
+import { paths } from '../routes/paths';
+
 
 export function FaqPage() {
   const t = useT();
@@ -38,6 +40,11 @@ export function FaqPage() {
           'A web platform that keeps a hospital journey in one thread: find a doctor by real availability, book with a structured intake, get referred with the context already attached, receive structured prescriptions and lab orders, and fulfil them at a chosen lab or pharmacy whose payment releases only on confirmed fulfillment. <flow>The full flow is described step by step here</flow>.',
           { flow: linkTo('/how-it-works') },
         )}
+        A web platform that keeps a hospital journey in one thread: find a doctor by real
+        availability, book with a structured intake, get referred with the context already
+        attached, receive structured prescriptions and lab orders, and fulfil them at a chosen lab
+        or pharmacy whose payment releases only on confirmed fulfillment.{' '}
+        <Link to={paths.howItWorks}>The full flow is described step by step here</Link>.
       </p>
 
       <h2>{t('faq.production.title', 'Is this production?')}</h2>
@@ -105,6 +112,11 @@ export function FaqPage() {
           'Intake and consultation notes are visible to you, the treating doctors in that care thread, and the fulfilling facility for that specific order — not the whole platform. Sessions stay in memory, location never leaves the browser, and there are no advertising or analytics scripts. The details, including the draft status of this notice, are on the <privacy>privacy page</privacy>.',
           { privacy: linkTo('/privacy') },
         )}
+        Intake and consultation notes are visible to you, the treating doctors in that care thread,
+        and the fulfilling facility for that specific order — not the whole platform. Sessions stay
+        in memory, location never leaves the browser, and there are no advertising or analytics
+        scripts. The details, including the draft status of this notice, are on the{' '}
+        <Link to={paths.privacy}>privacy page</Link>.
       </p>
 
       <h2>{t('faq.export.title', 'Can I get my data out or delete my account?')}</h2>
@@ -132,7 +144,6 @@ export function FaqPage() {
           'It is an open-source project under the Apache 2.0 license — you can read this frontend and its backend, file issues, and check any claim on this site against the code.',
         )}
       </p>
-
       <p>
         {richT(
           'faq.footer.links',
@@ -144,6 +155,9 @@ export function FaqPage() {
             signup: linkTo('/signup'),
           },
         )}
+        <Link to={paths.forDoctors}>For doctors</Link> · <Link to={paths.forFacilities}>For facilities</Link>{' '}
+        · <Link to={paths.accessibility}>Accessibility statement</Link> ·{' '}
+        <Link to={paths.signup}>Sign up</Link>
       </p>
     </PublicPage>
   );

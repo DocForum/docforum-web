@@ -1,13 +1,14 @@
 import { Link } from 'react-router-dom';
 import { WaitlistManager } from '../features/waitlist/components/WaitlistManager';
 import { WaitlistOfferBanner } from '../features/waitlist/components/WaitlistOfferBanner';
+import { paths } from '../routes/paths';
 
 /** `/patient/waitlist` — join, manage and accept time-boxed offers (issue #16). */
 export function WaitlistPage() {
   return (
     <div className="container">
       <p>
-        <Link to="/patient">← Back to your care summary</Link>
+        <Link to={paths.patient.root}>← Back to your care summary</Link>
       </p>
 
       <WaitlistOfferBanner />
@@ -24,7 +25,7 @@ export function WaitlistPage() {
         <WaitlistManager />
 
         <p style={{ marginTop: 'var(--space-5)' }}>
-          <Link to="/patient/search">Find a doctor and join another waitlist</Link>
+          <Link to={paths.patient.search}>Find a doctor and join another waitlist</Link>
         </p>
       </div>
     </div>

@@ -9,6 +9,7 @@ import { useOfferCountdown } from '../hooks/useOfferCountdown';
 import { useAcceptWaitlistOffer, useDeclineWaitlistOffer, useWaitlist } from '../hooks/useWaitlist';
 import styles from './Waitlist.module.css';
 import { formatInstant } from '../../../i18n/format';
+import { paths } from '../../../routes/paths';
 
 function formatSlot(start: string, end: string): string {
   const day = formatInstant(start, {
@@ -50,11 +51,11 @@ function OfferCard({ entry }: { entry: WaitlistEntry }) {
         </p>
         <div className={styles.dialogActions}>
           {requiresIntake && (
-            <Link className={styles.primaryLink} to={`/patient/appointments/${appointmentId}/intake`}>
+            <Link className={styles.primaryLink} to={paths.patient.intake(appointmentId)}>
               Finish your intake
             </Link>
           )}
-          <Link className={styles.secondaryLink} to={`/appointments/${appointmentId}`}>
+          <Link className={styles.secondaryLink} to={paths.appointment(appointmentId)}>
             View the appointment
           </Link>
         </div>
@@ -70,7 +71,7 @@ function OfferCard({ entry }: { entry: WaitlistEntry }) {
           The held slot went back into the doctor’s calendar. You’re still on the waitlist for{' '}
           {offer.specialtyName} — we’ll offer you the next one.
         </p>
-        <Link to="/patient/waitlist">See my waitlists</Link>
+        <Link to={paths.patient.waitlist}>See my waitlists</Link>
       </div>
     );
   }

@@ -8,7 +8,7 @@ const strong: RichTextTag = (chunks) => <strong>{chunks}</strong>;
 const em: RichTextTag = (chunks) => <em>{chunks}</em>;
 const linkTo = (to: string): RichTextTag => (chunks) => <Link to={to}>{chunks}</Link>;
 const externalLink = (href: string): RichTextTag => (chunks) => <a href={href}>{chunks}</a>;
-
+import { paths } from '../routes/paths';
 export function HowItWorksPage() {
   const t = useT();
   const richT = useRichT();
@@ -202,6 +202,9 @@ export function HowItWorksPage() {
             login: linkTo('/login'),
           },
         )}
+        New here? Read the <Link to={paths.faq}>FAQ</Link>, or see <Link to={paths.forDoctors}>DocForum for
+        doctors</Link> and <Link to={paths.forFacilities}>DocForum for facilities</Link>. Ready to try
+        it? <Link to={paths.signup}>Create an account</Link> or <Link to={paths.login}>log in</Link>.
       </p>
     </PublicPage>
   );

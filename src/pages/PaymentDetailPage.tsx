@@ -9,6 +9,7 @@ import { usePaymentHistoryEntry } from '../features/payments/hooks/usePaymentHis
 import { paymentDetailErrorCopy, statusLabel } from '../features/payments/status';
 import { useFormatters } from '../i18n/formatters';
 import { useT } from '../i18n/useT';
+import { paths } from '../routes/paths';
 import styles from './PaymentDetailPage.module.css';
 
 export function PaymentDetailPage() {
@@ -29,7 +30,7 @@ export function PaymentDetailPage() {
             onRetry={() => void entryQuery.refetch()}
           />
           <p className={styles.back}>
-            <Link to="/payments">{t('payments.detail.back', 'Back to your payments')}</Link>
+            <Link to={paths.payments}>{t('payments.detail.back', 'Back to your payments')}</Link>
           </p>
         </div>
       </div>
@@ -52,7 +53,7 @@ export function PaymentDetailPage() {
             <EmptyState
               title={t('payments.detail.signIn', 'Sign in to see this payment.')}
               description="This payment receipt is tied to a DocForum account."
-              action={{ label: 'Sign in', to: '/login' }}
+              action={{ label: 'Sign in', to: paths.login }}
             />
           )}
         </div>
@@ -90,7 +91,7 @@ export function PaymentDetailPage() {
         <PaymentReceipt entry={entry} now={now} formatDate={formatDate} />
 
         <p className={`${styles.back} ${styles.noPrint}`}>
-          <Link to="/payments">{t('payments.detail.back', 'Back to your payments')}</Link>
+          <Link to={paths.payments}>{t('payments.detail.back', 'Back to your payments')}</Link>
         </p>
       </div>
     </div>
