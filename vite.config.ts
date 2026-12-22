@@ -243,7 +243,7 @@ export default defineConfig(({ command, isSsrBuild }) => {
         },
       },
       globals: true,
-      include: ['src/**/*.{test,spec}.{ts,tsx}'],
+      include: ['src/**/*.{test,spec}.{ts,tsx}', 'scripts/**/*.test.ts'],
       setupFiles: ['./src/test/setup.ts'],
       // Coverage gate (issue #105, widened by issue #292). Measures the
       // folders that hold logic reachable from any screen: `features/`,

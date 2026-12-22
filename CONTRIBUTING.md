@@ -129,7 +129,15 @@ scoped (and why).
 - Reference the issue you're closing (`Closes #N`).
 - State what changed, why, and which `ROADMAP.md` item it maps to.
 - CI (typecheck, tests, build) must pass before merge — it runs
-  automatically on your PR.
+  automatically on your PR. CI also runs the repository checks:
+  `npm run check:no-backups`, `npm run check:api-client`, `npm run check:i18n`,
+  `npm run check:stellar-boundary`, `npm run lint`, `npm run test:coverage`,
+  `npm run check:dist`, `npm run check:csp`, `npm run check:bundle` and the
+  warn-only `npm run check:contract-drift`. `check:stellar-boundary` fails if
+  anything in `src/` imports the Stellar SDK, builds a Horizon client or
+  hard-codes a Horizon/Soroban/RPC URL (ARCHITECTURE_ESSENTIALS.md hard rule
+  1); block-explorer links such as `src/features/payments/explorer.ts` remain
+  allowed.
 
 ## 5. Preview builds for every pull request
 
