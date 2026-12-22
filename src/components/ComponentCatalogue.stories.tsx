@@ -118,7 +118,7 @@ export const LayoutShell: Story = {
   render: () => (
     <Routes>
       <Route element={<Layout />}>
-        <Route path="*" element={<main><h1>Page content</h1><p>The shared shell keeps navigation consistent.</p></main>} />
+        <Route path="*" element={<div><h1>Page content</h1><p>The shared shell keeps navigation consistent.</p></div>} />
       </Route>
     </Routes>
   ),

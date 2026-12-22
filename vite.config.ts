@@ -2,10 +2,15 @@ import { configDefaults, defineConfig, type Plugin } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { visualizer } from 'rollup-plugin-visualizer';
+import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
+import { playwright } from '@vitest/browser-playwright';
 import { buildProductionCsp } from './src/utils/csp';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+
+const rootDir = dirname(fileURLToPath(import.meta.url));
 
 // Error-monitoring release (issue #521): the commit SHA this bundle was built
 // from, so an event says which deploy (or which cached old bundle) it came
@@ -227,24 +232,55 @@ export default defineConfig(({ command, isSsrBuild }) => {
     // transpile it rather than pre-bundle it.
     optimizeDeps: { exclude: ['@docforum/api-client'] },
     test: {
-      exclude: [...configDefaults.exclude, 'e2e/**'],
-      environment: 'happy-dom',
-      // Tests parse the real index.html template, which references the
-      // self-hosted /fonts/fonts.css and /loading-shell.css — happy-dom must
-      // not try to fetch them during a run (network noise, and a hidden CI
-      // dependency). The link then reports a normal 'load' instead of
-      // erroring on every parse.
-      environmentOptions: {
-        happyDOM: {
-          settings: {
-            disableCSSFileLoading: true,
-            handleDisabledFileLoadingAsSuccess: true,
+      // Unit tests and Storybook tests run as separate projects. Unit scripts
+      // pass `--project=unit`, so `npm run test:coverage` never includes story
+      // tests in the coverage gate (issue #461).
+      projects: [
+        {
+          extends: true,
+          test: {
+            name: 'unit',
+            exclude: [...configDefaults.exclude, 'e2e/**'],
+            environment: 'happy-dom',
+            // Tests parse the real index.html template, which references the
+            // self-hosted /fonts/fonts.css and /loading-shell.css — happy-dom must
+            // not try to fetch them during a run (network noise, and a hidden CI
+            // dependency). The link then reports a normal 'load' instead of
+            // erroring on every parse.
+            environmentOptions: {
+              happyDOM: {
+                settings: {
+                  disableCSSFileLoading: true,
+                  handleDisabledFileLoadingAsSuccess: true,
+                },
+              },
+            },
+            globals: true,
+            include: ['src/**/*.{test,spec}.{ts,tsx}'],
+            setupFiles: ['./src/test/setup.ts'],
           },
         },
-      },
-      globals: true,
-      include: ['src/**/*.{test,spec}.{ts,tsx}'],
-      setupFiles: ['./src/test/setup.ts'],
+        {
+          extends: true,
+          plugins: [
+            storybookTest({
+              configDir: join(rootDir, '.storybook'),
+              storybookScript: 'npm run storybook -- --no-open',
+            }),
+          ],
+          test: {
+            name: 'storybook',
+            // Browser mode runs every story in real Chromium: play functions
+            // and the a11y addon's error-level checks both run as tests.
+            browser: {
+              enabled: true,
+              headless: true,
+              provider: playwright({}),
+              instances: [{ browser: 'chromium' }],
+            },
+          },
+        },
+      ],
       // Coverage gate (issue #105, widened by issue #292). Measures the
       // folders that hold logic reachable from any screen: `features/`,
       // `services/`, and since #292 the shared `components/` and `hooks/` —
