@@ -285,6 +285,17 @@ describe('OrderDetail', () => {
     expect(await screen.findByRole('button', { name: /print/i })).toBeInTheDocument();
   });
 
+  it('prints once the QR code has been drawn (#470)', async () => {
+    // happy-dom has no window.print.
+    const print = vi.fn();
+    vi.stubGlobal('print', print);
+    vi.mocked(ordersService.getOrder).mockResolvedValue(makeOrder({ status: 'active' }));
+    render(<OrderDetail orderId="ord-abc12345" />);
+    await userEvent.click(await screen.findByRole('button', { name: /print/i }));
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+    vi.unstubAllGlobals();
+  });
+
   // --- Step 2c: full-screen overlay — Escape, focus management, aria-modal ---
   it('full-screen overlay has aria-modal="true"', async () => {
     vi.mocked(ordersService.getOrder).mockResolvedValue(makeOrder({ status: 'active' }));

@@ -128,6 +128,11 @@ scoped (and why).
 - Branch off `main`.
 - Reference the issue you're closing (`Closes #N`).
 - State what changed, why, and which `ROADMAP.md` item it maps to.
+- For a UI change, add screenshots at desktop and mobile widths.
+- Paste the relevant output of `npm run typecheck`, `npm test` and
+  `npm run build`.
+- The [pull request template](.github/PULL_REQUEST_TEMPLATE.md) has a
+  section for each of these.
 - CI (typecheck, tests, build) must pass before merge — it runs
   automatically on your PR.
 
@@ -142,6 +147,12 @@ can walk through a change without checking it out:
 - `pr-preview-comment.yml` runs on `workflow_run` and comments a link to the
   artifact. It resolves the PR from the build run itself, so it also works for
   fork PRs (GitHub leaves `workflow_run.pull_requests` empty for those).
+- The comment also includes a small **bundle size** table: first-load JavaScript
+  and the largest lazy chunk, gzip, for the PR's production build next to the
+  latest `main` baseline from `ci.yml`. `scripts/check-bundle-budget.mjs --json
+  <file>` writes the two byte counts; the preview build includes that file in
+  the artifact, and the comment job reads only those two finite numbers from
+  it. If the baseline is missing, the table shows the PR's numbers alone.
 - The artifact is **never published** to GitHub Pages or any other shared
   origin. A PR controls its own build, so serving it from `docforum.github.io`
   would put contributor JavaScript on the real app's origin. Artifacts are
