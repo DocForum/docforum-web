@@ -179,7 +179,7 @@ export function Layout() {
             <span className={styles.toggleBar} />
             <span className={styles.toggleBar} />
           </button>
-          <Link to="/" className={styles.brand} aria-label={t('shell.brandAria', 'DocForum home')}>
+          <Link to={paths.home} className={styles.brand} aria-label={t('shell.brandAria', 'DocForum home')}>
             <Logo size={24} />
             <span>DocForum</span>
           </Link>
@@ -278,7 +278,7 @@ export function Layout() {
         {/* Router link, not a raw href: under the GitHub Pages base path a bare
             "/…" href leaves the app. The analytics disclosure moved to
             /privacy/analytics when /privacy became the public privacy page. */}
-        <Link to="/privacy/analytics" className={styles.footerMutedLink}>
+        <Link to={paths.privacyAnalytics} className={styles.footerMutedLink}>
           {t('shell.footer.privacy', 'Privacy & analytics')}
         </Link>
       </footer>
