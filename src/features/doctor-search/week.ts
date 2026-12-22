@@ -73,9 +73,10 @@ export function nextAvailableAfterWeek(
   weekStart: string,
   timeZone: string,
 ): AvailabilitySlot | null {
-  const weekDates = new Set(buildWeekDates(weekStart));
+  const nextWeekStart = addDays(startOfWeek(weekStart), 7);
   const later = sortByStartTime(slots).filter(
-    (slot) => !weekDates.has(dateInZone(slot.startTime, timeZone)),
+    // ISO dates sort lexicographically.
+    (slot) => dateInZone(slot.startTime, timeZone) >= nextWeekStart,
   );
   return later[0] ?? null;
 }
