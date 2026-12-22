@@ -234,12 +234,20 @@ test('right-to-left: shared layout and page header mirror', async ({ page, visit
   await visit('/patient', 'patient');
   await page.evaluate(() => document.documentElement.setAttribute('dir', 'rtl'));
 
-  await page.getByRole('button', { name: 'Toggle navigation menu' }).click();
   const drawer = page.locator('#mobile-drawer');
+  // Changing dir starts the closed drawer's slide transition; wait for it to
+  // rest off the right edge before opening so the test does not race it.
+  await expect
+    .poll(async () => (await drawer.boundingBox())?.x ?? -1, { message: 'closed drawer rests off the right edge' })
+    .toBeGreaterThanOrEqual(389);
+  await page.getByRole('button', { name: 'Toggle navigation menu' }).click();
   await expect(drawer).toBeVisible();
-  const drawerBox = await drawer.boundingBox();
-  expect(drawerBox, 'open drawer has a box').not.toBeNull();
-  expect(drawerBox!.x + drawerBox!.width, 'drawer sits on the inline-start (right) edge').toBeGreaterThan(388);
+  await expect
+    .poll(async () => {
+      const box = await drawer.boundingBox();
+      return box ? box.x + box.width : 0;
+    }, { message: 'drawer sits on the inline-start (right) edge' })
+    .toBeGreaterThan(388);
   await page.keyboard.press('Escape');
 
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -292,7 +300,7 @@ test('right-to-left: combobox listbox stays aligned inside its wrapper', async (
   await page.setViewportSize({ width: 1280, height: 900 });
   await visit('/patient/search', 'patient');
   await page.evaluate(() => document.documentElement.setAttribute('dir', 'rtl'));
-  const input = page.getByRole('combobox');
+  const input = page.getByRole('combobox', { name: /bothering you/i });
   await expect(input).toBeVisible();
   await input.fill('chest');
   const listbox = page.getByRole('listbox');
