@@ -9,9 +9,10 @@
 // statically imports or modulepreloads — what every visitor downloads
 // before any route chunk. Budgets live in performance-budget.json.
 //
-//   node scripts/check-bundle-budget.mjs           # check
-//   node scripts/check-bundle-budget.mjs --report  # also print every chunk
-import { readFileSync, readdirSync, existsSync, appendFileSync } from 'node:fs';
+//   node scripts/check-bundle-budget.mjs                       # check
+//   node scripts/check-bundle-budget.mjs --report              # also print every chunk
+//   node scripts/check-bundle-budget.mjs --json <file>         # also write summary bytes
+import { readFileSync, readdirSync, existsSync, appendFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +20,17 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dist = join(root, 'dist');
 const budgets = JSON.parse(readFileSync(join(root, 'performance-budget.json'), 'utf8')).bundle;
-const report = process.argv.includes('--report');
+const args = process.argv.slice(2);
+const report = args.includes('--report');
+const jsonFlagIndex = args.indexOf('--json');
+let jsonPath = null;
+if (jsonFlagIndex !== -1) {
+  jsonPath = args[jsonFlagIndex + 1];
+  if (!jsonPath || jsonPath.startsWith('--')) {
+    console.error('✗ --json requires a file path.');
+    process.exit(1);
+  }
+}
 
 if (!existsSync(join(dist, 'index.html'))) {
   console.error('✗ dist/index.html not found — run a build first.');
@@ -54,6 +65,20 @@ const firstLoadBytes = [...firstLoad].reduce((sum, file) => sum + (sizes.get(fil
 const lazy = [...sizes].filter(([file]) => !firstLoad.has(file)).sort((a, b) => b[1] - a[1]);
 const lazyLimit = (file) => Object.entries(budgets.lazyChunkOverrides ?? {})
   .find(([name]) => file.includes(name))?.[1] ?? budgets.maxLazyChunkGzipKb;
+const largestLazyChunkGzipBytes = lazy[0]?.[1] ?? 0;
+
+// Write the summary even when a budget fails, so PR comments can still show
+// how far over a change is (issue #475).
+if (jsonPath) {
+  writeFileSync(
+    jsonPath,
+    `${JSON.stringify(
+      { firstLoadGzipBytes: firstLoadBytes, largestLazyChunkGzipBytes },
+      null,
+      2,
+    )}\n`,
+  );
+}
 
 const failures = [];
 if (firstLoadBytes > budgets.firstLoadJsGzipKb * 1024) {
