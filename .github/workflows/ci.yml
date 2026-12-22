@@ -57,6 +57,17 @@ jobs:
           DOCFORUM_CORE_REF: ${{ env.E2E_CORE_REF }}
         run: npm run check:contract-drift
 
+      # VITE_* documentation check (#463): fails when src/ reads a variable
+      # missing from .env.example or ImportMetaEnv.
+      - name: VITE env docs check
+        run: npm run check:env
+
+      # Dead-code report (#464). Warn-only by design: the summary goes to the
+      # job log, unused files never block a merge.
+      - name: Unused code report (warn-only)
+        continue-on-error: true
+        run: npm run check:unused
+
       # Coverage gate (#105, widened by #292): thresholds live in vite.config.ts
       # and fail this step when src/features/, src/services/, src/components/ or
       # src/hooks/ drops below its recorded floor. Plain `npm test` runs the same

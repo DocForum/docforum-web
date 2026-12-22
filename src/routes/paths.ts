@@ -30,6 +30,8 @@ export const patientSections = {
   care: 'care/*',
   appointment: 'appointments/:appointmentId',
   intake: 'appointments/:appointmentId/intake',
+  appointments: 'appointments',
+  doctors: 'doctors',
 } as const;
 
 const patient = (section: string) => `/patient/${section}`;
@@ -81,6 +83,10 @@ export const paths = {
     messages: (threadId: string) => patient(`messages/${threadId}`),
     settings: patient(patientSections.settings),
     care: patient('care'),
+    appointments: patient(patientSections.appointments),
+    doctors: patient(patientSections.doctors),
+    book: (slotId: string, doctorId: string) =>
+      `/patient/book?slotId=${encodeURIComponent(slotId)}&doctorId=${encodeURIComponent(doctorId)}`,
     appointment: (appointmentId: string) =>
       patient(`appointments/${appointmentId}`),
     intake: (appointmentId: string) =>
@@ -99,6 +105,10 @@ export const paths = {
     message: (threadId: string) => `/doctor/messages/${threadId}`,
     patientChart: (patientProfileId: string) =>
       `/doctor/patient-chart/${patientProfileId}`,
+    profile: (doctorId: string) => `/doctors/${doctorId}`,
+    verification: '/doctor/verification',
+    referrals: '/doctor/referrals',
+    appointments: (appointmentId: string) => `/doctor/appointments/${appointmentId}`,
   },
 
   // Facility.
