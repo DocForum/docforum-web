@@ -8,7 +8,6 @@ import { ApiError } from '../services/api-client';
 import { paths } from '../routes/paths';
 import styles from '../features/admin-overview/components/AdminOverview.module.css';
 import { formatInstant } from '../i18n/format';
-import { paths } from '../routes/paths';
 
 /** The admin landing page: "what needs attention" across every queue
  * (issue #68). The payments console moved to `/admin/payments/console`.
