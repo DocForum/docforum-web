@@ -38,5 +38,19 @@ export const test = base.extend<{
   },
 });
 
+export const TEXT_SPACING_CSS = `
+* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }
+p { margin-bottom: 2em !important; }
+`;
+
+// WCAG 1.4.12: emulate the text-spacing overrides used by many browser
+// extensions and check that the layout still has room for its content.
+export async function applyTextSpacing(page: Page): Promise<void> {
+  await page.addStyleTag({ content: TEXT_SPACING_CSS });
+  await page.evaluate(
+    () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+  );
+}
+
 export { expect };
 export type { Page };

@@ -1,32 +1,38 @@
 import { Link } from 'react-router-dom';
 import { FacilityPayoutLedger } from '../features/payments/components/FacilityPayoutLedger';
 import { PayoutBlockedBanner } from '../features/payments/components/PayoutBlockedBanner';
+import { useT } from '../i18n/useT';
 import styles from '../features/facility-team/components/FacilityTeam.module.css';
 
 export function FacilityPaymentsPage() {
+  const t = useT();
+
   return (
     <div className="container" style={{ paddingBottom: 'var(--space-12)' }}>
-      <nav className={styles.tabsNav} aria-label="Facility navigation">
+      <nav
+        className={styles.tabsNav}
+        aria-label={t('facilityPayments.navigationAria', 'Facility navigation')}
+      >
         <Link to="/facility" className={styles.tabLink}>
-          Fulfillment Queue
+          {t('facilityPayments.tabs.queue', 'Fulfillment Queue')}
         </Link>
         <Link to="/facility/verify" className={styles.tabLink}>
-          Verify Order
+          {t('facilityPayments.tabs.verify', 'Verify Order')}
         </Link>
         <Link to="/facility/team" className={styles.tabLink}>
-          Team &amp; Staff Accounts
+          {t('facilityPayments.tabs.team', 'Team & Staff Accounts')}
         </Link>
         <Link to="/facility/payments" className={`${styles.tabLink} ${styles.tabLinkActive}`}>
-          Payouts &amp; Escrow
+          {t('facilityPayments.tabs.payments', 'Payouts & Escrow')}
         </Link>
         <Link to="/facility/integrations" className={styles.tabLink}>
-          Integrations
+          {t('facilityPayments.tabs.integrations', 'Integrations')}
         </Link>
         <Link to="/facility/insights" className={styles.tabLink}>
-          Performance
+          {t('facilityPayments.tabs.performance', 'Performance')}
         </Link>
         <Link to="/facility/settings" className={styles.tabLink}>
-          Settings
+          {t('facilityPayments.tabs.settings', 'Settings')}
         </Link>
       </nav>
 

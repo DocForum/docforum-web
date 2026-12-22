@@ -1,4 +1,5 @@
 import type { FacilityWithDistance } from '../../../types/models';
+import { useT } from '../../../i18n/useT';
 import styles from './FacilityFinder.module.css';
 
 interface FacilityMapProps {
@@ -8,16 +9,73 @@ interface FacilityMapProps {
   userCoords?: { latitude: number; longitude: number } | null;
 }
 
-// Convert lat/lng to OpenStreetMap tile numbers
-function lon2tile(lon: number, zoom: number): number {
-  return Math.floor(((lon + 180) / 360) * Math.pow(2, zoom));
+export const MAP_ZOOM = 13;
+export const TILE_SIZE = 256;
+export const MAP_GRID_TILES = 3;
+export const MAP_GRID_PIXELS = TILE_SIZE * MAP_GRID_TILES;
+
+const DEFAULT_CENTER = { latitude: 51.505, longitude: -0.09 };
+const MAX_LATITUDE = 85.05112878;
+
+function lonToTile(lon: number, zoom: number): number {
+  return ((lon + 180) / 360) * Math.pow(2, zoom);
 }
 
-function lat2tile(lat: number, zoom: number): number {
-  return Math.floor(
-    ((1 - Math.log(Math.tan((lat * Math.PI) / 180) + 1 / Math.cos((lat * Math.PI) / 180)) / Math.PI) / 2) *
-      Math.pow(2, zoom),
+function latToTile(lat: number, zoom: number): number {
+  const radians = (lat * Math.PI) / 180;
+  return (
+    ((1 - Math.log(Math.tan(radians) + 1 / Math.cos(radians)) / Math.PI) / 2) *
+    Math.pow(2, zoom)
   );
+}
+
+function isValidCoordinate(latitude: number, longitude: number): boolean {
+  return (
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    latitude >= -MAX_LATITUDE &&
+    latitude <= MAX_LATITUDE &&
+    longitude >= -180 &&
+    longitude <= 180
+  );
+}
+
+export interface MapPixel {
+  x: number;
+  y: number;
+}
+
+export function projectToMapPixel(
+  latitude: number,
+  longitude: number,
+  centerLatitude: number,
+  centerLongitude: number,
+  zoom = MAP_ZOOM,
+): MapPixel | null {
+  if (!isValidCoordinate(latitude, longitude) || !isValidCoordinate(centerLatitude, centerLongitude)) {
+    return null;
+  }
+
+  const tileX = lonToTile(longitude, zoom);
+  const tileY = latToTile(latitude, zoom);
+  const originTileX = Math.floor(lonToTile(centerLongitude, zoom)) - 1;
+  const originTileY = Math.floor(latToTile(centerLatitude, zoom)) - 1;
+
+  return {
+    x: (tileX - originTileX) * TILE_SIZE,
+    y: (tileY - originTileY) * TILE_SIZE,
+  };
+}
+
+export function isInsideMap(pixel: MapPixel): boolean {
+  return pixel.x >= 0 && pixel.x <= MAP_GRID_PIXELS && pixel.y >= 0 && pixel.y <= MAP_GRID_PIXELS;
+}
+
+function pixelToPercent(pixel: MapPixel): { left: string; top: string } {
+  return {
+    left: `${(pixel.x / MAP_GRID_PIXELS) * 100}%`,
+    top: `${(pixel.y / MAP_GRID_PIXELS) * 100}%`,
+  };
 }
 
 export function FacilityMap({
@@ -26,39 +84,67 @@ export function FacilityMap({
   onMarkerClick,
   userCoords,
 }: FacilityMapProps) {
-  // Use user location or default to first facility or central coords
-  const centerLat = userCoords?.latitude ?? facilities[0]?.location?.latitude ?? 51.505;
-  const centerLng = userCoords?.longitude ?? facilities[0]?.location?.longitude ?? -0.09;
+  const t = useT();
+  const firstLocated = facilities.find(
+    (facility) =>
+      facility.location &&
+      isValidCoordinate(facility.location.latitude, facility.location.longitude),
+  );
+  const centerLat =
+    userCoords && isValidCoordinate(userCoords.latitude, userCoords.longitude)
+      ? userCoords.latitude
+      : (firstLocated?.location?.latitude ?? DEFAULT_CENTER.latitude);
+  const centerLng =
+    userCoords && isValidCoordinate(userCoords.latitude, userCoords.longitude)
+      ? userCoords.longitude
+      : (firstLocated?.location?.longitude ?? DEFAULT_CENTER.longitude);
 
-  const zoom = 13;
-  const centerTileX = lon2tile(centerLng, zoom);
-  const centerTileY = lat2tile(centerLat, zoom);
+  const centerTileX = Math.floor(lonToTile(centerLng, MAP_ZOOM));
+  const centerTileY = Math.floor(latToTile(centerLat, MAP_ZOOM));
 
-  // Generate 3x3 grid of surrounding tiles
   const tiles: { x: number; y: number; key: string }[] = [];
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
       tiles.push({
         x: centerTileX + dx,
         y: centerTileY + dy,
-        key: `${zoom}-${centerTileX + dx}-${centerTileY + dy}`,
+        key: `${MAP_ZOOM}-${centerTileX + dx}-${centerTileY + dy}`,
       });
     }
   }
 
-  // Calculate relative pixel offsets for markers on the map
-  // Bound range around the center coordinates
-  const latDelta = 0.05;
-  const lngDelta = 0.08;
+  const userPixel =
+    userCoords && isValidCoordinate(userCoords.latitude, userCoords.longitude)
+      ? projectToMapPixel(userCoords.latitude, userCoords.longitude, centerLat, centerLng)
+      : null;
+  const visibleUserPixel = userPixel && isInsideMap(userPixel) ? userPixel : null;
+
+  const located = facilities.flatMap((facility) => {
+    if (!facility.location) return [];
+    const pixel = projectToMapPixel(
+      facility.location.latitude,
+      facility.location.longitude,
+      centerLat,
+      centerLng,
+    );
+    return pixel ? [{ facility, pixel }] : [];
+  });
+  const visibleFacilities = located.filter(({ pixel }) => isInsideMap(pixel));
+  const outsideCount = located.length - visibleFacilities.length;
+  const unlocated = facilities.filter((facility) => !facility.location);
 
   return (
-    <div className={styles.mapColumn} role="region" aria-label="Interactive map of nearby facilities">
+    <div
+      className={styles.mapColumn}
+      role="region"
+      aria-label={t('facilityMap.region', 'Interactive map of nearby facilities')}
+    >
       <div className={styles.mapWrapper}>
         <div className={styles.mapTilesGrid} aria-hidden="true">
-          {tiles.map((t) => (
+          {tiles.map((tile) => (
             <img
-              key={t.key}
-              src={`https://tile.openstreetmap.org/${zoom}/${t.x}/${t.y}.png`}
+              key={tile.key}
+              src={`https://tile.openstreetmap.org/${MAP_ZOOM}/${tile.x}/${tile.y}.png`}
               alt=""
               className={styles.tileImg}
               loading="lazy"
@@ -67,14 +153,11 @@ export function FacilityMap({
         </div>
 
         <div className={styles.mapOverlays}>
-          {userCoords && (
+          {visibleUserPixel && (
             <div
               className={styles.marker}
-              style={{
-                top: `${Math.max(10, Math.min(90, 50 - ((userCoords.latitude - centerLat) / latDelta) * 50))}%`,
-                left: `${Math.max(10, Math.min(90, 50 + ((userCoords.longitude - centerLng) / lngDelta) * 50))}%`,
-              }}
-              title="Your location (in memory only)"
+              style={pixelToPercent(visibleUserPixel)}
+              title={t('facilityMap.yourLocation', 'Your location (in memory only)')}
             >
               <div
                 style={{
@@ -87,53 +170,76 @@ export function FacilityMap({
                 }}
               />
               <span className={styles.markerLabel} style={{ background: '#2563eb', color: '#ffffff' }}>
-                You
+                {t('facilityMap.you', 'You')}
               </span>
             </div>
           )}
 
-          {facilities.map((fac, idx) => {
-            const lat = fac.location?.latitude ?? centerLat + ((idx % 3) - 1) * 0.01;
-            const lng = fac.location?.longitude ?? centerLng + ((idx % 2) - 0.5) * 0.02;
-
-            const topPercent = Math.max(12, Math.min(88, 50 - ((lat - centerLat) / latDelta) * 50));
-            const leftPercent = Math.max(12, Math.min(88, 50 + ((lng - centerLng) / lngDelta) * 50));
-            const isSelected = fac.id === selectedFacilityId;
+          {visibleFacilities.map(({ facility, pixel }) => {
+            const isSelected = facility.id === selectedFacilityId;
 
             return (
               <div
-                key={fac.id}
+                key={facility.id}
                 className={`${styles.marker} ${isSelected ? styles.markerActive : ''}`}
-                style={{ top: `${topPercent}%`, left: `${leftPercent}%` }}
-                onClick={() => onMarkerClick?.(fac)}
+                style={pixelToPercent(pixel)}
+                onClick={() => onMarkerClick?.(facility)}
                 role="button"
                 tabIndex={0}
                 aria-pressed={isSelected}
-                aria-label={`Marker for ${fac.name}`}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onMarkerClick?.(fac);
+                aria-label={t('facilityMap.markerLabel', 'Marker for {name}', { name: facility.name })}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    onMarkerClick?.(facility);
                   }
                 }}
               >
                 <div className={styles.pin}>
-                  <span className={styles.pinIcon}>{fac.type === 'pharmacy' ? '💊' : '🔬'}</span>
+                  <span className={styles.pinIcon}>{facility.type === 'pharmacy' ? '💊' : '🔬'}</span>
                 </div>
-                <span className={styles.markerLabel}>{fac.name}</span>
+                <span className={styles.markerLabel}>{facility.name}</span>
               </div>
             );
           })}
         </div>
 
         <div className={styles.mapAttribution}>
-          ©{' '}
+          {t('facilityMap.attributionPrefix', '©')}{' '}
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
-            OpenStreetMap
+            {t('facilityMap.attributionLink', 'OpenStreetMap')}
           </a>{' '}
-          contributors
+          {t('facilityMap.attributionSuffix', 'contributors')}
         </div>
       </div>
+
+      {outsideCount > 0 && (
+        <p className={styles.mapNote} role="status">
+          {t(
+            'facilityMap.outsideMap',
+            '{count, plural, one {# more facility outside the map} other {# more facilities outside the map}}',
+            { count: outsideCount },
+          )}
+        </p>
+      )}
+
+      {unlocated.length > 0 && (
+        <div className={styles.unlocated}>
+          <h3 className={styles.unlocatedHeading}>
+            {t('facilityMap.unlocatedHeading', 'Facilities without a published location')}
+          </h3>
+          <ul className={styles.unlocatedList}>
+            {unlocated.map((facility) => (
+              <li key={facility.id}>
+                <span className={styles.unlocatedName}>{facility.name}</span>{' '}
+                <span className={styles.unlocatedStatus}>
+                  {t('facilityMap.locationNotPublished', 'Location not published')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

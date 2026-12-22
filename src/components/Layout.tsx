@@ -89,6 +89,7 @@ export function Layout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const isFirstRender = useRef(true);
 
@@ -120,6 +121,30 @@ export function Layout() {
   useEffect(() => {
     setDrawerOpen(false);
   }, [location.pathname]);
+
+  // Keep the document's scroll offset in step with the sticky header, which
+  // changes height when the actions wrap on narrow or translated layouts.
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+    const root = document.documentElement;
+    const updateHeaderHeight = () => {
+      const height = Math.ceil(header.getBoundingClientRect().height);
+      root.style.setProperty('--header-height', `${height}px`);
+    };
+
+    updateHeaderHeight();
+    const observer =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(updateHeaderHeight);
+    observer?.observe(header);
+    window.addEventListener('resize', updateHeaderHeight);
+
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', updateHeaderHeight);
+      root.style.removeProperty('--header-height');
+    };
+  }, []);
 
   // SPA route changes otherwise leave focus on the clicked link. Move it
   // to the main landmark so keyboard/screen-reader users start at the new
@@ -158,7 +183,17 @@ export function Layout() {
       {/* Everything behind the drawer: inert while the drawer is open (issue #239). */}
       <div className={styles.page} inert={drawerOpen || undefined}>
       {/* Skip to content for keyboard users */}
-      <a href="#main-content" className={styles.skipLink}>
+      <a
+        href="#main-content"
+        className={styles.skipLink}
+        onClick={(event) => {
+          event.preventDefault();
+          const main = mainRef.current;
+          if (!main) return;
+          main.focus({ preventScroll: true });
+          main.scrollIntoView?.({ block: 'start' });
+        }}
+      >
         {t('shell.skipLink', 'Skip to content')}
       </a>
 
@@ -166,7 +201,7 @@ export function Layout() {
       {/* Global, non-blocking 429 notice (issue #80). */}
       <RateLimitNotice />
 
-      <header className={styles.header} role="banner">
+      <header ref={headerRef} className={styles.header} role="banner">
         <div className={styles.brandBar}>
           <button
             ref={toggleRef}
