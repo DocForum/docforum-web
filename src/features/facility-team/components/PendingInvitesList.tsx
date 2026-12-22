@@ -1,6 +1,7 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useT } from '../../../i18n/useT';
 import { Button } from '../../../components/Button';
+import { FormError } from '../../../components/FormError';
 import { LiveRegion } from '../../../components/LiveRegion';
 import { useAnnouncer } from '../../../hooks/useAnnouncer';
 import { useRowRemovalFocus } from '../../../hooks/useRowRemovalFocus';
@@ -35,17 +36,27 @@ export function PendingInvitesList({
     invites.map((invite) => invite.id),
     { containerRef: listRef, fallbackRef: headingRef },
   );
+  const [revokeError, setRevokeError] = useState<{ inviteId: string; message: string } | null>(
+    null,
+  );
 
   // A revoked invite takes its row (and the focused button) with it: keep
   // focus on the neighbouring row and announce what happened (issue #245).
   const handleRevoke = (invite: FacilityInvite) => {
     rememberRemovedRow(invite.id);
+    setRevokeError(null);
     void onRevoke(invite.id).then(
       () =>
         announce(
           t('facilityTeam.inviteRevoked', 'Invitation to {email} was revoked.', { email: invite.email }),
         ),
-      () => forgetRemovedRow(),
+      () => {
+        forgetRemovedRow();
+        setRevokeError({
+          inviteId: invite.id,
+          message: t('facilityTeam.revokeError', 'Could not revoke this invitation. Please try again.'),
+        });
+      },
     );
   };
 
@@ -119,12 +130,20 @@ export function PendingInvitesList({
                         variant="secondary"
                         onClick={() => handleRevoke(invite)}
                         loading={isRevoking}
+                        className={styles.dangerButton}
                         aria-label={`${t('facilityTeam.revoke', 'Revoke')} invite for ${invite.email}`}
-                        style={{ fontSize: 'var(--text-xs)', padding: '0.2rem 0.6rem', color: '#b3261e' }}
+                        aria-describedby={
+                          revokeError?.inviteId === invite.id
+                            ? `revoke-error-${invite.id}`
+                            : undefined
+                        }
                       >
                         {t('facilityTeam.revoke', 'Revoke')}
                       </Button>
                     </div>
+                    {revokeError?.inviteId === invite.id && (
+                      <FormError id={`revoke-error-${invite.id}`} message={revokeError.message} />
+                    )}
                   </td>
                 </tr>
               ))}

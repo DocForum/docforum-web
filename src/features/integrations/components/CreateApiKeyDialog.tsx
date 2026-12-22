@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button } from '../../../components/Button';
+import { FormError } from '../../../components/FormError';
 import { useCreateApiKey } from '../hooks/useIntegrations';
 import { useT } from '../../../i18n/useT';
 import type { CreatedApiKey } from '../../../types/models';
@@ -97,6 +98,8 @@ export function CreateApiKeyDialog({ facilityId, onClose }: CreateApiKeyDialogPr
                   maxLength={100}
                   // eslint-disable-next-line jsx-a11y/no-autofocus -- create dialog focuses the key name input on open (https://github.com/DocForum/docforum-web/issues/458)
                   autoFocus
+                  aria-invalid={createMutation.isError || undefined}
+                  aria-describedby={createMutation.isError ? 'create-key-error' : undefined}
                 />
               </div>
               <div className={styles.modalActions}>
@@ -109,11 +112,14 @@ export function CreateApiKeyDialog({ facilityId, onClose }: CreateApiKeyDialogPr
                     : t('integrations.apiKeys.create', 'Create key')}
                 </Button>
               </div>
-              {createMutation.isError && (
-                <p style={{ color: '#b3261e', fontSize: 'var(--text-sm)', margin: 0 }}>
-                  {t('integrations.apiKeyCreate.error', 'Failed to create key. Please try again.')}
-                </p>
-              )}
+              <FormError
+                id="create-key-error"
+                message={
+                  createMutation.isError
+                    ? t('integrations.apiKeyCreate.error', 'Failed to create key. Please try again.')
+                    : null
+                }
+              />
             </form>
           </>
         )}

@@ -1105,6 +1105,7 @@
   "facilityTeam.removing": "Removing…",
   "facilityTeam.resend": "Resend",
   "facilityTeam.revoke": "Revoke",
+  "facilityTeam.revokeError": "Could not revoke this invitation. Please try again.",
   "facilityTeam.role": "Role",
   "facilityTeam.roleHint": "Owners can invite and remove staff. Staff have fulfillment access only.",
   "facilityTeam.roleOption.owner": "Owner (Full administrative rights, billing, team management)",
