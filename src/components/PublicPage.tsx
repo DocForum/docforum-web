@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { publicPageByPath } from '../pages/public-routes';
 import styles from './PublicPage.module.css';
@@ -6,6 +6,12 @@ import styles from './PublicPage.module.css';
 interface PublicPageProps {
   /** Public route path as registered in `src/pages/public-routes.ts`. */
   path: string;
+  /** Translated page heading. Falls back to the route registry's English copy. */
+  heading?: string;
+  /** Translated metadata overrides. The static registry stays the prerender
+   * default, so the server-rendered HTML is still English. */
+  title?: string;
+  description?: string;
   children: ReactNode;
 }
 
@@ -15,19 +21,35 @@ interface PublicPageProps {
  * Open Graph) kept in sync while the SPA navigates. Child content is plain
  * prose — `styles.body` styles it, so every public page reads the same.
  */
-export function PublicPage({ path, children }: PublicPageProps) {
+export function PublicPage({
+  path,
+  heading,
+  title,
+  description,
+  children,
+}: PublicPageProps) {
   const def = publicPageByPath(path);
   if (!def) {
     throw new Error(`Unknown public page path: ${path}`);
   }
 
-  usePageMeta(def);
+  const localizedDef = useMemo(
+    () => ({
+      ...def,
+      heading: heading ?? def.heading,
+      title: title ?? def.title,
+      description: description ?? def.description,
+    }),
+    [def, heading, title, description],
+  );
+
+  usePageMeta(localizedDef);
 
   return (
     <article className={styles.page}>
       <header className={styles.header}>
         <p className={styles.brand}>DocForum</p>
-        <h1 className={styles.heading}>{def.heading}</h1>
+        <h1 className={styles.heading}>{localizedDef.heading}</h1>
       </header>
       <div className={styles.body}>{children}</div>
     </article>
