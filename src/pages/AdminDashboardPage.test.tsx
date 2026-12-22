@@ -71,5 +71,6 @@ describe('AdminDashboardPage (#68)', () => {
       'href',
       '/admin/payments/console',
     );
+    expect(screen.getByRole('link', { name: 'Success metrics' })).toHaveAttribute('href', '/admin/metrics');
   });
 });

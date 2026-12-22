@@ -5,6 +5,26 @@
   background: #ffffff; /* always white — QR must be high-contrast */
 }
 
+/* Shown instead of the canvas when the QR library can't load (issue #470):
+   the raw token, for the facility's manual code entry. */
+.fallback {
+  max-width: 100%;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  font-size: var(--text-sm);
+}
+
+.fallback p {
+  margin: 0 0 var(--space-2);
+}
+
+.token {
+  display: block;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
 /* Full-screen overlay mode — applied by OrderDetailPage via className */
 .fullscreen {
   position: fixed;

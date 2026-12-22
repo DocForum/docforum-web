@@ -7,6 +7,7 @@ import { useOperationsOverview } from '../features/admin-overview/hooks/useOpera
 import { ApiError } from '../services/api-client';
 import styles from '../features/admin-overview/components/AdminOverview.module.css';
 import { formatInstant } from '../i18n/format';
+import { paths } from '../routes/paths';
 
 /** The admin landing page: "what needs attention" across every queue
  * (issue #68). The payments console moved to `/admin/payments/console`.
@@ -79,6 +80,7 @@ export function AdminDashboardPage() {
           <li><Link to="/admin/audit">Audit trail</Link></li>
           <li><Link to="/admin/flags">Feature flags</Link></li>
           <li><Link to="/admin/catalogs">Catalogs</Link></li>
+          <li><Link to={paths.admin.metrics}>Success metrics</Link></li>
           <li><Link to="/admin/system">System health</Link></li>
         </ul>
       </section>
