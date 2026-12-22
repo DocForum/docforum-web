@@ -134,6 +134,11 @@ scoped (and why).
 - Branch off `main`.
 - Reference the issue you're closing (`Closes #N`).
 - State what changed, why, and which `ROADMAP.md` item it maps to.
+- For a UI change, add screenshots at desktop and mobile widths.
+- Paste the relevant output of `npm run typecheck`, `npm test` and
+  `npm run build`.
+- The [pull request template](.github/PULL_REQUEST_TEMPLATE.md) has a
+  section for each of these.
 - CI (typecheck, tests, build) must pass before merge — it runs
   automatically on your PR.
 

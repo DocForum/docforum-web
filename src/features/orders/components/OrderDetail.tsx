@@ -8,7 +8,7 @@ import { useT } from '../../../i18n/useT';
 import { FulfillmentStatusBadge } from '../../../components/FulfillmentStatusBadge';
 import { useProfileStore } from '../../../store/profile-store';
 import { useOrderFulfillments, useOrder } from '../hooks/useOrder';
-import { OrderQrCode } from './OrderQrCode';
+import { OrderQrCode, qrCodesSettled } from './OrderQrCode';
 import { OrderConfirmPanel } from './OrderConfirmPanel';
 import type {
   OrderFulfillmentRecordItem,
@@ -359,7 +359,11 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
         <div className={`${styles.actions} no-print`}>
           <Button
             variant="secondary"
-            onClick={() => window.print()}
+            onClick={() => {
+              // The QR library loads on demand (issue #470): wait for any code
+              // still being drawn so the printout includes it.
+              void qrCodesSettled().then(() => window.print());
+            }}
             aria-label={t('orders.detail.printLabel', 'Print or save as PDF')}
           >
             {t('orders.detail.print', 'Print / Save as PDF')}
