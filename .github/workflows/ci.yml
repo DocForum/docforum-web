@@ -86,6 +86,26 @@ jobs:
           path: bundle-stats/
           if-no-files-found: error
 
+  storybook:
+    name: Storybook (build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      # Build stories on every PR (issue #460): a broken story (bad import,
+      # removed prop) fails here instead of the Pages deploy after merge.
+      # Nothing is uploaded; a successful build is the check.
+      - name: Build Storybook
+        run: npm run build-storybook
+
   lighthouse:
     name: Lighthouse (performance budgets)
     runs-on: ubuntu-latest
