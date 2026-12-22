@@ -1,7 +1,17 @@
 import { Link } from 'react-router-dom';
-import type { OperationsOverview } from '../../../types/models';
+import type { OperationsOverview, OverviewQueueKey } from '../../../types/models';
+import { useT } from '../../../i18n/useT';
 import { formatAge } from '../age';
 import styles from './AdminOverview.module.css';
+
+const QUEUE_LABEL_DEFAULTS: Record<OverviewQueueKey, string> = {
+  verifications: 'Doctor verifications',
+  stuck_referrals: 'Stuck referrals',
+  unrouted_orders: 'Unrouted orders',
+  stuck_payments: 'Stuck payments',
+  failed_jobs: 'Failed jobs',
+  disputes: 'Disputes',
+};
 
 interface OverviewBoardProps {
   overview: OperationsOverview;
@@ -15,10 +25,14 @@ interface OverviewBoardProps {
  * turn the board into an error page.
  */
 export function OverviewBoard({ overview, now }: OverviewBoardProps) {
+  const t = useT();
   return (
-    <ul className={styles.grid} aria-label="Operational queues">
+    <ul className={styles.grid} aria-label={t('adminOverview.queuesLabel', 'Operational queues')}>
       {overview.queues.map((queue) => {
         const waiting = queue.available && queue.count > 0;
+        const defaultLabel = QUEUE_LABEL_DEFAULTS[queue.key];
+        const label = queue.label === defaultLabel ? t(`adminOverview.queue.${queue.key}`, defaultLabel) : queue.label;
+        const labelLower = label.toLowerCase();
         return (
           <li
             key={queue.key}
@@ -27,25 +41,38 @@ export function OverviewBoard({ overview, now }: OverviewBoardProps) {
             }`}
             data-queue={queue.key}
           >
-            <h2 className={styles.cardTitle}>{queue.label}</h2>
+            <h2 className={styles.cardTitle}>{label}</h2>
 
             {!queue.available ? (
               <p className={styles.unavailableCopy}>
-                Not reporting right now{queue.detail ? ` — ${queue.detail}` : '.'} Other queues are unaffected.
+                {t(
+                  'adminOverview.unavailable',
+                  '{hasDetail, select, yes {Not reporting right now — {detail}} other {Not reporting right now}} Other queues are unaffected.',
+                  { hasDetail: queue.detail ? 'yes' : 'no', detail: queue.detail ?? '' },
+                )}
               </p>
             ) : (
               <>
-                <p className={styles.count} aria-label={`${queue.count} waiting`}>
+                <p
+                  className={styles.count}
+                  aria-label={t('adminOverview.waitingCount', '{count} waiting', { count: queue.count })}
+                >
                   {queue.count}
                 </p>
                 <p className={styles.age}>
-                  {queue.count === 0 ? 'Nothing waiting' : `Oldest waiting: ${formatAge(queue.oldestAt, now)}`}
+                  {queue.count === 0
+                    ? t('adminOverview.nothingWaiting', 'Nothing waiting')
+                    : t('adminOverview.oldestWaiting', 'Oldest waiting: {age}', {
+                        age: formatAge(queue.oldestAt, now, t),
+                      })}
                 </p>
               </>
             )}
 
             <Link className={styles.cardLink} to={queue.href}>
-              {queue.available ? `Open ${queue.label.toLowerCase()}` : `Open ${queue.label.toLowerCase()} anyway`}
+              {queue.available
+                ? t('adminOverview.openQueue', 'Open {queue}', { queue: labelLower })
+                : t('adminOverview.openQueueAnyway', 'Open {queue} anyway', { queue: labelLower })}
             </Link>
           </li>
         );

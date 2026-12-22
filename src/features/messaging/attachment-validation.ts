@@ -1,4 +1,5 @@
 import type { MessageAttachmentKind } from '../../types/models';
+import { plainTranslate, type Translate } from '../../i18n/useT';
 
 // Client-side attachment rules. Mirrors what docforum-core validates too —
 // this is fast feedback, not the security boundary. SVG is deliberately
@@ -28,15 +29,22 @@ export function formatBytes(bytes: number): string {
 }
 
 /** Returns a human-readable error message, or null when the file is fine. */
-export function validateAttachment(file: File): string | null {
+export function validateAttachment(file: File, t: Translate = plainTranslate): string | null {
   if (!(ALLOWED_ATTACHMENT_TYPES as readonly string[]).includes(file.type)) {
-    return `“${file.name}” isn’t a supported file. Attach a JPEG, PNG, WebP or PDF.`;
+    return t(
+      'messageComposer.error.unsupported',
+      '“{fileName}” isn’t a supported file. Attach a JPEG, PNG, WebP or PDF.',
+      { fileName: file.name },
+    );
   }
   if (file.size === 0) {
-    return `“${file.name}” is empty.`;
+    return t('messageComposer.error.empty', '“{fileName}” is empty.', { fileName: file.name });
   }
   if (file.size > MAX_ATTACHMENT_BYTES) {
-    return `“${file.name}” is larger than ${formatBytes(MAX_ATTACHMENT_BYTES)}.`;
+    return t('messageComposer.error.tooLarge', '“{fileName}” is larger than {maxSize}.', {
+      fileName: file.name,
+      maxSize: formatBytes(MAX_ATTACHMENT_BYTES),
+    });
   }
   return null;
 }

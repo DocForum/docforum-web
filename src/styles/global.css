@@ -99,6 +99,14 @@
   --color-danger-surface: #f7e8e3;
   --color-danger-contrast: #ffffff;
 
+  /* Chart series (WCAG 1.4.11: >= 3:1 against --color-surface). */
+  --color-chart-1: #1f4d3a;
+  --color-chart-2: #8a5a1f;
+  --color-chart-3: #9b3b2b;
+  --color-chart-4: #2f5d8a;
+  --color-chart-5: #6b4423;
+  --color-chart-6: #5b4a8a;
+
   --color-focus-ring: #1f4d3a;
 
   /* WCAG 2.2 AA target size (2.5.8 is 24px; 44px is the comfortable
@@ -143,6 +151,13 @@
   --color-danger-surface: #2e1c15;
   --color-danger-contrast: #241a08;
 
+  --color-chart-1: #5fae8a;
+  --color-chart-2: #d4a24e;
+  --color-chart-3: #e08469;
+  --color-chart-4: #7aa7d6;
+  --color-chart-5: #c9a26a;
+  --color-chart-6: #b19cd9;
+
   --color-focus-ring: #4a9b76;
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
@@ -184,6 +199,13 @@
     --color-danger: #e08469;
     --color-danger-surface: #2e1c15;
     --color-danger-contrast: #241a08;
+
+    --color-chart-1: #5fae8a;
+    --color-chart-2: #d4a24e;
+    --color-chart-3: #e08469;
+    --color-chart-4: #7aa7d6;
+    --color-chart-5: #c9a26a;
+    --color-chart-6: #b19cd9;
 
     --color-focus-ring: #4a9b76;
 
@@ -230,6 +252,13 @@
   --color-danger: #ff8a7a;
   --color-danger-surface: #3d0500;
   --color-danger-contrast: #000000;
+
+  --color-chart-1: #5ff0ff;
+  --color-chart-2: #ffd700;
+  --color-chart-3: #ff8a7a;
+  --color-chart-4: #00ff9d;
+  --color-chart-5: #ff66cc;
+  --color-chart-6: #c9b8ff;
 
   --color-focus-ring: #ffff00;
 

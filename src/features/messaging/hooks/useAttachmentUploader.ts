@@ -5,6 +5,8 @@ import { useAuthStore } from '../../../store/auth-store';
 import type { MessageAttachment } from '../../../types/models';
 import { MAX_ATTACHMENTS_PER_MESSAGE, validateAttachment } from '../attachment-validation';
 import { prepareImageForUpload } from '../image-utils';
+import { englishTranslator } from '../../../i18n/englishTranslator';
+import type { Translate } from '../../../i18n/useT';
 
 export type StagedUploadStatus = 'uploading' | 'done' | 'error' | 'cancelled';
 
@@ -28,7 +30,7 @@ function makeId(): string {
  * validate → client-side downscale → upload with progress → cancel / retry.
  * In-memory only (drafts are PHI — no localStorage), and the AbortControllers
  * are torn down on unmount. */
-export function useAttachmentUploader(threadId: string) {
+export function useAttachmentUploader(threadId: string, t: Translate = englishTranslator) {
   const accessToken = useAuthStore((state) => state.accessToken);
   const [items, setItems] = useState<StagedAttachment[]>([]);
   const controllers = useRef(new Map<string, AbortController>());
@@ -48,7 +50,10 @@ export function useAttachmentUploader(threadId: string) {
   const startUpload = useCallback(
     async (item: StagedAttachment) => {
       if (!accessToken) {
-        patchItem(item.id, { status: 'error', error: 'You need to be signed in to upload.' });
+        patchItem(item.id, {
+          status: 'error',
+          error: t('messageComposer.error.signIn', 'You need to be signed in to upload.'),
+        });
         return;
       }
       const controller = new AbortController();
@@ -68,14 +73,17 @@ export function useAttachmentUploader(threadId: string) {
         } else {
           patchItem(item.id, {
             status: 'error',
-            error: error instanceof ApiError ? error.message : 'Upload failed. Please try again.',
+            error:
+              error instanceof ApiError
+                ? error.message
+                : t('messageComposer.error.uploadFailed', 'Upload failed. Please try again.'),
           });
         }
       } finally {
         controllers.current.delete(item.id);
       }
     },
-    [accessToken, patchItem, threadId],
+    [accessToken, patchItem, threadId, t],
   );
 
   const addFiles = useCallback(
@@ -86,7 +94,7 @@ export function useAttachmentUploader(threadId: string) {
 
       files.forEach((file) => {
         const base = { id: makeId(), file, fileName: file.name, progress: 0 };
-        const validationError = validateAttachment(file);
+        const validationError = validateAttachment(file, t);
         if (validationError) {
           rejected.push({ ...base, status: 'error', error: validationError });
           return;
@@ -95,7 +103,11 @@ export function useAttachmentUploader(threadId: string) {
           rejected.push({
             ...base,
             status: 'error',
-            error: `You can attach up to ${MAX_ATTACHMENTS_PER_MESSAGE} files per message.`,
+            error: t(
+              'messageComposer.error.tooMany',
+              'You can attach up to {max, plural, one {# file} other {# files}} per message.',
+              { max: MAX_ATTACHMENTS_PER_MESSAGE },
+            ),
           });
           return;
         }
@@ -108,7 +120,7 @@ export function useAttachmentUploader(threadId: string) {
       }
       accepted.forEach((item) => void startUpload(item));
     },
-    [items.length, startUpload],
+    [items.length, startUpload, t],
   );
 
   const cancelUpload = useCallback((id: string) => {

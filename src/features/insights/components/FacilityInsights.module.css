@@ -52,9 +52,9 @@
 }
 
 .caveatBanner {
-  background: #fff8e6;
-  color: #7a5000;
-  border: 1px solid #e6c875;
+  background: var(--color-warning-surface);
+  color: var(--color-warning);
+  border: 1px solid var(--color-warning);
   border-radius: var(--radius-md);
   padding: var(--space-3) var(--space-4);
   font-size: var(--text-sm);
@@ -67,9 +67,9 @@
 .caveatPill {
   display: inline-flex;
   align-items: center;
-  background: #fdf3d8;
-  color: #8c5b00;
-  border: 1px solid #ebd08c;
+  background: var(--color-warning-surface);
+  color: var(--color-warning);
+  border: 1px solid var(--color-warning);
   border-radius: var(--radius-full);
   padding: 0.15rem 0.5rem;
   font-size: var(--text-xs);
@@ -130,7 +130,7 @@
 
 .toggleButtonActive {
   background: var(--color-accent);
-  color: #ffffff;
+  color: var(--color-accent-contrast);
 }
 
 .summaryGrid {
@@ -203,6 +203,54 @@
   width: 12px;
   height: 12px;
   border-radius: 2px;
+}
+
+.chart1 {
+  background: var(--color-chart-1);
+}
+
+.chart2 {
+  background: var(--color-chart-2);
+}
+
+.chart3 {
+  background: var(--color-chart-3);
+}
+
+.chart4 {
+  background: var(--color-chart-4);
+}
+
+.chart5 {
+  background: var(--color-chart-5);
+}
+
+.chart6 {
+  background: var(--color-chart-6);
+}
+
+/* Rejection reason rows */
+.reasonRow {
+  margin-bottom: var(--space-3);
+}
+
+.reasonHeader {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--text-sm);
+  margin-bottom: var(--space-1);
+}
+
+.reasonCount {
+  color: var(--color-text-muted);
+}
+
+.reasonBar {
+  height: 10px;
+}
+
+.totalRow {
+  font-weight: 600;
 }
 
 /* Volume bar chart */
@@ -296,9 +344,9 @@
 
 .errorBox {
   padding: var(--space-3) var(--space-4);
-  border: 1px solid #fecaca;
-  background: #fef2f2;
-  color: #991b1b;
+  border: 1px solid var(--color-danger);
+  background: var(--color-danger-surface);
+  color: var(--color-danger);
   border-radius: var(--radius-md);
   font-size: var(--text-sm);
 }

@@ -10,9 +10,15 @@ interface FacilityVolumeChartProps {
 }
 
 const BAR_COLORS = {
-  received: 'var(--color-accent)',
-  fulfilled: '#2f855a',
-  rejected: '#b45309',
+  received: 'var(--color-chart-1)',
+  fulfilled: 'var(--color-chart-2)',
+  rejected: 'var(--color-chart-3)',
+} as const;
+
+const BAR_CLASSES = {
+  received: styles.chart1,
+  fulfilled: styles.chart2,
+  rejected: styles.chart3,
 } as const;
 
 /** Month/day names come from Intl, never from a translated string table. */
@@ -123,15 +129,15 @@ export function FacilityVolumeChart({ days }: FacilityVolumeChartProps) {
               </div>
               <div className={styles.volumeLegend}>
                 <div className={styles.legendItem}>
-                  <span className={styles.legendColor} style={{ background: BAR_COLORS.received }} />
+                  <span className={`${styles.legendColor} ${BAR_CLASSES.received}`} />
                   <span>{seriesLabels.received}</span>
                 </div>
                 <div className={styles.legendItem}>
-                  <span className={styles.legendColor} style={{ background: BAR_COLORS.fulfilled }} />
+                  <span className={`${styles.legendColor} ${BAR_CLASSES.fulfilled}`} />
                   <span>{seriesLabels.fulfilled}</span>
                 </div>
                 <div className={styles.legendItem}>
-                  <span className={styles.legendColor} style={{ background: BAR_COLORS.rejected }} />
+                  <span className={`${styles.legendColor} ${BAR_CLASSES.rejected}`} />
                   <span>{seriesLabels.rejected}</span>
                 </div>
               </div>
