@@ -6,6 +6,7 @@ import { PUBLIC_CONTENT_ROUTES } from '../pages/public-page-map';
 import * as messagingService from '../services/messaging-service';
 import type { DoctorMessageThread } from '../types/models';
 import { QueryClientProvider, QueryClient } from '@tanstack/react-query';
+import { registerPreloadRoutes } from '../routes/lazy';
 
 vi.mock('../services/messaging-service', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../services/messaging-service')>();
@@ -152,6 +153,7 @@ describe('Layout — role-aware navigation', () => {
     expect(screen.getByRole('link', { name: 'Referrals' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Audit trail' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Flags' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Success metrics' })).toHaveAttribute('href', '/admin/metrics');
     expect(screen.getByRole('link', { name: 'System' })).toBeInTheDocument();
     expect(desktopNavHrefs()).toEqual([
       '/admin',
@@ -164,6 +166,7 @@ describe('Layout — role-aware navigation', () => {
       '/admin/audit',
       '/admin/flags',
       '/admin/catalogs',
+      '/admin/metrics',
       '/admin/system',
     ]);
   });
@@ -250,6 +253,15 @@ describe('Layout — role-aware navigation', () => {
 
     render(<Layout />, { route: '/patient/orders', locale: 'es' });
     expect(document.title).toBe('Mis órdenes · DocForum');
+  });
+
+  it('titles the admin metrics route, translated', () => {
+    const { unmount } = render(<Layout />, { route: '/admin/metrics' });
+    expect(document.title).toBe('Success metrics · DocForum');
+    unmount();
+
+    render(<Layout />, { route: '/admin/metrics', locale: 'es' });
+    expect(document.title).toBe('Métricas de éxito · DocForum');
   });
 
   it('leaves the title to the public pages that own their metadata', () => {
@@ -346,5 +358,30 @@ describe('Layout — role-aware navigation', () => {
 
     expect(screen.queryByRole('dialog', { name: 'Mobile navigation menu' })).not.toBeInTheDocument();
     expect(document.activeElement).toBe(toggle);
+  });
+});
+
+describe('Layout — preloading route code (#469)', () => {
+  beforeEach(() => {
+    vi.mocked(messagingService.listThreads).mockResolvedValue({ threads: [], nextCursor: null });
+  });
+
+  it('preloads a nav link\'s page code on pointerenter and on focus, once per link', () => {
+    const lazy = vi.fn(async () => ({ Component: () => null }));
+    registerPreloadRoutes([{ path: '*', lazy }]);
+    try {
+      renderLayout('doctor');
+      const nav = screen.getByRole('navigation', { name: /^main$/i });
+      const [first, second] = within(nav).getAllByRole('link');
+
+      fireEvent.pointerEnter(first!);
+      fireEvent.focus(first!);
+      expect(lazy).toHaveBeenCalledTimes(1);
+
+      fireEvent.focus(second!);
+      expect(lazy).toHaveBeenCalledTimes(2);
+    } finally {
+      registerPreloadRoutes(null);
+    }
   });
 });

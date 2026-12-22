@@ -851,3 +851,29 @@ test('guardian acts for a dependent and the switch scopes every screen', async (
   await expect(page.locator('a[href*="ord-demo-rx-102"]')).toBeVisible();
   await expect(page.getByText('Demo Child Paracetamol 120mg (fake)')).toHaveCount(0);
 });
+
+// Issue #469: hovering a nav link fetches that page's code chunk, but no data,
+// so the click doesn't wait on the download. (Kept here rather than in
+// smoke.spec.ts: that spec needs a real backend and no project runs it.)
+test('hovering a nav link preloads its page code but fetches no data', async ({ page, visit }) => {
+  await recordRequests(page);
+  const pageModule = /\/src\/pages\/PaymentHistoryPage\.tsx|\/assets\/PaymentHistoryPage-[^/]+\.js/;
+  const moduleRequests: string[] = [];
+  page.on('request', (request) => {
+    if (pageModule.test(request.url())) moduleRequests.push(request.url());
+  });
+
+  await visit('/patient');
+  expect(moduleRequests).toEqual([]);
+
+  const link = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Payments' });
+  await link.hover();
+  await expect.poll(() => moduleRequests.length).toBeGreaterThan(0);
+  const paymentData = async () => (await calls(page)).filter((call) => call.url.includes('/payments/mine'));
+  expect(await paymentData()).toEqual([]);
+
+  // The click still loads the data, through the route's loader as before.
+  await link.click();
+  await expect(page).toHaveURL(/#\/payments/);
+  await expect.poll(async () => (await paymentData()).length).toBeGreaterThan(0);
+});
