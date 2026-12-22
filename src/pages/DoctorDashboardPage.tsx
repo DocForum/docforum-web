@@ -61,6 +61,7 @@ export function DoctorDashboardPage() {
       label: t('doctor.action.queue', "Open today's queue"),
       category: 'navigation',
       shortcut: 'mod+1',
+      path: '/doctor/messages',
       run: () => {
         setPaletteOpen(false);
         navigate('/doctor/messages');
@@ -71,6 +72,7 @@ export function DoctorDashboardPage() {
       label: t('doctor.action.inbox', 'Open messages inbox'),
       category: 'navigation',
       shortcut: 'mod+2',
+      path: '/doctor/messages',
       run: () => {
         setPaletteOpen(false);
         navigate('/doctor/messages');
@@ -81,6 +83,7 @@ export function DoctorDashboardPage() {
       label: t('doctor.action.consultation', 'Start consultation'),
       category: 'context',
       shortcut: 'mod+3',
+      path: paths.doctor.root,
       run: () => {
         setPaletteOpen(false);
         // Consultation pages need an appointment id; the queue on the dashboard
@@ -93,6 +96,7 @@ export function DoctorDashboardPage() {
       label: t('doctor.action.insights', 'Open practice insights'),
       category: 'navigation',
       shortcut: 'mod+4',
+      path: paths.doctor.insights,
       run: () => {
         setPaletteOpen(false);
         navigate(paths.doctor.insights);

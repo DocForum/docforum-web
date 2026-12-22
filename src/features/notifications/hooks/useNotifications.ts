@@ -7,6 +7,7 @@ import * as notificationsService from '../../../services/notifications-service';
 import { NOTIFICATIONS_PAGE_SIZE } from '../../../services/notifications-service';
 import { useAuthStore } from '../../../store/auth-store';
 import { notificationKeys } from '../../../query-keys';
+import { onlinePollingInterval } from '../../../query-client';
 import type { Notification } from '../../../types/models';
 import type { NotificationPages } from '../notifications-cache';
 import {
@@ -53,7 +54,7 @@ export function useNotifications({ enabled = true, limit = NOTIFICATIONS_PAGE_SI
     enabled: active,
     // The SSE stream is the primary update path; this poll is the fallback for
     // environments where EventSource is blocked by a proxy.
-    refetchInterval: active ? 60_000 : false,
+    refetchInterval: active ? onlinePollingInterval(60_000) : false,
     refetchOnWindowFocus: true,
   });
 

@@ -1,7 +1,7 @@
 // Single shared React Query client. Exported so the mock dev panel
 // (issue #95) can invalidate every cache when the scenario/role changes —
 // main.tsx mounts the same instance, so app behaviour is unchanged.
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, onlineManager } from '@tanstack/react-query';
 import { isAbortError, RateLimitError } from './services/api-client';
 import { registerSignOutQueryClient } from './services/sign-out';
 import {
@@ -28,6 +28,19 @@ export function shouldRetry(failureCount: number): boolean {
   return failureCount < 1;
 }
 
+type PollingInterval = number | false;
+
+/**
+ * Wraps a query's `refetchInterval` so interval polling pauses while the
+ * browser is offline (issue #477). Returning false clears React Query's
+ * interval timer after the offline tick pauses; on reconnect the paused fetch
+ * resumes once and the interval is scheduled again. Mutations keep their
+ * existing offline retry behaviour.
+ */
+export function onlinePollingInterval(interval: PollingInterval): () => PollingInterval {
+  return () => (onlineManager.isOnline() ? interval : false);
+}
+
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -38,6 +51,10 @@ export const queryClient = new QueryClient({
       retry: (failureCount, error) => !isAbortError(error) && shouldRetry(failureCount),
       retryDelay,
       refetchOnWindowFocus: false,
+      // Queries pause while the browser is offline and resume on reconnect;
+      // interval polling opts in through onlinePollingInterval below.
+      networkMode: 'online',
+      refetchOnReconnect: true,
     },
   },
 });

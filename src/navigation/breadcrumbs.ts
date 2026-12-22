@@ -421,6 +421,13 @@ export const BREADCRUMB_ROUTES: BreadcrumbRoute[] = [
     parent: 'admin',
     roles: ['admin'],
   },
+  {
+    pattern: 'admin/metrics',
+    label: 'Success metrics',
+    messageId: 'breadcrumb.successMetrics',
+    parent: 'admin',
+    roles: ['admin'],
+  },
 ];
 
 const ROUTES_BY_PATTERN = new Map(BREADCRUMB_ROUTES.map((route) => [route.pattern, route]));

@@ -138,5 +138,6 @@ export const paths = {
     system: '/admin/system',
     flags: '/admin/flags',
     catalogs: '/admin/catalogs',
+    metrics: '/admin/metrics',
   },
 } as const;
