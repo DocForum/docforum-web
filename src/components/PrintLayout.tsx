@@ -56,7 +56,7 @@ export function PrintLayout({ title, children, offScreen = false }: PrintLayoutP
           <span>Generated {generated}</span>
         </div>
       </header>
-      <main className={styles.body}>{children}</main>
+      <div className={styles.body}>{children}</div>
       <footer className={styles.footer}>
         <span>DocForum Health Platform &mdash; confidential</span>
         <span>Generated {generated}</span>

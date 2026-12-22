@@ -36,9 +36,9 @@ export function PaymentReceiptDocument({ entry, now }: Props) {
             : t('payments.receipt.exportPdf', 'Export as PDF')}
         </Button>
       </div>
-      {exportError && <p style={{ color: 'var(--color-danger)', fontSize: 'var(--text-sm)' }}>{exportError}</p>}
+      {exportError && <p role="alert" style={{ color: 'var(--color-danger)', fontSize: 'var(--text-sm)' }}>{exportError}</p>}
 
-      <div ref={ref}>
+      <div ref={ref} aria-hidden="true">
         <PrintLayout title={t('payments.receipt.title', 'Payment receipt')}>
           <dl style={{ display: 'grid', gap: 'var(--space-2)', margin: 0 }}>
             <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
