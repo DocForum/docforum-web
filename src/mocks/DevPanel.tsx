@@ -2,7 +2,7 @@
 // toggles (empty states / forced errors), artificial latency, and fixture
 // reset. Rendered into its own React root from src/mocks/setup.ts — the
 // application tree itself never imports anything under src/mocks/.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { queryClient } from '../query-client';
 import { db, resetDb } from './db';
 import { notificationKeys } from '../query-keys';
@@ -55,6 +55,7 @@ function simulateNotification(): void {
 
 export function DevPanel() {
   const [open, setOpen] = useState(true);
+  const [pseudo, setPseudo] = useState(false);
   const scenario = useMockStore((s) => s.scenario);
   const latencyMs = useMockStore((s) => s.latencyMs);
   const activeRole = useMockStore((s) => s.activeRole);
@@ -63,6 +64,24 @@ export function DevPanel() {
   const setLatencyMs = useMockStore((s) => s.setLatencyMs);
   const setFlagOverride = useMockStore((s) => s.setFlagOverride);
   const resetFlagOverrides = useMockStore((s) => s.resetFlagOverrides);
+
+  // Dev-only pseudo-locale toggle (issue #515). The dynamic import lives
+  // behind `import.meta.env.DEV` so preview builds (mocks enabled, DEV false)
+  // and production never include the pseudo module.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
+    void import('../i18n/pseudo').then((mod) => {
+      if (cancelled) return;
+      setPseudo(mod.isPseudoLocaleEnabled());
+      unsubscribe = mod.subscribePseudoLocale(setPseudo);
+    });
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
+  }, []);
 
   if (!open) {
     return (
@@ -168,6 +187,28 @@ export function DevPanel() {
           Reset flags
         </button>
       </div>
+
+      {import.meta.env.DEV ? (
+        <div className={styles.group}>
+          <span className={styles.groupLabel} id="mock-locale-label">
+            Locale preview
+          </span>
+          <div className={styles.segmented} role="group" aria-labelledby="mock-locale-label">
+            <button
+              type="button"
+              className={`${styles.option} ${pseudo ? styles.optionActive : ''}`}
+              aria-pressed={pseudo}
+              onClick={() => {
+                void import('../i18n/pseudo').then((mod) =>
+                  mod.setPseudoLocale(!mod.isPseudoLocaleEnabled()),
+                );
+              }}
+            >
+              Pseudo-locale
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       <div className={styles.group}>
         <label className={styles.groupLabel} htmlFor="mock-latency">
