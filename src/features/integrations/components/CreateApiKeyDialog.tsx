@@ -119,6 +119,7 @@ export function CreateApiKeyDialog({ facilityId, onClose }: CreateApiKeyDialogPr
                     ? t('integrations.apiKeyCreate.error', 'Failed to create key. Please try again.')
                     : null
                 }
+
               />
             </form>
           </>

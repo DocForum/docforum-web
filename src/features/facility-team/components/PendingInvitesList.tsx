@@ -5,6 +5,7 @@ import { FormError } from '../../../components/FormError';
 import { LiveRegion } from '../../../components/LiveRegion';
 import { useAnnouncer } from '../../../hooks/useAnnouncer';
 import { useRowRemovalFocus } from '../../../hooks/useRowRemovalFocus';
+
 import { useTimeZone } from '../../../i18n/TimeZoneProvider';
 import { formatDate } from '../../../i18n/time-zone';
 import type { FacilityInvite } from '../../../types/models';
@@ -36,6 +37,7 @@ export function PendingInvitesList({
     invites.map((invite) => invite.id),
     { containerRef: listRef, fallbackRef: headingRef },
   );
+
   const [revokeError, setRevokeError] = useState<{ inviteId: string; message: string } | null>(
     null,
   );
@@ -58,6 +60,7 @@ export function PendingInvitesList({
         });
       },
     );
+
   };
 
   // If not owner, do not render pending invites (hidden for staff)
@@ -129,6 +132,7 @@ export function PendingInvitesList({
                       <Button
                         variant="secondary"
                         onClick={() => handleRevoke(invite)}
+
                         loading={isRevoking}
                         className={styles.dangerButton}
                         aria-label={`${t('facilityTeam.revoke', 'Revoke')} invite for ${invite.email}`}
