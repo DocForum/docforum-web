@@ -4,7 +4,7 @@ import { Button } from '../../../components/Button';
 import type { Order } from '../../../types/models';
 import { ZonedTime } from '../../../i18n/components/ZonedTime';
 import { useT } from '../../../i18n/useT';
-import { OrderQrCode } from './OrderQrCode';
+import { OrderQrCode, qrCodesSettled } from './OrderQrCode';
 
 interface Props {
   order: Order;
@@ -22,10 +22,13 @@ export function OrderDetailDocument({ order, patientName, doctorName }: Props) {
   return (
     <div>
       <div className="noPrint" style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)' }}>
-        <Button variant="secondary" onClick={onPrint} disabled={isExporting}>
+        <Button variant="secondary" onClick={() => void qrCodesSettled().then(onPrint)} disabled={isExporting}>
           Print order
         </Button>
-        <Button variant="secondary" onClick={() => ref.current && onExportPdf(ref.current, `order-${order.id}.pdf`)} loading={isExporting}>
+        <Button variant="secondary" onClick={async () => {
+          await qrCodesSettled();
+          if (ref.current) await onExportPdf(ref.current, `order-${order.id}.pdf`);
+        }} loading={isExporting}>
           {isExporting ? 'Generating\u2026' : 'Export as PDF'}
         </Button>
       </div>

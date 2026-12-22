@@ -1583,6 +1583,7 @@
   "orders.detail.prescribed": "Prescrito",
   "orders.detail.prescription": "Receta",
   "orders.detail.qrCodeLabel": "Código QR de verificación del pedido",
+  "orders.detail.qrFallback": "No se pudo mostrar el código QR. El centro puede introducir este código en su lugar:",
   "orders.detail.qrHint": "Muestra este código QR en el centro; contiene un token de verificación firmado. Para facilitar el escaneo, aumenta el brillo de la pantalla.",
   "orders.detail.qrSection": "Sección del código QR",
   "orders.detail.quantitiesFor": "Cantidades de {name}",

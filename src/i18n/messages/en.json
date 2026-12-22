@@ -1627,6 +1627,7 @@
   "orders.detail.prescription": "Prescription",
   "orders.detail.prescribed": "Prescribed",
   "orders.detail.qrCodeLabel": "Order verification QR code",
+  "orders.detail.qrFallback": "The QR code couldn't be shown. The facility can enter this code instead:",
   "orders.detail.qrHint": "Show this QR at the facility — it encodes a signed verification token. For the best scan, maximise your screen brightness.",
   "orders.detail.qrSection": "QR code section",
   "orders.detail.quantitiesFor": "Quantities for {name}",
