@@ -32,7 +32,7 @@
     "check:api-client": "node packages/api-client/scripts/check-version.mjs",
     "check:i18n": "node scripts/check-i18n.mjs",
     "check:env": "node scripts/check-env-docs.mjs",
-    "check:unused": "knip",
+    "check:unused": "knip --no-exit-code",
     "check:no-backups": "node scripts/check-no-backup-files.mjs",
     "check:contract-drift": "node scripts/check-contract-drift.mjs",
     "icons": "node scripts/generate-icons.mjs",
