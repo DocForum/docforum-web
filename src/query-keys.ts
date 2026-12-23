@@ -258,6 +258,7 @@ export const paymentKeys = {
   all: ['payments'] as const,
   intent: (intentId: string) => ['payments', 'intent', intentId] as const,
   walletLink: () => ['payments', 'wallet-link'] as const,
+  pendingWalletLinks: () => ['payments', 'wallet-links', 'pending'] as const,
   /** Root over every facility's ledger: an intent action moves held/released
    *  totals we cannot attribute to a single facility from the intent alone. */
   ledgers: () => ['payments', 'ledger'] as const,

@@ -1702,6 +1702,7 @@ export function createSeedDb(): MockDb {
     id: 'wln-demo-1',
     facilityId: FACILITY_ID,
     stellarPublicKey: 'GDEMOFAKEKEY000000000000000000000000000000000000000000000000',
+    effectiveAt: '2026-09-20T09:00:00.000Z',
     createdAt: '2026-09-20T09:00:00.000Z',
     updatedAt: '2026-09-20T09:00:00.000Z',
   };

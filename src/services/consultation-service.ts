@@ -10,6 +10,8 @@ import type {
   ConsultationIssuedOrder,
   ConsultationOrderInput,
   DoctorConsultationPage,
+  PatientConsultation,
+  PatientConsultationSummary,
 } from '../types/models';
 
 /**
@@ -18,13 +20,46 @@ import type {
  * EMAIL_NOT_VERIFIED` until the doctor confirmed their email address.
  */
 export function listMyConsultations(
-  { cursor, limit = 20 }: { cursor?: string | null; limit?: number },
+  options: { cursor?: string | null; limit?: number },
   accessToken: string,
   signal?: AbortSignal,
-): Promise<DoctorConsultationPage> {
+): Promise<DoctorConsultationPage>;
+export function listMyConsultations(
+  accessToken: string,
+  patientProfileId?: string,
+  signal?: AbortSignal,
+): Promise<PatientConsultationSummary[]>;
+export function listMyConsultations(
+  first: string | { cursor?: string | null; limit?: number },
+  second?: string,
+  third?: AbortSignal,
+): Promise<DoctorConsultationPage | PatientConsultationSummary[]> {
+  if (typeof first === 'string') {
+    const accessToken = first;
+    const patientProfileId = second;
+    const signal = third;
+    const query = patientProfileId ? `?patientProfileId=${encodeURIComponent(patientProfileId)}` : '';
+    return apiFetch<PatientConsultationSummary[]>(`/consultations/mine${query}`, { accessToken, signal });
+  }
+  const { cursor, limit = 20 } = first ?? {};
+  const accessToken = second!;
+  const signal = third;
   const params = new URLSearchParams({ limit: String(limit) });
   if (cursor) params.set('cursor', cursor);
   return apiFetch<DoctorConsultationPage>(`/consultations/doctor?${params}`, { accessToken, signal });
+}
+
+export function getConsultation(
+  consultationId: string,
+  accessToken: string,
+  patientProfileId?: string,
+  signal?: AbortSignal,
+): Promise<PatientConsultation> {
+  const query = patientProfileId ? `?patientProfileId=${encodeURIComponent(patientProfileId)}` : '';
+  return apiFetch<PatientConsultation>(`/consultations/${encodeURIComponent(consultationId)}${query}`, {
+    accessToken,
+    signal,
+  });
 }
 
 export function getConsultationNote(
