@@ -218,6 +218,46 @@ const CATALOGUE: Record<string, Entry> = {
     defaultActionMessage: 'Refresh',
   },
 
+  // Optimistic concurrency (`If-Match`, docforum-core#49)
+  VERSION_CONFLICT: {
+    messageId: 'errors.versionConflict',
+    defaultMessage:
+      'These details changed somewhere else since you opened them. Review the latest version, then save again.',
+    action: 'reload',
+    actionMessageId: 'errors.actions.refresh',
+    defaultActionMessage: 'Refresh',
+  },
+  IF_MATCH_REQUIRED: {
+    messageId: 'errors.ifMatchRequired',
+    defaultMessage: 'We could not tell which version you were editing. Review the latest details, then save again.',
+    action: 'reload',
+    actionMessageId: 'errors.actions.refresh',
+    defaultActionMessage: 'Refresh',
+  },
+  INVALID_DATE_OF_BIRTH: {
+    messageId: 'errors.invalidDateOfBirth',
+    defaultMessage: 'Enter a real date of birth that is not in the future.',
+    action: 'fix_input',
+    actionMessageId: 'errors.actions.reviewFields',
+    defaultActionMessage: 'Review fields',
+  },
+
+  // Specialty assignments
+  UNKNOWN_SPECIALTIES: {
+    messageId: 'errors.unknownSpecialties',
+    defaultMessage: 'One of those specialties is no longer in the catalog. Reload the page and choose again.',
+    action: 'reload',
+    actionMessageId: 'errors.actions.refresh',
+    defaultActionMessage: 'Refresh',
+  },
+  RETIRED_SPECIALTY: {
+    messageId: 'errors.retiredSpecialty',
+    defaultMessage: 'That specialty has been retired and cannot be claimed any more. Choose another one.',
+    action: 'fix_input',
+    actionMessageId: 'errors.actions.reviewFields',
+    defaultActionMessage: 'Review fields',
+  },
+
   // Booking
   SLOT_TAKEN: {
     messageId: 'errors.slotTaken',
@@ -522,6 +562,8 @@ const STATUS_CODES: Record<number, string> = {
   403: 'FORBIDDEN',
   404: 'NOT_FOUND',
   409: 'CONFLICT',
+  412: 'VERSION_CONFLICT',
+  428: 'IF_MATCH_REQUIRED',
   429: 'RATE_LIMITED',
   500: 'INTERNAL_ERROR',
   502: 'SERVICE_UNAVAILABLE',

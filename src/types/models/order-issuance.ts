@@ -1,5 +1,6 @@
 import type { ConsultationOutcome } from './doctor-core-flow';
-import type { DoctorProfile } from './session-idle-timeout';
+import type { DoctorProfile, VerificationStatus } from './session-idle-timeout';
+import type { Specialty } from './stuck-referrals';
 import type { PaymentIntent } from './payments';
 
 // --- Consultation order issuance (issue #267) -------------------------------
@@ -108,8 +109,20 @@ export interface IssuedLabOrder extends ConsultationLabOrder {
   paymentIntent: PaymentIntent;
 }
 
+/** One of the doctor's own specialty assignments, named after core's
+ * `DoctorSpecialty` columns. */
+export interface MyDoctorSpecialty {
+  specialty: Specialty;
+  verificationStatus: VerificationStatus;
+  rejectionReason: string | null;
+  reviewDate: string | null;
+}
+
 /** `GET /doctors/me` — the signed-in doctor's own profile. */
 export interface MyDoctorProfile extends DoctorProfile {
+  /** ASSUMED: core stores these rows but doesn't return them here yet
+   * (issue #417). Absent means "unknown", never "none". */
+  specialties?: MyDoctorSpecialty[];
   timeZone: string;
   version: number;
   createdAt: string;

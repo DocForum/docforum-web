@@ -97,6 +97,7 @@ export const paths = {
   doctor: {
     root: '/doctor',
     insights: '/doctor/insights',
+    consultations: '/doctor/consultations',
     /** A consultation always belongs to an appointment; there is no
      * id-less `/doctor/consultation/new` route. */
     consultation: (appointmentId: string) =>

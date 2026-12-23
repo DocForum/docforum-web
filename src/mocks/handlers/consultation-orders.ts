@@ -1,5 +1,6 @@
 // Order issuance mock (issue #267) — mirrors docforum-core's REAL endpoints:
-//   GET  /doctors/me
+//   GET  /doctors/me (plus the assumed `specialties` rows, issue #417)
+//   PUT  /doctors/me/specialties
 //   GET  /facilities/eligible?type=
 //   POST /orders/consultations
 //   POST /orders/consultations/:consultationId/prescriptions
@@ -15,6 +16,7 @@ import type {
   ConsultationOutcome,
   IssuedLabOrder,
   IssuedPrescription,
+  MyDoctorSpecialty,
   OrderPricingInput,
   PatientOrder,
   PaymentIntent,
@@ -124,6 +126,50 @@ export const consultationOrderHandlers = [
   http.get(
     '*/doctors/me',
     respond('nullable', () => db.doctorProfile ?? notFound('doctor profile')),
+  ),
+
+  // Replaces the whole set, like core: kept assignments keep their review
+  // status, new ones start pending, and a retired specialty can only be kept.
+  http.put(
+    '*/doctors/me/specialties',
+    respond('json', async ({ request }) => {
+      const profile = db.doctorProfile;
+      if (!profile) return notFound('doctor profile');
+      const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+      const { specialtyIds, ...unknown } = body;
+      if (
+        Object.keys(unknown).length > 0 ||
+        !Array.isArray(specialtyIds) ||
+        specialtyIds.length > 30 ||
+        specialtyIds.some((id) => typeof id !== 'string')
+      ) {
+        return badRequest('specialtyIds must be a list of at most 30 ids.', 'VALIDATION_FAILED');
+      }
+
+      const current = profile.specialties ?? [];
+      const next: MyDoctorSpecialty[] = [];
+      for (const id of new Set<string>(specialtyIds)) {
+        const kept = current.find((row) => row.specialty.id === id);
+        const specialty = db.specialties.find((row) => row.id === id);
+        if (kept) {
+          next.push(kept);
+        } else if (!specialty) {
+          return badRequest('One or more specialty ids are unknown.', 'UNKNOWN_SPECIALTIES');
+        } else if (specialty.isRetired) {
+          return badRequest(`Cannot assign retired specialty: ${specialty.name}.`, 'RETIRED_SPECIALTY');
+        } else {
+          next.push({
+            specialty: { ...specialty, isRetired: false },
+            verificationStatus: 'pending',
+            rejectionReason: null,
+            reviewDate: null,
+          });
+        }
+      }
+      next.sort((a, b) => a.specialty.name.localeCompare(b.specialty.name));
+      profile.specialties = next;
+      return { specialties: next.map((row) => row.specialty) };
+    }),
   ),
 
   http.post(
