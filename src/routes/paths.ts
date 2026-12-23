@@ -108,6 +108,7 @@ export const paths = {
     profile: (doctorId: string) => `/doctors/${doctorId}`,
     verification: '/doctor/verification',
     referrals: '/doctor/referrals',
+    settings: '/doctor/settings',
     appointments: (appointmentId: string) => `/doctor/appointments/${appointmentId}`,
   },
 
