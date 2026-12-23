@@ -124,6 +124,12 @@ scoped (and why).
   rewrite other people's paragraphs. See `AGENTS.md` → "Shared docs".
 - Run `npm run typecheck && npm run test && npm run build` locally —
   this is exactly what CI checks.
+- Run `npm run check:css-tokens` if you add or change styles. It fails when a
+  stylesheet or inline style uses a `var(--name)` that no stylesheet defines.
+  Colour and spacing tokens live in `src/styles/global.css` (define a colour
+  token in all three themes: light, dark and high-contrast). Do not add new
+  names to `scripts/css-tokens-baseline.json`: that file records only legacy
+  unknown names waiting for the token-name cleanup issue.
 
 ## 4. Opening the PR
 
