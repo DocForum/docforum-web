@@ -79,18 +79,18 @@
 }
 
 .flag_normal {
-  background: #e7f4ec;
-  color: #1f5c3c;
+  background: var(--color-success-surface);
+  color: var(--color-success);
 }
 
 .flag_abnormal {
-  background: #fff3d7;
-  color: #7a4c00;
+  background: var(--color-warning-surface);
+  color: var(--color-warning);
 }
 
 .flag_critical {
-  background: #fbe3e3;
-  color: #8f1414;
+  background: var(--color-danger-surface);
+  color: var(--color-danger);
 }
 
 /* --- Detail ----------------------------------------------------------- */
@@ -131,13 +131,13 @@
 }
 
 .tone_warning {
-  border-left-color: #b06b00;
-  background: #fff6e6;
+  border-left-color: var(--color-warning);
+  background: var(--color-warning-surface);
 }
 
 .tone_critical {
-  border-left-color: #a11a1a;
-  background: #fdecec;
+  border-left-color: var(--color-danger);
+  background: var(--color-danger-surface);
 }
 
 /* The values table has five columns; on a phone it scrolls inside its own
@@ -174,11 +174,11 @@
 }
 
 .rowFlagged {
-  background: #fff9ec;
+  background: var(--color-warning-surface);
 }
 
 .rowCritical {
-  background: #fdecec;
+  background: var(--color-danger-surface);
 }
 
 .heldNote {

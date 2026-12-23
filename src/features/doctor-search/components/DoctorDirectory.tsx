@@ -9,6 +9,7 @@ import { dateInZone, formatClockRange, formatDayHeading } from '../../availabili
 import { useDoctorOpenSlots, usePublicDoctors, useSpecialties } from '../hooks/useDoctorDirectory';
 import type { AvailabilitySlot, PublicDoctor } from '../../../types/models';
 import styles from './DoctorDirectory.module.css';
+import { paths } from '../../../routes/paths';
 
 /**
  * Standalone specialty browsing (issue #1): a specialty filter over the real
@@ -30,7 +31,7 @@ export function DoctorDirectory() {
         <h1 className={styles.heading}>Browse doctors by specialty</h1>
         <p className={styles.subheading}>
           Pick a specialty to see verified doctors and their next open time. You can also{' '}
-          <Link to="/patient/search">search by symptom</Link> if you are not sure which specialty you need.
+          <Link to={paths.patient.search}>search by symptom</Link> if you are not sure which specialty you need.
         </p>
       </header>
 
@@ -104,7 +105,7 @@ function DoctorDirectoryCard({ doctor }: { doctor: PublicDoctor }) {
     <li className={styles.card}>
       <div className={styles.cardMain}>
         <h2 className={styles.name}>
-          <Link to={`/doctors/${doctor.id}`}>{doctor.fullName}</Link>
+          <Link to={paths.doctor.profile(doctor.id)}>{doctor.fullName}</Link>
         </h2>
         <p className={styles.specialties}>
           {doctor.specialties.map((specialty) => specialty.name).join(' · ')}
@@ -126,7 +127,7 @@ function DoctorDirectoryCard({ doctor }: { doctor: PublicDoctor }) {
           )}
         </p>
       </div>
-      <Link className={styles.profileLink} to={`/doctors/${doctor.id}`}>
+      <Link className={styles.profileLink} to={paths.doctor.profile(doctor.id)}>
         View profile & availability
       </Link>
     </li>

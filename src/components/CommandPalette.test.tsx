@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { render, screen } from '../test/render';
 import { CommandPalette } from './CommandPalette';
+import { registerPreloadRoutes } from '../routes/lazy';
 
 const ACTIONS = [
   { id: 'open-queue', label: 'Open today\'s queue', category: 'navigation' as const, shortcut: 'mod+1', run: vi.fn() },
@@ -55,5 +56,29 @@ describe('CommandPalette', () => {
     input.focus();
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe('CommandPalette — preloading (#469)', () => {
+  it('preloads the highlighted action\'s page code, and nothing for actions without a path', async () => {
+    const user = userEvent.setup();
+    const lazy = vi.fn(async () => ({ Component: () => null }));
+    registerPreloadRoutes([{ path: '/doctor/insights', lazy }]);
+    try {
+      const actions = [
+        { id: 'note', label: 'Sign note', category: 'context' as const, run: vi.fn() },
+        { id: 'insights', label: 'Open practice insights', category: 'navigation' as const, path: '/doctor/insights', run: vi.fn() },
+      ];
+      render(<CommandPalette actions={actions} open onClose={vi.fn()} />);
+      const input = screen.getByRole('combobox');
+
+      await user.type(input, '{ArrowDown}');
+      expect(lazy).not.toHaveBeenCalled();
+
+      await user.type(input, '{ArrowDown}');
+      expect(lazy).toHaveBeenCalledTimes(1);
+    } finally {
+      registerPreloadRoutes(null);
+    }
   });
 });

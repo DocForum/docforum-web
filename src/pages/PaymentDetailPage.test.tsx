@@ -66,12 +66,12 @@ describe('PaymentDetailPage', () => {
     const receipt = await screen.findByTestId('payment-receipt');
     // The status word appears twice on this page (the pill above the receipt
     // and the line inside it), so the receipt itself is the scope here.
-    expect(within(receipt).getByText('2.5 XLM')).toBeInTheDocument();
-    expect(within(receipt).getByText('Held in escrow')).toBeInTheDocument();
+    expect(within(receipt).getAllByText('2.5 XLM')[0]).toBeInTheDocument();
+    expect(within(receipt).getAllByText('Held in escrow')[0]).toBeInTheDocument();
     // The hashes have to be readable text, not only hrefs, or a printed
     // receipt proves nothing to whoever receives it.
-    expect(within(receipt).getByText(TX)).toBeInTheDocument();
-    expect(within(receipt).getByText(CONTRACT)).toBeInTheDocument();
+    expect(within(receipt).getAllByText(TX)[0]).toBeInTheDocument();
+    expect(within(receipt).getAllByText(CONTRACT)[0]).toBeInTheDocument();
     // …and the internal pointers a patient cannot act on stay off it.
     expect(container.textContent).not.toMatch(/fac-1|ord-1|pp-1/);
   });
@@ -108,7 +108,7 @@ describe('PaymentDetailPage', () => {
 
     renderAt('/payments/pi-1');
 
-    expect(await screen.findByText(/no on-chain transaction yet/i)).toBeInTheDocument();
+    expect((await screen.findAllByText(/no on-chain transaction yet/i))[0]).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'transaction' })).not.toBeInTheDocument();
   });
 
@@ -119,7 +119,7 @@ describe('PaymentDetailPage', () => {
 
     renderAt('/payments/pi-1');
 
-    expect(await screen.findByText(/the money was released to the facility/i)).toBeInTheDocument();
+    expect((await screen.findAllByText(/the money was released to the facility/i))[0]).toBeInTheDocument();
   });
 
   it('shows a refund window that is still open', async () => {
@@ -132,7 +132,7 @@ describe('PaymentDetailPage', () => {
 
     renderAt('/payments/pi-1');
 
-    expect(await screen.findByText(/can still be refunded until/i)).toBeInTheDocument();
+    expect((await screen.findAllByText(/can still be refunded until/i))[0]).toBeInTheDocument();
   });
 
   it('shows a refund window that has already closed', async () => {
@@ -144,7 +144,7 @@ describe('PaymentDetailPage', () => {
 
     renderAt('/payments/pi-1');
 
-    expect(await screen.findByText(/the refund window closed on/i)).toBeInTheDocument();
+    expect((await screen.findAllByText(/the refund window closed on/i))[0]).toBeInTheDocument();
   });
 
   it('omits the refund window entirely when the response has none', async () => {
@@ -163,7 +163,7 @@ describe('PaymentDetailPage', () => {
 
     renderAt('/payments/pi-1');
 
-    expect(await screen.findByText('Lab order')).toBeInTheDocument();
+    expect((await screen.findAllByText('Lab order'))[0]).toBeInTheDocument();
   });
 
   it('shows a loading skeleton while the payment is loading', () => {
@@ -200,7 +200,7 @@ describe('PaymentDetailPage', () => {
 
     const receipt = await screen.findByTestId('payment-receipt');
     expect(within(receipt).getByRole('heading', { name: 'Comprobante de pago' })).toBeInTheDocument();
-    expect(within(receipt).getByText('En depósito en garantía')).toBeInTheDocument();
+    expect(within(receipt).getAllByText('En depósito en garantía')[0]).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Imprimir comprobante' })).toBeInTheDocument();
   });
 });

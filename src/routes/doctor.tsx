@@ -39,6 +39,10 @@ export function doctorRoutes({ queryClient }: RouteContext): RouteObject[] {
         path: 'doctor/patient-chart/:patientProfileId',
         lazy: lazyPage(() => import('../pages/PatientChartPage'), 'PatientChartPage'),
       },
+      {
+        path: 'doctor/settings',
+        lazy: lazyPage(() => import('../pages/DoctorSettingsPage'), 'DoctorSettingsPage'),
+      },
     ]),
   ];
 }
