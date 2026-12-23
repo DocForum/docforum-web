@@ -15,10 +15,6 @@ interface Meta {
 
 type StoryObj = { render: () => ReactNode };
 
-function defineMeta(meta: Meta): Meta {
-  return meta;
-}
-
 function withIntl(locale: string, story: () => ReactNode): ReactNode {
   return (
     <IntlProvider locale={locale} defaultLocale="en" messages={{}} onError={() => undefined}>
@@ -27,12 +23,12 @@ function withIntl(locale: string, story: () => ReactNode): ReactNode {
   );
 }
 
-const meta = defineMeta({
+const meta: Meta = {
   title: 'Components/LanguageSwitcher',
   component: LanguageSwitcher,
   decorators: [(story) => withIntl('en', story)],
   tags: ['autodocs'],
-});
+};
 
 export default meta;
 
