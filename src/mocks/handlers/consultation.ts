@@ -2,7 +2,7 @@
 import { http, HttpResponse } from 'msw';
 import { db } from '../db';
 import type { SentReferral } from '../../types/models';
-import { conflict, notFound, paramId, respond } from '../helpers';
+import { badRequest, conflict, notFound, paramId, respond } from '../helpers';
 import { PATIENT_PROFILE_ID } from '../fixtures';
 import { GUARDIANSHIP_INACTIVE } from '../../services/error-catalogue';
 import type {
@@ -16,6 +16,26 @@ import type {
 } from '../../types/models';
 
 export const consultationHandlers = [
+  // The doctor's own past consultations (issue #419): newest first, keyset
+  // paging. The mock cursor is the id of the last row served.
+  http.get(
+    '*/consultations/doctor',
+    respond('json', ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      const limit = Number(query.get('limit') ?? 20);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
+        return badRequest('limit must be between 1 and 50.', 'VALIDATION_FAILED');
+      }
+      const rows = [...db.doctorConsultations].sort((a, b) => b.date.localeCompare(a.date));
+      const cursor = query.get('cursor');
+      const last = cursor ? rows.findIndex((row) => row.id === cursor) : -1;
+      if (cursor && last === -1) return badRequest('Invalid cursor.', 'INVALID_CURSOR');
+      const items = rows.slice(last + 1, last + 1 + limit);
+      const more = last + 1 + limit < rows.length;
+      return { items, nextCursor: more ? items[items.length - 1].id : null };
+    }),
+  ),
+
   // The patient's own referrals (issue #4) and one referral with its outcome
   // (issue #527, core#307). Seeded rows belong to the demo patient; asking
   // for another profile's referral is a 404, as it is not this caller's.

@@ -4,6 +4,7 @@ import * as prescriptionsService from '../../../services/prescriptions-service';
 import * as doctorProfileService from '../../../services/doctor-profile-service';
 import { listEligibleFacilities } from '../../../services/facility-service';
 import { useAuthStore } from '../../../store/auth-store';
+import { invalidateFor } from '../../../invalidations';
 import type {
   Consultation,
   CreateConsultationInput,
@@ -43,6 +44,7 @@ export function useCreateConsultation(appointmentId: string) {
       ),
     onSuccess: (consultation) => {
       queryClient.setQueryData(CONSULTATION_KEY(appointmentId), consultation);
+      void invalidateFor(queryClient, 'consultation.create');
     },
   });
 }

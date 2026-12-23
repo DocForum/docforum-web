@@ -55,7 +55,11 @@ import * as verificationService from '../services/admin-verification-service';
 import * as auditService from '../services/audit-service';
 import * as sessionTimeoutService from '../services/session-timeout-service';
 import * as systemHealthService from '../services/system-health-service';
+import * as doctorVerificationService from '../services/doctor-verification-service';
+import * as patientsService from '../services/patients-service';
 import { FACILITY_ID, PATIENT_PROFILE_ID } from './fixtures';
+import { server } from '../test/server';
+import { addDays, todayIn } from '../utils/date-input';
 
 beforeEach(() => {
   resetDb();
@@ -2110,5 +2114,96 @@ describe('verification queue (issue #64)', () => {
     await expect(
       verificationService.requestDocumentUrl('vrf-demo-1', 'doc-nope', MOCK_ACCESS_TOKEN),
     ).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('patient profile versions (#416)', () => {
+  it('serves an ETag and refuses writes without or behind it', async () => {
+    const profile = await patientsService.getMyPatientProfile(MOCK_ACCESS_TOKEN);
+    expect(profile.etag).toBe('"1"');
+    const change = (etag: string | null) =>
+      patientsService.updateMyPatientProfile({ fullName: 'New Name' }, etag, MOCK_ACCESS_TOKEN);
+
+    await expect(change(null)).rejects.toMatchObject({ status: 428, code: 'IF_MATCH_REQUIRED' });
+    await expect(change('W/"1"')).rejects.toMatchObject({ status: 400, code: 'INVALID_IF_MATCH' });
+    await expect(change('"9"')).rejects.toMatchObject({ status: 412, code: 'VERSION_CONFLICT' });
+    await expect(change('"1"')).resolves.toMatchObject({ fullName: 'New Name', etag: '"2"' });
+  });
+});
+
+describe('doctor specialties (#417)', () => {
+  const statuses = async () =>
+    Object.fromEntries(
+      ((await doctorVerificationService.getMySpecialties(MOCK_ACCESS_TOKEN)) ?? []).map((row) => [
+        row.specialtyId,
+        row.status,
+      ]),
+    );
+
+  it('replaces the whole set, keeping the status of what stays', async () => {
+    const bodies: unknown[] = [];
+    server.events.on('request:start', async ({ request }) => {
+      if (request.method === 'PUT') bodies.push(await request.clone().json());
+    });
+    await doctorVerificationService.setMySpecialties(['spc-cardio', 'spc-gp'], MOCK_ACCESS_TOKEN);
+    server.events.removeAllListeners();
+
+    expect(bodies).toEqual([{ specialtyIds: ['spc-cardio', 'spc-gp'] }]);
+    await expect(statuses()).resolves.toEqual({ 'spc-cardio': 'verified', 'spc-gp': 'pending' });
+  });
+
+  it('keeps an assigned retired specialty but refuses to add it back', async () => {
+    db.specialties[3].isRetired = true;
+    await doctorVerificationService.setMySpecialties(['spc-homeopathy'], MOCK_ACCESS_TOKEN);
+    await expect(statuses()).resolves.toEqual({ 'spc-homeopathy': 'verified' });
+    await expect(
+      doctorVerificationService.setMySpecialties(['spc-gp'], MOCK_ACCESS_TOKEN),
+    ).rejects.toMatchObject({ code: 'RETIRED_SPECIALTY' });
+    await expect(
+      doctorVerificationService.setMySpecialties(['nope'], MOCK_ACCESS_TOKEN),
+    ).rejects.toMatchObject({ code: 'UNKNOWN_SPECIALTIES' });
+  });
+
+  it('reports an unreadable list as unknown, never as empty', async () => {
+    db.doctorProfile = { ...db.doctorProfile!, specialties: undefined, verificationStatus: 'pending' };
+    await expect(doctorVerificationService.getMySpecialties(MOCK_ACCESS_TOKEN)).resolves.toBeNull();
+  });
+});
+
+describe('doctor schedule and past consultations (#418, #419)', () => {
+  it('is not shadowed by /appointments/:id and filters by day and status', async () => {
+    const from = todayIn('Europe/London');
+    const rows = await queueService.listDoctorAppointments(
+      { from, to: addDays(from, 6) },
+      MOCK_ACCESS_TOKEN,
+    );
+    expect(rows.map((row) => row.id)).toEqual(
+      expect.arrayContaining(['apt-upcoming-1', 'apt-upcoming-3', 'apt-upcoming-4']),
+    );
+    expect(rows.map((row) => row.id)).not.toContain('apt-upcoming-5');
+
+    const cancelled = await queueService.listDoctorAppointments(
+      { from, to: addDays(from, 6), status: 'cancelled' },
+      MOCK_ACCESS_TOKEN,
+    );
+    expect(cancelled.map((row) => row.id)).toEqual(['apt-upcoming-4']);
+  });
+
+  it('refuses more than 31 days', async () => {
+    await expect(
+      queueService.listDoctorAppointments({ from: '2026-01-01', to: '2026-02-01' }, MOCK_ACCESS_TOKEN),
+    ).rejects.toMatchObject({ code: 'DATE_RANGE_TOO_LARGE' });
+  });
+
+  it('pages past consultations newest first without repeats', async () => {
+    const first = await consultationService.listMyConsultations({}, MOCK_ACCESS_TOKEN);
+    const second = await consultationService.listMyConsultations(
+      { cursor: first.nextCursor },
+      MOCK_ACCESS_TOKEN,
+    );
+    const ids = [...first.items, ...second.items].map((row) => row.id);
+    expect(first.items).toHaveLength(20);
+    expect(new Set(ids).size).toBe(25);
+    expect(second.nextCursor).toBeNull();
   });
 });
