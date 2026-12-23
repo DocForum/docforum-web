@@ -37,6 +37,7 @@ import * as fulfillmentService from '../services/fulfillment-service';
 import * as healthService from '../services/health-profile-service';
 import * as insightsService from '../services/insights-service';
 import * as adminMetricsService from '../services/admin-metrics-service';
+import * as adminUsersService from '../services/admin-users-service';
 import * as appointmentsService from '../services/appointments-service';
 import * as followUpsService from '../services/follow-ups-service';
 import * as integrationsService from '../services/integrations-service';
@@ -926,7 +927,7 @@ describe('order issuance (issue #267)', () => {
       {
         facilityProfileId: 'fac-demo-lab',
         testType: 'Full blood count (fake)',
-        catalogItemCode: 'cbc-panel',
+        catalogItemCode: 'LAB-FBC',
       },
       MOCK_ACCESS_TOKEN,
     );
@@ -950,7 +951,7 @@ describe('order issuance (issue #267)', () => {
       orderType: 'lab_order',
       status: 'active',
       testName: 'Full blood count (fake)',
-      catalogItemCode: 'cbc-panel',
+      catalogItemCode: 'LAB-FBC',
     });
 
     // One consultation per appointment, enforced by core.
@@ -975,7 +976,7 @@ describe('order issuance (issue #267)', () => {
       {
         facilityProfileId: 'fac-demo-lab',
         testType: 'Full blood count',
-        catalogItemCode: 'cbc-panel',
+        catalogItemCode: 'LAB-FBC',
       },
       MOCK_ACCESS_TOKEN,
     );
@@ -1013,7 +1014,7 @@ describe('order issuance (issue #267)', () => {
           facilityProfileId: FACILITY_ID,
           items: [medication],
           amountStroops: '10000000',
-          catalogItemCode: 'amox-500-cap',
+          catalogItemCode: 'MED-AMOX-500',
         },
         MOCK_ACCESS_TOKEN,
       ),
@@ -2324,5 +2325,141 @@ describe('doctor schedule and past consultations (#418, #419)', () => {
     expect(first.items).toHaveLength(20);
     expect(new Set(ids).size).toBe(25);
     expect(second.nextCursor).toBeNull();
+  });
+});
+
+describe('admin user directory (issue #424)', () => {
+  it('pages by cursor without repeating or skipping an account', async () => {
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const page: Awaited<ReturnType<typeof adminUsersService.listAdminUsers>> =
+        await adminUsersService.listAdminUsers({ limit: 10, cursor }, MOCK_ACCESS_TOKEN);
+      seen.push(...page.items.map((user) => user.id));
+      cursor = page.nextCursor;
+    } while (cursor);
+    expect(seen).toHaveLength(db.adminUsers.length);
+    expect(new Set(seen).size).toBe(seen.length);
+  });
+
+  it('filters by role, state and the start of the address', async () => {
+    const list = async (query: object) =>
+      (await adminUsersService.listAdminUsers({ limit: 200, ...query }, MOCK_ACCESS_TOKEN)).items;
+
+    expect((await list({ role: 'admin' })).every((user) => user.role === 'admin')).toBe(true);
+    expect((await list({ state: 'deactivated' })).map((user) => user.id)).toEqual(['usr-departed-demo']);
+    expect(await list({ state: 'deleted' })).toMatchObject([{ deleted: true, email: null }]);
+    expect(await list({ emailPrefix: 'Second.Admin' })).toHaveLength(1);
+    // A prefix, not a substring.
+    expect(await list({ emailPrefix: 'admin@example' })).toEqual([]);
+  });
+
+  it('rejects unknown parameters and bad cursors with a 400, like core', async () => {
+    for (const query of ['search=ada', 'page=2', 'state=zombie', 'limit=0', 'cursor=nope']) {
+      await expect(
+        apiFetch(`/admin/users?${query}`, { accessToken: MOCK_ACCESS_TOKEN }),
+      ).rejects.toMatchObject({ status: 400 });
+    }
+    await expect(
+      apiFetch('/admin/invites?page=2', { accessToken: MOCK_ACCESS_TOKEN }),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+});
+
+describe('admin invites (issue #425)', () => {
+  const list = (status: 'pending' | 'redeemed' | 'expired' | 'revoked', cursor?: string | null) =>
+    adminUsersService.listAdminInvites({ status, limit: 10, cursor }, MOCK_ACCESS_TOKEN);
+
+  it('lists by derived status and pages pending invites', async () => {
+    const first = await list('pending');
+    expect(first.items).toHaveLength(10);
+    const second = await list('pending', first.nextCursor);
+    expect(second.items).toHaveLength(2);
+    expect(second.nextCursor).toBeNull();
+    for (const status of ['redeemed', 'expired', 'revoked'] as const) {
+      expect((await list(status)).items).toMatchObject([{ status }]);
+    }
+  });
+
+  it('revokes idempotently, and refuses once the invite was accepted', async () => {
+    const revoke = (id: string) => adminUsersService.revokeAdminInvite(id, MOCK_ACCESS_TOKEN);
+
+    expect(await revoke('inv-admin-demo-1')).toMatchObject({
+      invite: { status: 'revoked' },
+      alreadyRevoked: false,
+    });
+    expect(await revoke('inv-admin-demo-1')).toMatchObject({ alreadyRevoked: true });
+    expect((await list('revoked')).items.map((invite) => invite.id)).toContain('inv-admin-demo-1');
+
+    await expect(revoke('inv-admin-redeemed')).rejects.toMatchObject({
+      status: 409,
+      code: 'ADMIN_INVITE_REDEEMED',
+    });
+  });
+});
+
+describe('medication vocabulary (issue #426)', () => {
+  it('searches generic names and rejects a query that is too short', async () => {
+    const found = await prescriptionsService.searchMedications('amox', MOCK_ACCESS_TOKEN);
+    expect(found.map((medication) => medication.strength)).toEqual(['250 mg', '500 mg']);
+    await expect(
+      prescriptionsService.searchMedications('a', MOCK_ACCESS_TOKEN),
+    ).rejects.toMatchObject({ status: 400, code: 'MEDICATION_QUERY_TOO_SHORT' });
+  });
+
+  it('snapshots a vocabulary name, flags free text and rejects an unknown id', async () => {
+    const [amoxicillin] = await prescriptionsService.searchMedications('amox', MOCK_ACCESS_TOKEN);
+    const consultation = await consultationService.createConsultation(
+      { appointmentId: 'apt-demo-1', outcome: 'resolved' },
+      MOCK_ACCESS_TOKEN,
+    );
+    const regimen = { dosage: '1', frequency: 'daily', duration: '5 days' };
+    const issue = (items: Parameters<typeof prescriptionsService.issuePrescription>[1]['items']) =>
+      prescriptionsService.issuePrescription(
+        consultation.id,
+        { facilityProfileId: FACILITY_ID, items, amountStroops: '10000000' },
+        MOCK_ACCESS_TOKEN,
+      );
+
+    const issued = await issue([
+      { medicationId: amoxicillin.id, ...regimen },
+      { drugName: 'Herbal mix (fake)', ...regimen },
+    ]);
+    expect(issued.items).toMatchObject([
+      { drugName: amoxicillin.displayName, flaggedForPharmacistReview: false },
+      { drugName: 'Herbal mix (fake)', medicationId: null, flaggedForPharmacistReview: true },
+    ]);
+    await expect(issue([{ medicationId: 'nope', ...regimen }])).rejects.toMatchObject({
+      code: 'UNKNOWN_MEDICATION',
+    });
+  });
+});
+
+describe('public facility prices (issue #427)', () => {
+  it('returns one facility\'s history, and 404s for an unknown facility', async () => {
+    const prices = await facilityService.getFacilityPriceHistory('fac-demo-lab', MOCK_ACCESS_TOKEN);
+    expect(prices.every((price) => price.facilityId === 'fac-demo-lab')).toBe(true);
+    expect(prices[0].catalogItemCode).toBe('LAB-ESR');
+    await expect(
+      facilityService.getFacilityPriceHistory('nope', MOCK_ACCESS_TOKEN),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it.each([
+    ['LAB-ESR', 'ITEM_RETIRED'],
+    ['LAB-HBA1C', 'PRICE_ON_REQUEST'],
+    ['LAB-LIPID', 'PRICE_ON_REQUEST'],
+  ])('refuses to price an order for %s with %s', async (catalogItemCode, code) => {
+    const consultation = await consultationService.createConsultation(
+      { appointmentId: 'apt-demo-1', outcome: 'resolved' },
+      MOCK_ACCESS_TOKEN,
+    );
+    await expect(
+      prescriptionsService.issueLabOrder(
+        consultation.id,
+        { facilityProfileId: 'fac-demo-lab', testType: 'Test (fake)', catalogItemCode },
+        MOCK_ACCESS_TOKEN,
+      ),
+    ).rejects.toMatchObject({ status: 422, code });
   });
 });
