@@ -8,8 +8,9 @@ import { useT } from '../../../i18n/useT';
 import { FulfillmentStatusBadge } from '../../../components/FulfillmentStatusBadge';
 import { useProfileStore } from '../../../store/profile-store';
 import { useOrderFulfillments, useOrder } from '../hooks/useOrder';
-import { OrderQrCode, qrCodesSettled } from './OrderQrCode';
+import { OrderQrCode } from './OrderQrCode';
 import { OrderConfirmPanel } from './OrderConfirmPanel';
+import { OrderDetailDocument } from './OrderDetailDocument';
 import type {
   OrderFulfillmentRecordItem,
   OrderStatus,
@@ -355,20 +356,11 @@ export function OrderDetail({ orderId }: OrderDetailProps) {
           </section>
         )}
 
-        {/* Print button — hidden in print stylesheet */}
-        <div className={`${styles.actions} no-print`}>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              // The QR library loads on demand (issue #470): wait for any code
-              // still being drawn so the printout includes it.
-              void qrCodesSettled().then(() => window.print());
-            }}
-            aria-label={t('orders.detail.printLabel', 'Print or save as PDF')}
-          >
-            {t('orders.detail.print', 'Print / Save as PDF')}
-          </Button>
-        </div>
+        <OrderDetailDocument
+          order={order}
+          patientName={t('orders.detail.currentPatient', 'Patient')}
+          doctorName={order.doctorName}
+        />
 
         {/* Confirm receipt / report problem panel for fulfilled orders (issue #35) */}
         {order.status === 'fulfilled' && order.confirmationWindow && (

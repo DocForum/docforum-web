@@ -9,6 +9,7 @@ import { SlotPicker } from '../../appointments/components/SlotPicker';
 import { selectableSlots } from '../../appointments/slots';
 import { formatSlotDateTime } from '../../appointments/slots';
 import styles from './FollowUpRequests.module.css';
+import { paths } from '../../../routes/paths';
 
 const TABS: { key: FollowUpStatus; label: string }[] = [
   { key: 'open', label: 'Open' },
@@ -233,7 +234,7 @@ export function FollowUpRequests() {
               {request.bookedAppointmentId && (
                 <Link
                   className={styles.action}
-                  to={`/patient/appointments/${request.bookedAppointmentId}`}
+                  to={paths.patient.appointment(request.bookedAppointmentId)}
                 >
                   View appointment
                 </Link>
@@ -255,7 +256,7 @@ export function FollowUpRequests() {
               arrange another appointment.
             </p>
             {request.notesSnapshot && <p className={styles.note}>{request.notesSnapshot}</p>}
-            <Link to="/patient/search">Find another appointment</Link>
+            <Link to={paths.patient.search}>Find another appointment</Link>
           </article>
         ))}
       </div>

@@ -101,7 +101,8 @@ export const doctorKeys = {
   directory: () => ['doctors', 'directory'] as const,
   profile: (doctorProfileId: string) => ['doctors', 'profile', doctorProfileId] as const,
   slotsRoot: ['doctors', 'slots'] as const,
-  slots: (doctorProfileId: string) => ['doctors', 'slots', doctorProfileId] as const,
+  slots: (doctorProfileId: string, from?: string, to?: string) =>
+    ['doctors', 'slots', doctorProfileId, from ?? null, to ?? null] as const,
   specialties: () => ['specialties'] as const,
 };
 

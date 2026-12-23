@@ -5,9 +5,9 @@ import { Skeleton } from '../components/states/Skeleton';
 import { OverviewBoard } from '../features/admin-overview/components/OverviewBoard';
 import { useOperationsOverview } from '../features/admin-overview/hooks/useOperationsOverview';
 import { ApiError } from '../services/api-client';
+import { paths } from '../routes/paths';
 import styles from '../features/admin-overview/components/AdminOverview.module.css';
 import { formatInstant } from '../i18n/format';
-import { paths } from '../routes/paths';
 
 /** The admin landing page: "what needs attention" across every queue
  * (issue #68). The payments console moved to `/admin/payments/console`.
@@ -71,17 +71,17 @@ export function AdminDashboardPage() {
       <section className="card" aria-labelledby="admin-consoles-heading">
         <h2 id="admin-consoles-heading">Go to a console</h2>
         <ul className={styles.footerLinks}>
-          <li><Link to="/admin/users">Users</Link></li>
-          <li><Link to="/admin/payments/console">Payments console</Link></li>
-          <li><Link to="/admin/verifications">Doctor verifications</Link></li>
-          <li><Link to="/admin/verification">Specialty claims</Link></li>
-          <li><Link to="/admin/referrals">Referrals</Link></li>
-          <li><Link to="/admin/disputes">Disputes</Link></li>
-          <li><Link to="/admin/audit">Audit trail</Link></li>
-          <li><Link to="/admin/flags">Feature flags</Link></li>
-          <li><Link to="/admin/catalogs">Catalogs</Link></li>
+          <li><Link to={paths.admin.users}>Users</Link></li>
+          <li><Link to={paths.admin.paymentsConsole}>Payments console</Link></li>
+          <li><Link to={paths.admin.verifications}>Doctor verifications</Link></li>
+          <li><Link to={paths.admin.verification}>Specialty claims</Link></li>
+          <li><Link to={paths.admin.referrals}>Referrals</Link></li>
+          <li><Link to={paths.admin.disputes}>Disputes</Link></li>
+          <li><Link to={paths.admin.audit}>Audit trail</Link></li>
+          <li><Link to={paths.admin.flags}>Feature flags</Link></li>
+          <li><Link to={paths.admin.catalogs}>Catalogs</Link></li>
           <li><Link to={paths.admin.metrics}>Success metrics</Link></li>
-          <li><Link to="/admin/system">System health</Link></li>
+          <li><Link to={paths.admin.system}>System health</Link></li>
         </ul>
       </section>
     </div>

@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { renderWithProviders, screen, waitFor } from '../../../test/render';
+import { IntlProvider } from 'react-intl';
+import { render, renderWithProviders, screen, waitFor } from '../../../test/render';
+import esMessages from '../../../i18n/messages/es.json';
 import { SignupForm } from './SignupForm';
 import { useAuthStore } from '../../../store/auth-store';
 import { ApiError, RateLimitError } from '../../../services/api-client';
@@ -84,5 +86,46 @@ describe('SignupForm', () => {
     const notice = await screen.findByTestId('lockout-notice');
     expect(notice).toHaveTextContent('Too many attempts. Try again in 30 seconds.');
     expect(screen.getByRole('button', { name: /create account/i })).toBeDisabled();
+  });
+
+  it('shows Spanish validation errors for empty and invalid fields', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<SignupForm />, { route: '/signup', locale: 'es' });
+
+    await user.click(screen.getByRole('button', { name: /create account/i }));
+
+    expect(await screen.findByText('El nombre completo es obligatorio.')).toBeInTheDocument();
+    expect(screen.getByText('El correo electrónico es obligatorio.')).toBeInTheDocument();
+    expect(screen.getByText('La contraseña es obligatoria.')).toBeInTheDocument();
+    expect(authService.signup).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText(/email/i), 'invalid-email');
+    await user.type(screen.getByLabelText(/password/i), 'short');
+
+    expect(await screen.findByText('Introduce una dirección de correo electrónico válida.')).toBeInTheDocument();
+    expect(screen.getByText('La contraseña debe tener al menos 8 caracteres.')).toBeInTheDocument();
+  });
+
+  it('re-renders visible validation errors when the locale switches', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <IntlProvider locale="en" defaultLocale="en" messages={{}} onError={() => undefined}>
+        <SignupForm />
+      </IntlProvider>,
+      { route: '/signup' },
+    );
+
+    await user.click(screen.getByRole('button', { name: /create account/i }));
+    expect(await screen.findByText('Full name is required.')).toBeInTheDocument();
+
+    rerender(
+      <IntlProvider locale="es" defaultLocale="en" messages={esMessages} onError={() => undefined}>
+        <SignupForm />
+      </IntlProvider>,
+    );
+
+    expect(await screen.findByText('El nombre completo es obligatorio.')).toBeInTheDocument();
+    expect(screen.getByText('El correo electrónico es obligatorio.')).toBeInTheDocument();
+    expect(screen.getByText('La contraseña es obligatoria.')).toBeInTheDocument();
   });
 });

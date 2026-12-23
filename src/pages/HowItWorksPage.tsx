@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { PublicCallout, PublicPage } from '../components/PublicPage';
+import { paths } from '../routes/paths';
 
 export function HowItWorksPage() {
   return (
@@ -139,9 +140,9 @@ export function HowItWorksPage() {
 
       <h2>Next steps</h2>
       <p>
-        New here? Read the <Link to="/faq">FAQ</Link>, or see <Link to="/for-doctors">DocForum for
-        doctors</Link> and <Link to="/for-facilities">DocForum for facilities</Link>. Ready to try
-        it? <Link to="/signup">Create an account</Link> or <Link to="/login">log in</Link>.
+        New here? Read the <Link to={paths.faq}>FAQ</Link>, or see <Link to={paths.forDoctors}>DocForum for
+        doctors</Link> and <Link to={paths.forFacilities}>DocForum for facilities</Link>. Ready to try
+        it? <Link to={paths.signup}>Create an account</Link> or <Link to={paths.login}>log in</Link>.
       </p>
     </PublicPage>
   );

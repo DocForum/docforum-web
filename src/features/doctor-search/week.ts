@@ -3,10 +3,12 @@
 // re-deriving them: every slot is a UTC instant, every day bucket and clock
 // reading is rendered in the patient's chosen time zone.
 import {
+  addDays,
   buildWeekDates,
   dateInZone,
   formatClockRange,
   formatDayHeading,
+  instantInZone,
   sortByStartTime,
   startOfWeek,
   todayInZone,
@@ -23,6 +25,20 @@ export interface WeekDaySlots {
 /** The Monday starting the week `now` falls in, in the patient's zone. */
 export function currentWeekStart(now: Date, timeZone: string): string {
   return startOfWeek(todayInZone(now, timeZone));
+}
+
+/** A visible calendar interval as UTC instants, computed at local midnight so
+ * weeks spanning a daylight-saving change still cover seven wall-clock days. */
+export function weekUtcRange(
+  weekStart: string,
+  dayOffset: number,
+  dayCount: number,
+  timeZone: string,
+): { from: string; to: string } {
+  return {
+    from: instantInZone(addDays(weekStart, dayOffset), 0, timeZone),
+    to: instantInZone(addDays(weekStart, dayOffset + dayCount), 0, timeZone),
+  };
 }
 
 /** Seven day buckets (Monday first), each with its slots sorted by start. */
@@ -57,9 +73,10 @@ export function nextAvailableAfterWeek(
   weekStart: string,
   timeZone: string,
 ): AvailabilitySlot | null {
-  const weekDates = new Set(buildWeekDates(weekStart));
+  const nextWeekStart = addDays(startOfWeek(weekStart), 7);
   const later = sortByStartTime(slots).filter(
-    (slot) => !weekDates.has(dateInZone(slot.startTime, timeZone)),
+    // ISO dates sort lexicographically.
+    (slot) => dateInZone(slot.startTime, timeZone) >= nextWeekStart,
   );
   return later[0] ?? null;
 }
