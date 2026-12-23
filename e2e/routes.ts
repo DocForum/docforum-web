@@ -67,6 +67,7 @@ export const routes: ReadonlyArray<{
   { path: '/doctor/messages', role: 'doctor', heading: 'Messages' },
   { path: '/doctor/messages/mth-demo-1', role: 'doctor', heading: 'Messages', template: '/doctor/messages/:threadId', liveStream: true },
   { path: '/doctor/patient-chart/prf-patient-demo', role: 'doctor', heading: 'Patient', template: '/doctor/patient-chart/:patientProfileId' },
+  { path: '/doctor/settings', role: 'doctor', heading: 'Account settings' },
   { path: '/facility', role: 'facility', heading: 'Facility dashboard' },
   { path: '/facility/verify', role: 'facility', heading: 'Verify' },
   { path: '/facility/payments', role: 'facility', heading: 'Payout' },

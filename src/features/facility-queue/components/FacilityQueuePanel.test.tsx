@@ -224,9 +224,9 @@ describe('FacilityQueuePanel', () => {
     render(<FacilityQueuePanel facilityId="fac-1" />);
 
     const file = new File(['%PDF-1.4 demo lab result'], 'demo-result.pdf', { type: 'application/pdf' });
-    const uploadInput = (await screen.findAllByLabelText(/attach lab result file/i))[0];
+    const zone = (await screen.findAllByTestId('upload-dropzone'))[0];
+    const uploadInput = zone.querySelector('input[type="file"]') as HTMLInputElement;
     await user.upload(uploadInput, file);
-    await user.click(screen.getByRole('button', { name: /upload lab result/i }));
 
     await waitFor(() => {
       expect(fulfillmentService.uploadFulfillmentLabResult).toHaveBeenCalledWith(
@@ -235,6 +235,7 @@ describe('FacilityQueuePanel', () => {
         file,
         'test-token',
         expect.any(Function),
+        expect.any(AbortSignal),
       );
     });
   });
@@ -242,14 +243,11 @@ describe('FacilityQueuePanel', () => {
   it('rejects unsupported files before uploading', async () => {
     render(<FacilityQueuePanel facilityId="fac-1" />);
 
-    const uploadInput = (await screen.findAllByLabelText(/attach lab result file/i))[0];
-    fireEvent.change(uploadInput, {
-      target: {
-        files: [new File(['demo'], 'demo-result.txt', { type: 'text/plain' })],
-      },
-    });
+    const zone = (await screen.findAllByTestId('upload-dropzone'))[0];
+    const uploadInput = zone.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(uploadInput, { target: { files: [new File(['demo'], 'demo-result.txt', { type: 'text/plain' })] } });
 
-    expect(await screen.findByText(/upload a pdf, jpeg, or png/i)).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/not accepted here|not supported/i);
     expect(fulfillmentService.uploadFulfillmentLabResult).not.toHaveBeenCalled();
   });
 

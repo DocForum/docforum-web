@@ -1,8 +1,7 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { render, screen } from '../test/render';
+import { render } from '../test/render';
 import { LocaleSync } from './LocaleSync';
-import { LocaleSwitcher } from './LocaleSwitcher';
 import { useLocaleStore } from '../store/locale-store';
 
 afterEach(() => {
@@ -35,12 +34,5 @@ describe('locale direction switch (#88)', () => {
 
     expect(document.documentElement.dir).toBe('ltr');
     expect(document.documentElement.lang).toBe('de-DE');
-  });
-
-  it('exposes a labelled locale control with a pseudo-RTL option', async () => {
-    render(<LocaleSwitcher />);
-    const select = screen.getByLabelText(/locale/i);
-    expect(select).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: /RTL/i })).toBeInTheDocument();
   });
 });

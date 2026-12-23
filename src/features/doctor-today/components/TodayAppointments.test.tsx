@@ -6,6 +6,7 @@ import * as queueService from '../../../services/queue-service';
 import * as doctorTodayService from '../../../services/doctor-today-service';
 import { ApiError } from '../../../services/api-client';
 import type { Appointment, IntakeForm } from '../../../types/models';
+import { TIME_ZONE_STORAGE_KEY } from '../../../i18n/time-zone';
 import { TodayAppointments } from './TodayAppointments';
 
 vi.mock('../../../services/queue-service');
@@ -113,5 +114,29 @@ describe('TodayAppointments', () => {
     await user.click(await screen.findByRole('button', { name: /First Patient/i }));
 
     expect(await screen.findByText(/could not load this intake/i)).toBeInTheDocument();
+  });
+
+  it('shows a single time when the schedule zone matches the display zone', async () => {
+    window.localStorage.setItem(TIME_ZONE_STORAGE_KEY, 'Europe/London');
+    try {
+      render(<TodayAppointments scheduleTimeZone="Europe/London" />);
+      await screen.findByText('First Patient (fake)');
+      expect(screen.queryByText(/Your time:/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Schedule time/)).not.toBeInTheDocument();
+    } finally {
+      window.localStorage.removeItem(TIME_ZONE_STORAGE_KEY);
+    }
+  });
+
+  it('shows both times when the schedule zone differs from the display zone', async () => {
+    window.localStorage.setItem(TIME_ZONE_STORAGE_KEY, 'America/New_York');
+    try {
+      render(<TodayAppointments scheduleTimeZone="Asia/Tokyo" />);
+      await screen.findByText('First Patient (fake)');
+      expect(screen.getAllByText(/Your time:/)).toHaveLength(2);
+      expect(screen.getAllByText(/Schedule time \(GMT\+9\):/)).toHaveLength(2);
+    } finally {
+      window.localStorage.removeItem(TIME_ZONE_STORAGE_KEY);
+    }
   });
 });
