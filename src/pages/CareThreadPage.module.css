@@ -1,0 +1,74 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  margin: 0 0 var(--space-2);
+}
+
+.subtitle {
+  color: var(--color-text-muted);
+  margin: 0;
+}
+
+.episodeSwitcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  max-width: 100%;
+}
+
+.episodeLabel {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.episodeList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  max-width: 100%;
+}
+
+.episodeLink {
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-decoration: none;
+  background: var(--color-surface);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+.episodeLinkActive {
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+  border: 2px solid var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+@media (forced-colors: active) {
+  .episodeLinkActive {
+    background: Highlight;
+    color: HighlightText;
+    border: 2px solid Highlight;
+    text-decoration: underline;
+  }
+}
