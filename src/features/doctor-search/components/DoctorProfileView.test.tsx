@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
-import { render, screen } from '../../../test/render';
+import { render, screen, waitFor } from '../../../test/render';
 import { DoctorProfileView } from './DoctorProfileView';
+import { weekUtcRange } from '../week';
 import * as directoryService from '../../../services/doctor-directory-service';
 import * as appointmentsService from '../../../services/appointments-service';
 import type { AvailabilitySlot, PublicDoctor } from '../../../types/models';
@@ -42,7 +43,11 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-11-17T08:00:00.000Z'));
   window.localStorage.setItem('docforum-time-zone', 'UTC');
   vi.mocked(directoryService.getPublicDoctor).mockResolvedValue(DOCTOR);
-  vi.mocked(appointmentsService.getOpenSlots).mockResolvedValue([SLOT]);
+  vi.mocked(appointmentsService.getOpenSlots).mockImplementation(async (_doctorId, range) => {
+    if (!range) return [SLOT];
+    const start = Date.parse(SLOT.startTime);
+    return start >= Date.parse(range.from) && start < Date.parse(range.to) ? [SLOT] : [];
+  });
 });
 
 afterEach(() => {
@@ -60,6 +65,11 @@ function renderProfile() {
 }
 
 describe('DoctorProfileView', () => {
+  it('converts week query boundaries from the patient zone across DST', () => {
+    const range = weekUtcRange('2026-03-02', 0, 7, 'America/New_York');
+    expect(range.from).toBe('2026-03-02T05:00:00.000Z');
+    expect(range.to).toBe('2026-03-09T04:00:00.000Z');
+  });
   it('shows the doctor name, verified specialties and both zones when different', async () => {
     renderProfile();
 
@@ -67,6 +77,33 @@ describe('DoctorProfileView', () => {
     expect(screen.getByRole('list', { name: /Verified specialties/i })).toHaveTextContent('Dermatology');
     expect(screen.getByText(/Times are shown in your time zone/i)).toHaveTextContent('UTC');
     expect(screen.getByText(/local time:/i)).toHaveTextContent('Europe/London');
+  });
+
+  it('loads each later week with its own UTC range and keeps the next week prefetched', async () => {
+    const user = userEvent.setup();
+    renderProfile();
+    await screen.findByRole('heading', { name: 'Dr. Ada Example' });
+    expect(appointmentsService.getOpenSlots).toHaveBeenCalledWith(
+      'doc-1',
+      { from: '2026-11-16T00:00:00.000Z', to: '2026-11-23T00:00:00.000Z' },
+      expect.any(AbortSignal),
+    );
+    expect(appointmentsService.getOpenSlots).toHaveBeenCalledWith(
+      'doc-1',
+      { from: '2026-11-23T00:00:00.000Z', to: '2026-11-30T00:00:00.000Z' },
+      expect.any(AbortSignal),
+    );
+
+    const next = screen.getByRole('button', { name: /next week/i });
+    await user.click(next);
+    await user.click(next);
+    await user.click(next);
+
+    await waitFor(() => expect(appointmentsService.getOpenSlots).toHaveBeenCalledWith(
+      'doc-1',
+      { from: '2026-12-07T00:00:00.000Z', to: '2026-12-14T00:00:00.000Z' },
+      expect.any(AbortSignal),
+    ));
   });
 
   it('hands a selected slot off to the booking flow with the slot preselected', async () => {

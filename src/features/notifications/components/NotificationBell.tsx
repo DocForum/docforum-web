@@ -10,6 +10,7 @@ import { notificationDestination } from '../notification-meta';
 import { formatNotificationTime } from '../notification-time';
 import { NotificationIcon } from './NotificationIcon';
 import { notificationMeta } from '../notification-meta';
+import { paths } from '../../../routes/paths';
 import styles from './NotificationBell.module.css';
 
 /** Only the newest few rows fit in a dropdown; the page shows the rest. */
@@ -151,7 +152,7 @@ export function NotificationBell() {
           )}
 
           <div className={styles.footer}>
-            <Link to="/notifications" className={styles.viewAll}>
+            <Link to={paths.notifications} className={styles.viewAll}>
               {t('notifications.bell.viewAll', 'View all notifications')}
             </Link>
             <button

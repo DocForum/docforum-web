@@ -6,6 +6,7 @@ import { useT, type Translate } from '../../../i18n/useT';
 import { ApiError } from '../../../services/api-client';
 import { useReferralDetail } from '../hooks/useReferralDetail';
 import type { AppointmentStatus } from '../../../types/models';
+import { paths } from '../../../routes/paths';
 import { ReferralAccessDenied } from './ReferralAccessDenied';
 import { ReferralStatusPill } from './ReferralStatusPill';
 import { SnapshotContextViewer } from './SnapshotContextViewer';
@@ -58,12 +59,12 @@ export function ReferralDetailPage({ referralId }: { referralId: string }) {
       errorMessage={(error) =>
         errorText(error) ?? t('referrals.detail.loadFailed', 'Could not load this referral. Please try again.')
       }
-      fallback={{ label: t('referrals.detail.back', 'Back to referrals'), to: '/doctor/referrals' }}
+      fallback={{ label: t('referrals.detail.back', 'Back to referrals'), to: paths.doctor.referrals }}
       loading={<Skeleton lines={6} label={t('referrals.detail.loading', 'Loading referral…')} />}
     >
       {(referral) => (
         <div className={styles.root}>
-          <Link className={styles.backLink} to="/doctor/referrals">
+          <Link className={styles.backLink} to={paths.doctor.referrals}>
             {t('referrals.detail.back', 'Back to referrals')}
           </Link>
 
@@ -96,7 +97,7 @@ export function ReferralDetailPage({ referralId }: { referralId: string }) {
                   (issue #6) — the referral payload only freezes when the
                   appointment was linked, so we show that and link over rather
                   than fetching appointment data here. */}
-              <Link className={styles.appointmentLink} to={`/doctor/appointments/${referral.resultingAppointmentId}`}>
+              <Link className={styles.appointmentLink} to={paths.doctor.appointments(referral.resultingAppointmentId)}>
                 {t('referrals.detail.viewAppointment', 'View appointment')}
               </Link>
             </section>

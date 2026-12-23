@@ -79,6 +79,8 @@ When you add or change a shared component in `src/components/`, add or
 update a Storybook story alongside it so its loading, error, disabled and
 interactive states can be reviewed in isolation. Run `npm run storybook`
 to view stories locally; the deployment includes them at `/storybook/`.
+Every PR also builds Storybook in CI (`npm run build-storybook`), so a broken
+story fails the PR before it can block the Pages deploy.
 
 ## 2. Find something to work on
 
