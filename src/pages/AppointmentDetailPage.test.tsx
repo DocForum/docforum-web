@@ -79,12 +79,10 @@ const NEW_SLOT: AvailabilitySlot = { ...makeSlot('slot-new', isoInDays(8, 14)), 
 const NOW = new Date('2026-10-16T12:00:00Z');
 
 const QUEUE: AppointmentQueue = {
-  appointmentId: 'apt-1',
-  phase: 'waiting',
-  peopleAhead: 2,
+  position: 2,
   estimatedWaitMinutes: 9,
-  checkInOpensAt: null,
   checkedInAt: '2026-10-16T11:40:00Z',
+  startedAt: null,
 };
 
 function appointment(overrides: Partial<PatientAppointment> = {}): PatientAppointment {
@@ -430,7 +428,7 @@ describe('AppointmentDetailPage', () => {
 
       renderAt('/patient/appointments/apt-1');
 
-      expect(await screen.findByText(/2 people ahead of you/i)).toBeInTheDocument();
+      expect(await screen.findByText(/about 2 ahead of you/i)).toBeInTheDocument();
       expect(screen.getByText(/about 9 min \(estimate\)/i)).toBeInTheDocument();
     });
 
@@ -444,7 +442,7 @@ describe('AppointmentDetailPage', () => {
 
         renderAt('/patient/appointments/apt-1');
 
-        expect(await screen.findByText(/2 people ahead of you/i)).toBeInTheDocument();
+        expect(await screen.findByText(/about 2 ahead of you/i)).toBeInTheDocument();
         expect(screen.queryByText(/nothing to check in to/i)).not.toBeInTheDocument();
       },
     );
