@@ -10,7 +10,10 @@ import type {
   PrescriptionItemInput,
 } from '../../../types/models';
 import { useEligibleFacilities, useIssueLabOrder, useIssuePrescription } from '../hooks/useConsultationOrders';
-import { resolvePricing, type PriceMode } from '../pricing';
+import { useOrderPrice, type OrderPrice } from '../hooks/useOrderPrice';
+import { amountLabel } from '../../payments/stroops';
+import { useErrorText } from '../../../hooks/useErrorText';
+import { EMPTY_MEDICATION, MedicationField, type MedicationValue } from './MedicationField';
 import styles from './ConsultationOutcomePanel.module.css';
 import { paths } from '../../../routes/paths';
 
@@ -19,9 +22,33 @@ export interface OrderFormProps {
   onIssued: (order: IssuedPrescription | IssuedLabOrder) => void;
 }
 
+/** The price went away between loading the list and submitting the order. */
+function isPriceGoneError(error: unknown): error is ApiError {
+  return (
+    error instanceof ApiError &&
+    (error.code === 'PRICE_ON_REQUEST' || error.code === 'ITEM_RETIRED')
+  );
+}
+
 /** A 403 here is docforum-core's verified-doctor gate, not a permission bug. */
 export function OrderErrorAlert({ error }: { error: unknown }) {
+  const errorText = useErrorText();
   if (!error) return null;
+
+  if (isPriceGoneError(error)) {
+    return (
+      <div className={styles.alert} role="alert">
+        <p className={styles.alertTitle}>That item no longer has a published price</p>
+        <p>
+          {error.code === 'ITEM_RETIRED'
+            ? 'The facility has stopped offering it.'
+            : errorText(error)?.message}
+        </p>
+        <p>This order wasn’t issued. Pick another item or enter a manual price.</p>
+      </div>
+    );
+  }
+
   const isForbidden = error instanceof ApiError && error.status === 403;
   const message = error instanceof Error ? error.message : 'The order could not be issued.';
 
@@ -111,21 +138,26 @@ function FacilityField({
   );
 }
 
-interface PriceState {
-  mode: PriceMode;
-  catalogItemCode: string;
-  amountXlm: string;
-  setMode: (mode: PriceMode) => void;
-  setCatalogItemCode: (value: string) => void;
-  setAmountXlm: (value: string) => void;
-}
-
 /**
  * docforum-core takes exactly ONE of `catalogItemCode` (the facility's
  * published price) or `amountStroops` (a manual price), never both.
  */
-function PriceFields({ price }: { price: PriceState }) {
+function PriceFields({
+  price,
+  facilityId,
+  noun,
+}: {
+  price: OrderPrice;
+  facilityId: string;
+  noun: 'pharmacy' | 'lab';
+}) {
   const groupName = useId();
+  const itemId = useId();
+
+  let placeholder = 'Choose an item';
+  if (!facilityId) placeholder = `Choose a ${noun} first`;
+  else if (price.isLoading) placeholder = 'Loading prices…';
+
   return (
     <fieldset className={styles.fieldset}>
       <legend className={styles.legend}>Price</legend>
@@ -135,6 +167,7 @@ function PriceFields({ price }: { price: PriceState }) {
             type="radio"
             name={groupName}
             checked={price.mode === 'catalog'}
+            disabled={price.hasNoPrices}
             onChange={() => price.setMode('catalog')}
           />
           Facility price list
@@ -150,15 +183,47 @@ function PriceFields({ price }: { price: PriceState }) {
         </label>
       </div>
 
+      {price.hasNoPrices && (
+        <p className={styles.hint} role="status">
+          This {noun} has no published prices, enter an amount.
+        </p>
+      )}
+
       {price.mode === 'catalog' ? (
-        <TextField
-          label="Catalog item code"
-          value={price.catalogItemCode}
-          onChange={(event) => price.setCatalogItemCode(event.target.value)}
-          placeholder="e.g. amox-500-cap"
-          maxLength={100}
-          autoComplete="off"
-        />
+        <div className={styles.field}>
+          <label htmlFor={itemId} className={styles.label}>
+            Price list item
+          </label>
+          <select
+            id={itemId}
+            className={styles.select}
+            value={price.catalogItemCode}
+            onChange={(event) => price.setCatalogItemCode(event.target.value)}
+            disabled={!facilityId || price.isLoading || price.isError}
+          >
+            <option value="">{placeholder}</option>
+            {price.options.map((option) => (
+              <option
+                key={option.code}
+                value={option.code}
+                disabled={option.amountStroops === null}
+              >
+                {option.name} —{' '}
+                {option.amountStroops === null
+                  ? 'price on request'
+                  : amountLabel(option.amountStroops)}
+              </option>
+            ))}
+          </select>
+          {price.isError && (
+            <div className={styles.priceError} role="alert">
+              <p>Couldn’t load this {noun}’s prices. Try again, or enter a manual price.</p>
+              <Button type="button" variant="secondary" size="small" onClick={() => void price.refetch()}>
+                Try again
+              </Button>
+            </div>
+          )}
+        </div>
       ) : (
         <TextField
           label="Price (XLM)"
@@ -171,32 +236,46 @@ function PriceFields({ price }: { price: PriceState }) {
       )}
       <p className={styles.hint}>
         {price.mode === 'catalog'
-          ? 'The facility’s published price is looked up and snapshotted on the payment intent.'
+          ? 'The patient is charged the facility’s published price at the moment you issue the order.'
           : '1 XLM = 10,000,000 stroops. The amount is sent as integer stroops.'}
       </p>
     </fieldset>
   );
 }
 
-interface ItemRow extends PrescriptionItemInput {
+interface ItemRow {
   key: number;
+  medication: MedicationValue;
+  dosage: string;
+  frequency: string;
+  duration: string;
 }
 
 let nextKey = 1;
 function newMedicationRow(): ItemRow {
-  return { key: nextKey++, drugName: '', dosage: '', frequency: '', duration: '' };
+  return { key: nextKey++, medication: EMPTY_MEDICATION, dosage: '', frequency: '', duration: '' };
+}
+
+/** Exactly one of `medicationId` and `drugName`, never both. */
+function toItemInput({ medication, dosage, frequency, duration }: ItemRow): PrescriptionItemInput {
+  const regimen = {
+    dosage: dosage.trim(),
+    frequency: frequency.trim(),
+    duration: duration.trim(),
+  };
+  return medication.choice.kind === 'catalogue'
+    ? { medicationId: medication.choice.medicationId, ...regimen }
+    : { drugName: medication.text.trim(), ...regimen };
 }
 
 export function PrescriptionForm({ consultationId, onIssued }: OrderFormProps) {
   const issuePrescription = useIssuePrescription();
   const [facilityProfileId, setFacilityProfileId] = useState('');
   const [items, setItems] = useState<ItemRow[]>([newMedicationRow()]);
-  const [mode, setMode] = useState<PriceMode>('manual');
-  const [catalogItemCode, setCatalogItemCode] = useState('');
-  const [amountXlm, setAmountXlm] = useState('');
+  const price = useOrderPrice(facilityProfileId);
   const [error, setError] = useState<string | null>(null);
 
-  const updateItem = (key: number, patch: Partial<PrescriptionItemInput>) => {
+  const updateItem = (key: number, patch: Partial<Omit<ItemRow, 'key'>>) => {
     setItems((current) =>
       current.map((item) => (item.key === key ? { ...item, ...patch } : item)),
     );
@@ -222,22 +301,30 @@ export function PrescriptionForm({ consultationId, onIssued }: OrderFormProps) {
     }
 
     const blankItem = items.some(
-      (item) => !item.drugName.trim() || !item.dosage.trim() || !item.frequency.trim() || !item.duration.trim(),
+      (item) => !item.medication.text.trim() || !item.dosage.trim() || !item.frequency.trim() || !item.duration.trim(),
     );
     if (blankItem) {
       setError('Every medication needs a name, dose, frequency and duration.');
       return;
     }
 
+    const uncommitted = items.findIndex((item) => item.medication.choice.kind === 'none');
+    if (uncommitted !== -1) {
+      setError(
+        `Pick medication ${uncommitted + 1} from the list, or choose “Use an unlisted medication”.`,
+      );
+      return;
+    }
+
     const tooLong = items.some((item) =>
-      [item.drugName, item.dosage, item.frequency, item.duration].some((value) => value.trim().length > 200),
+      [item.medication.text, item.dosage, item.frequency, item.duration].some((value) => value.trim().length > 200),
     );
     if (tooLong) {
       setError('Medication fields are at most 200 characters each.');
       return;
     }
 
-    const pricing = resolvePricing(mode, catalogItemCode, amountXlm);
+    const pricing = price.resolve();
     if (!pricing.ok) {
       setError(pricing.error);
       return;
@@ -248,21 +335,17 @@ export function PrescriptionForm({ consultationId, onIssued }: OrderFormProps) {
         consultationId,
         input: {
           facilityProfileId,
-          items: items.map(({ drugName, dosage, frequency, duration }) => ({
-            drugName: drugName.trim(),
-            dosage: dosage.trim(),
-            frequency: frequency.trim(),
-            duration: duration.trim(),
-          })),
+          items: items.map(toItemInput),
           ...pricing.pricing,
         },
       });
       onIssued(issued);
       setItems([newMedicationRow()]);
-      setAmountXlm('');
-      setCatalogItemCode('');
-    } catch {
-      // Rendered from the mutation's error below.
+      price.reset();
+    } catch (failure) {
+      // Rendered from the mutation's error below. A withdrawn price also means
+      // the list on screen is out of date.
+      if (isPriceGoneError(failure)) void price.refetch();
     }
   };
 
@@ -278,14 +361,10 @@ export function PrescriptionForm({ consultationId, onIssued }: OrderFormProps) {
         <legend className={styles.legend}>Medications</legend>
         {items.map((item, index) => (
           <div key={item.key} className={styles.itemCard}>
-            <p className={styles.itemHeading}>Medication {index + 1}</p>
-            <TextField
-              label="Medication"
-              value={item.drugName}
-              onChange={(event) => updateItem(item.key, { drugName: event.target.value })}
-              maxLength={200}
-              autoComplete="off"
-              required
+            <MedicationField
+              label={`Medication ${index + 1}`}
+              value={item.medication}
+              onChange={(medication) => updateItem(item.key, { medication })}
             />
             <div className={styles.itemGrid}>
               <TextField
@@ -331,16 +410,7 @@ export function PrescriptionForm({ consultationId, onIssued }: OrderFormProps) {
         </Button>
       </fieldset>
 
-      <PriceFields
-        price={{
-          mode,
-          catalogItemCode,
-          amountXlm,
-          setMode,
-          setCatalogItemCode,
-          setAmountXlm,
-        }}
-      />
+      <PriceFields price={price} facilityId={facilityProfileId} noun="pharmacy" />
 
       {error && (
         <p className={styles.error} role="alert">
@@ -371,9 +441,7 @@ export function LabOrderForm({ consultationId, onIssued }: OrderFormProps) {
   const [tests, setTests] = useState<TestRow[]>([newTestRow()]);
   const [urgency, setUrgency] = useState<LabOrderUrgency>('routine');
   const [notes, setNotes] = useState('');
-  const [mode, setMode] = useState<PriceMode>('manual');
-  const [catalogItemCode, setCatalogItemCode] = useState('');
-  const [amountXlm, setAmountXlm] = useState('');
+  const price = useOrderPrice(facilityProfileId);
   const [error, setError] = useState<string | null>(null);
 
   const updateTest = (key: number, testType: string) => {
@@ -401,7 +469,7 @@ export function LabOrderForm({ consultationId, onIssued }: OrderFormProps) {
       return;
     }
 
-    const pricing = resolvePricing(mode, catalogItemCode, amountXlm);
+    const pricing = price.resolve();
     if (!pricing.ok) {
       setError(pricing.error);
       return;
@@ -425,15 +493,15 @@ export function LabOrderForm({ consultationId, onIssued }: OrderFormProps) {
         onIssued(issued);
         remaining = remaining.filter((row) => row.key !== test.key);
         setTests(remaining.length > 0 ? remaining : [newTestRow()]);
-      } catch {
+      } catch (failure) {
+        if (isPriceGoneError(failure)) void price.refetch();
         setTests(remaining);
         return;
       }
     }
 
     setNotes('');
-    setAmountXlm('');
-    setCatalogItemCode('');
+    price.reset();
   };
 
   return (
@@ -507,16 +575,7 @@ export function LabOrderForm({ consultationId, onIssued }: OrderFormProps) {
         />
       </div>
 
-      <PriceFields
-        price={{
-          mode,
-          catalogItemCode,
-          amountXlm,
-          setMode,
-          setCatalogItemCode,
-          setAmountXlm,
-        }}
-      />
+      <PriceFields price={price} facilityId={facilityProfileId} noun="lab" />
 
       {error && (
         <p className={styles.error} role="alert">

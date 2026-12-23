@@ -12,11 +12,6 @@
   color: var(--color-text-muted);
 }
 
-.numeric {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
 .capitalise {
   text-transform: capitalize;
 }
@@ -75,15 +70,16 @@
   vertical-align: top;
 }
 
+/* Long addresses wrap instead of pushing the table out of its card. */
+.table tbody th {
+  min-width: 9rem;
+  overflow-wrap: anywhere;
+}
+
 .table thead th {
   font-size: 0.85rem;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-}
-
-.table thead th.numeric,
-.table td.numeric {
-  text-align: right;
 }
 
 .srOnly {
@@ -147,6 +143,36 @@
 
 .inviteRow .input {
   flex: 1 1 16rem;
+}
+
+.listHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 1.5rem 0 0.75rem;
+}
+
+.listTitle {
+  margin: 0;
+}
+
+.listFilter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex: 0 1 14rem;
+}
+
+.absoluteTime {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.loadMore {
+  margin-top: 0.9rem;
 }
 
 .inlineConfirm {

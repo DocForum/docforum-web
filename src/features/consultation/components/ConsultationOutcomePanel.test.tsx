@@ -190,6 +190,8 @@ beforeEach(() => {
   vi.mocked(consultationService.createConsultationReferral).mockResolvedValue([REFERRAL]);
   vi.mocked(verificationService.listSpecialties).mockResolvedValue(SPECIALTIES);
   vi.mocked(searchService.searchDoctors).mockResolvedValue(DOCTORS);
+  vi.mocked(facilityService.getFacilityPriceHistory).mockResolvedValue([]);
+  vi.mocked(prescriptionsService.searchMedications).mockResolvedValue([]);
   vi.mocked(prescriptionsService.issuePrescription).mockResolvedValue(PRESCRIPTION);
   vi.mocked(prescriptionsService.issueLabOrder).mockResolvedValue(LAB_ORDER);
 });
@@ -204,6 +206,16 @@ async function closeConsultation() {
 
   await screen.findByText(/consultation closed/i);
   return user;
+}
+
+/** Free text needs an explicit choice (#426). */
+async function typeUnlistedMedication(
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+  name: string,
+) {
+  await user.type(screen.getByRole('combobox', { name: label }), name);
+  await user.click(await screen.findByRole('option', { name: /use an unlisted medication/i }));
 }
 
 async function fillReferralTarget(
@@ -404,14 +416,13 @@ describe('ConsultationOutcomePanel', () => {
 
     await user.selectOptions(screen.getByLabelText(/dispensing pharmacy/i), 'fac-pharmacy');
 
-    const medicationNames = screen.getAllByLabelText('Medication');
-    await user.type(medicationNames[0], 'Amoxicillin (fake)');
+    await typeUnlistedMedication(user, 'Medication 1', 'Amoxicillin (fake)');
     await user.type(screen.getAllByLabelText('Dose')[0], '500 mg');
     await user.type(screen.getAllByLabelText('Frequency')[0], 'every 8 hours');
     await user.type(screen.getAllByLabelText('Duration')[0], '5 days');
 
     await user.click(screen.getByRole('button', { name: /add another medication/i }));
-    await user.type(screen.getAllByLabelText('Medication')[1], 'Ibuprofen (fake)');
+    await typeUnlistedMedication(user, 'Medication 2', 'Ibuprofen (fake)');
     await user.type(screen.getAllByLabelText('Dose')[1], '200 mg');
     await user.type(screen.getAllByLabelText('Frequency')[1], 'twice daily');
     await user.type(screen.getAllByLabelText('Duration')[1], '3 days');
@@ -479,7 +490,7 @@ describe('ConsultationOutcomePanel', () => {
     const user = await closeConsultation();
 
     await user.selectOptions(screen.getByLabelText(/dispensing pharmacy/i), 'fac-pharmacy');
-    await user.type(screen.getByLabelText('Medication'), 'Amoxicillin (fake)');
+    await typeUnlistedMedication(user, 'Medication 1', 'Amoxicillin (fake)');
     await user.type(screen.getByLabelText('Dose'), '500 mg');
     await user.type(screen.getByLabelText('Frequency'), 'every 8 hours');
     await user.type(screen.getByLabelText('Duration'), '5 days');
