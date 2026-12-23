@@ -146,7 +146,8 @@ scoped (and why).
 - CI (typecheck, tests, build) must pass before merge — it runs
   automatically on your PR. CI also runs the repository checks:
   `npm run check:no-backups`, `npm run check:api-client`, `npm run check:i18n`,
-  `npm run check:stellar-boundary`, `npm run lint`, `npm run test:coverage`,
+  `npm run check:stellar-boundary`, `npm run lint` (which includes
+  `eslint-plugin-jsx-a11y` recommended rules on `src/**/*.tsx`), `npm run test:coverage`,
   `npm run check:dist`, `npm run check:csp`, `npm run check:bundle` and the
   warn-only `npm run check:contract-drift`. `check:stellar-boundary` fails if
   anything in `src/` imports the Stellar SDK, builds a Horizon client or

@@ -140,8 +140,10 @@ export function DevPanel() {
           {KNOWN_FLAGS.map((flag) => {
             const checked = flagOverrides[flag] ?? flag === 'notification_preferences';
             return (
-              <label key={flag} className={styles.flagRow} title={FLAG_DESCRIPTIONS[flag]}>
+              // eslint-disable-next-line jsx-a11y/label-has-associated-control -- label wraps checkbox and nested flag name/description spans (https://github.com/DocForum/docforum-web/issues/458)
+              <label key={flag} htmlFor={`mock-flag-${flag}`} className={styles.flagRow} title={FLAG_DESCRIPTIONS[flag]}>
                 <input
+                  id={`mock-flag-${flag}`}
                   type="checkbox"
                   checked={checked}
                   onChange={(event) => {

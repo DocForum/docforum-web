@@ -132,6 +132,7 @@ export function FollowUpRequests() {
     <section className={styles.section} aria-labelledby="follow-up-heading">
       <h3 id="follow-up-heading">Follow-up requested by your doctor</h3>
 
+      {/* eslint-disable-next-line jsx-a11y/interactive-supports-focus -- composite tablist widget: roving focus lives on the tab buttons inside (https://github.com/DocForum/docforum-web/issues/458) */}
       <div className={styles.tabs} role="tablist" aria-label="Follow-up requests" onKeyDown={onTabKeyDown}>
         {TABS.map((item, index) => (
           <button
