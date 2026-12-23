@@ -53,6 +53,17 @@ jobs:
       # check). Re-running them here only turned one failing test into two
       # red checks. build:preview still runs `tsc -b`.
 
+      # The preview bundle includes the mock API, which is not part of the
+      # production budget. Measure a production build first so the PR comment
+      # compares like with like against main's CI baseline (issue #475); the
+      # budget itself is enforced in CI's Frontend job.
+      - name: Measure production bundle size
+        run: |
+          set -euo pipefail
+          npm run build
+          npm run check:bundle -- --json bundle-size.json || true
+          test -s bundle-size.json
+
       - name: Build preview
         run: npm run build:preview
         env:
@@ -72,6 +83,9 @@ jobs:
 
       - name: Prove the preview is mock-only
         run: npm run check:preview
+
+      - name: Include bundle size report in the preview artifact
+        run: cp bundle-size.json dist/bundle-size.json
 
       # The PR number is part of the artifact name so the comment job can
       # resolve it without relying on workflow_run.pull_requests (empty for

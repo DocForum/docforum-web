@@ -12,6 +12,7 @@ import type {
 import { useEligibleFacilities, useIssueLabOrder, useIssuePrescription } from '../hooks/useConsultationOrders';
 import { resolvePricing, type PriceMode } from '../pricing';
 import styles from './ConsultationOutcomePanel.module.css';
+import { paths } from '../../../routes/paths';
 
 export interface OrderFormProps {
   consultationId: string;
@@ -32,7 +33,7 @@ export function OrderErrorAlert({ error }: { error: unknown }) {
           docforum-core rejected this order because this account isn’t verified to
           prescribe yet. Check your verification status before trying again.
         </p>
-        <Link className={styles.alertLink} to="/doctor/verification">
+        <Link className={styles.alertLink} to={paths.doctor.verification}>
           Check verification status
         </Link>
       </div>

@@ -98,11 +98,12 @@ export function uploadFulfillmentLabResult(
   file: File,
   accessToken: string,
   onProgress?: (percent: number) => void,
+  signal?: AbortSignal,
 ): Promise<FulfillmentQueueItem> {
   return apiUploadRaw<FulfillmentQueueItem>(
     `/orders/lab-orders/${encodeURIComponent(itemId)}/result`,
     file,
     file.type,
-    { accessToken, onProgress },
+    { accessToken, onProgress, signal },
   );
 }

@@ -5,6 +5,7 @@ import { invalidateApplication } from './useVerification';
 import { useAuthStore } from '../../../store/auth-store';
 import { uploadPercent } from '../requirements';
 import type { CredentialType, DoctorCredential } from '../../../types/models';
+import type { UploadContext } from '../../../components/Upload';
 
 export interface CredentialUploadInput {
   file: File;
@@ -45,10 +46,14 @@ function useUploadSlot() {
     [],
   );
 
-  const begin = useCallback((totalBytes: number) => {
+  const begin = useCallback((totalBytes: number, parentSignal?: AbortSignal) => {
     cancelledRef.current = false;
     const controller = new AbortController();
     controllerRef.current = controller;
+    if (parentSignal) {
+      if (parentSignal.aborted) controller.abort();
+      else parentSignal.addEventListener('abort', () => controller.abort(), { once: true });
+    }
     setProgress({ loadedBytes: 0, totalBytes, percent: 0 });
     return controller.signal;
   }, []);
@@ -77,26 +82,26 @@ export function useCredentialUpload() {
   const queryClient = useQueryClient();
   const { progress, begin, track, finish, abort, isCancelled } = useUploadSlot();
 
-  const mutation = useMutation<DoctorCredential, Error, CredentialUploadInput>({
-    mutationFn: ({ file, type }) =>
+  const mutation = useMutation<DoctorCredential, Error, CredentialUploadInput & { context: UploadContext }>({
+    mutationFn: ({ file, type, context }) =>
       verificationService.uploadCredential(file, type, accessToken!, {
-        signal: begin(file.size),
-        onProgress: track,
+        signal: begin(file.size, context.signal),
+        onProgress: (loadedBytes, totalBytes) => {
+          track(loadedBytes, totalBytes);
+          context.onProgress(totalBytes ? (loadedBytes / totalBytes) * 100 : 0);
+        },
       }),
     onSuccess: () => invalidateApplication(queryClient),
   });
+  const mutateAsync = mutation.mutateAsync;
 
   const upload = useCallback(
-    (input: CredentialUploadInput, onDone?: (credential: DoctorCredential) => void) => {
-      mutation.mutate(input, {
-        onSuccess: (credential) => {
-          finish();
-          onDone?.(credential);
-        },
-        onError: finish,
-      });
+    (input: CredentialUploadInput, context: UploadContext) => {
+      const result = mutateAsync({ ...input, context });
+      void result.finally(finish).catch(() => undefined);
+      return result;
     },
-    [mutation, finish],
+    [mutateAsync, finish],
   );
 
   return {

@@ -18,6 +18,7 @@ import { Logo } from './Logo';
 import { useUnreadMessageCount } from '../features/messaging/hooks/useMessageThreads';
 import { OfflineBanner } from './OfflineBanner';
 import { paths } from '../routes/paths';
+import { preloadOnIntent } from '../routes/lazy';
 import { RateLimitNotice } from './RateLimitNotice';
 import { RecordSearch } from '../features/search-records/components/RecordSearch';
 import { NotificationBell } from '../features/notifications/components/NotificationBell';
@@ -179,7 +180,7 @@ export function Layout() {
             <span className={styles.toggleBar} />
             <span className={styles.toggleBar} />
           </button>
-          <Link to="/" className={styles.brand} aria-label={t('shell.brandAria', 'DocForum home')}>
+          <Link to={paths.home} className={styles.brand} aria-label={t('shell.brandAria', 'DocForum home')}>
             <Logo size={24} />
             <span>DocForum</span>
           </Link>
@@ -190,6 +191,7 @@ export function Layout() {
             <RRNavLink
               key={item.to}
               to={item.to}
+              {...preloadOnIntent(item.to)}
               className={({ isActive }) =>
                 styles.navLink + (isActive ? ` ${styles.navLinkActive}` : '')
               }
@@ -206,6 +208,7 @@ export function Layout() {
             <RRNavLink
               key={item.to}
               to={item.to}
+              {...preloadOnIntent(item.to)}
               className={({ isActive }) =>
                 styles.navLink + (isActive ? ` ${styles.navLinkActive}` : '')
               }
@@ -218,6 +221,7 @@ export function Layout() {
             <Flag name="notification_preferences">
               <RRNavLink
                 to={paths.notificationSettings}
+                {...preloadOnIntent(paths.notificationSettings)}
                 className={({ isActive }) =>
                   styles.navLink + (isActive ? ` ${styles.navLinkActive}` : '')
                 }
@@ -278,7 +282,7 @@ export function Layout() {
         {/* Router link, not a raw href: under the GitHub Pages base path a bare
             "/…" href leaves the app. The analytics disclosure moved to
             /privacy/analytics when /privacy became the public privacy page. */}
-        <Link to="/privacy/analytics" className={styles.footerMutedLink}>
+        <Link to={paths.privacyAnalytics} className={styles.footerMutedLink}>
           {t('shell.footer.privacy', 'Privacy & analytics')}
         </Link>
       </footer>
@@ -330,6 +334,7 @@ export function Layout() {
                 <RRNavLink
                   key={item.to}
                   to={item.to}
+                  {...preloadOnIntent(item.to)}
                   className={({ isActive }) =>
                     styles.drawerLink +
                     (isActive ? ` ${styles.drawerLinkActive}` : '')
@@ -343,6 +348,7 @@ export function Layout() {
               ))}
               <RRNavLink
                 to={paths.accountSecurity}
+                {...preloadOnIntent(paths.accountSecurity)}
                 className={({ isActive }) =>
                   styles.drawerLink + (isActive ? ` ${styles.drawerLinkActive}` : '')
                 }
@@ -353,6 +359,7 @@ export function Layout() {
               <Flag name="notification_preferences">
                 <RRNavLink
                   to={paths.notificationSettings}
+                  {...preloadOnIntent(paths.notificationSettings)}
                   className={({ isActive }) =>
                     styles.drawerLink +
                     (isActive ? ` ${styles.drawerLinkActive}` : '')
@@ -378,6 +385,7 @@ export function Layout() {
                 <RRNavLink
                   key={item.to}
                   to={item.to}
+                  {...preloadOnIntent(item.to)}
                   className={({ isActive }) =>
                     styles.drawerLink +
                     (isActive ? ` ${styles.drawerLinkActive}` : '')
