@@ -395,7 +395,7 @@ export function CatalogConsole() {
                     <tr key={item.id}>
                       <td>{item.name}</td>
                       <td><code>{item.slug}</code></td>
-                      {!realTab && <td>{item.usageCount}</td>}
+                      {!realTab && <td><bdi dir="ltr">{item.usageCount}</bdi></td>}
                       <td>{item.active ? 'Active' : 'Retired'}</td>
                       <td className={styles.actions}>
                         <button type="button" onClick={() => startEdit(item)}>Edit</button>

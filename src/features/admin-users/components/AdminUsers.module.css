@@ -13,7 +13,7 @@
 }
 
 .numeric {
-  text-align: right;
+  text-align: end;
   font-variant-numeric: tabular-nums;
 }
 
@@ -71,7 +71,7 @@
 .table td {
   padding: 0.5rem 0.6rem;
   border-bottom: 1px solid var(--color-border);
-  text-align: left;
+  text-align: start;
   vertical-align: top;
 }
 
@@ -83,7 +83,7 @@
 
 .table thead th.numeric,
 .table td.numeric {
-  text-align: right;
+  text-align: end;
 }
 
 .srOnly {
@@ -129,7 +129,7 @@
 .notice {
   margin: 0;
   padding: 0.7rem 0.9rem;
-  border-left: 4px solid var(--color-warning);
+  border-inline-start: 4px solid var(--color-warning);
   border-radius: 0.35rem;
   background: var(--color-warning-surface);
 }

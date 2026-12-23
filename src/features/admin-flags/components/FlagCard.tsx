@@ -47,9 +47,9 @@ export function FlagCard({ flag, lastChange, now, saving, onToggle, onEdit }: Fl
       {flag.kind === 'percentage' && (
         <div className={styles.rollout} data-off={!flag.enabled || undefined}>
           <div className={styles.rolloutTrack} aria-hidden="true">
-            <div className={styles.rolloutFill} style={{ width: `${flag.rolloutPercentage ?? 0}%` }} />
+            <div className={styles.rolloutFill} style={{ width: `$<bdi dir="ltr">{flag.rolloutPercentage ?? 0}%</bdi>` }} />
           </div>
-          <span className={styles.rolloutValue}>{flag.rolloutPercentage ?? 0}%</span>
+          <span className={styles.rolloutValue}><bdi dir="ltr">{flag.rolloutPercentage ?? 0}%</bdi></span>
         </div>
       )}
 

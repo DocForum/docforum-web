@@ -17,7 +17,7 @@
 .notice { padding: .8rem; border-radius: 8px; background: var(--color-success-surface); color: var(--color-success); }
 .tableWrap { overflow-x: auto; border: 1px solid var(--color-border); border-radius: 10px; }
 .tableWrap table { width: 100%; border-collapse: collapse; min-width: 650px; }
-.tableWrap th, .tableWrap td { text-align: left; padding: .8rem; border-bottom: 1px solid var(--color-border-subtle); }
+.tableWrap th, .tableWrap td { text-align: start; padding: .8rem; border-bottom: 1px solid var(--color-border-subtle); }
 .tableWrap th { background: var(--color-surface-alt); font-size: .82rem; }
 .actions { display: flex; gap: .8rem; }
 .actions button, .pager button, .tableWrap button, .warning button { border: 0; background: transparent; color: var(--color-accent); font: inherit; text-decoration: underline; cursor: pointer; }
@@ -32,3 +32,8 @@
 .dialog { width: min(100%, 480px); background: white; border-radius: 14px; padding: 1.3rem; box-shadow: 0 20px 60px #0003; }
 .dialog h2 { margin-top: 0; }
 @media (max-width: 600px) { .page { padding: 1rem; } .fields { display: grid; } .fields label, .toolbar label { width: 100%; } .toolbar input, .fields input { width: 100%; } }
+
+.tableWrap code {
+  direction: ltr;
+  unicode-bidi: isolate;
+}

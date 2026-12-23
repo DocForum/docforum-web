@@ -25,13 +25,13 @@
   flex-direction: column;
   gap: 0.5rem;
   padding: 0.85rem 1rem;
-  border-left: 4px solid var(--accent, #2f6f4f);
+  border-inline-start: 4px solid var(--accent, #2f6f4f);
   border-radius: 0.35rem;
   background: var(--surface-muted, #f3f6f4);
 }
 
 .warning {
-  border-left-color: var(--warning, #b06b00);
+  border-inline-start-color: var(--warning, #b06b00);
   background: var(--warning-surface, #fff6e6);
 }
 

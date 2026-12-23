@@ -1,19 +1,20 @@
 import { Link } from 'react-router-dom';
 import { ActingForBanner } from '../features/dependents/components/ActingForBanner';
 import { AppointmentList } from '../features/appointments/components/AppointmentList';
+import styles from './AppointmentsPage.module.css';
 
 export function AppointmentsPage() {
   return (
-    <div className="container" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
+    <div className={`container ${styles.page}`}>
       <ActingForBanner />
-      <header style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--text-3xl)', margin: 0 }}>My appointments</h1>
-        <p style={{ margin: 0, color: 'var(--color-text-muted)' }}>
+      <header className={styles.header}>
+        <h1 className={styles.title}>My appointments</h1>
+        <p className={styles.subtitle}>
           Every visit on your record, newest bookings first — open one to check in, reschedule or read your intake.
         </p>
       </header>
       <AppointmentList />
-      <p style={{ margin: 0 }}>
+      <p className={styles.footer}>
         <Link to="/patient/doctors">Find another doctor</Link>
       </p>
     </div>
