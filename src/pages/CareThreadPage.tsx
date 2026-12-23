@@ -1,14 +1,17 @@
+import { useId } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useCareThread, useCareThreads } from '../features/care-thread/hooks/useCareThread';
 import { CareTimeline } from '../features/care-thread/components/CareTimeline';
 import { ActingForBanner } from '../features/dependents/components/ActingForBanner';
 import { useT } from '../i18n/useT';
+import { paths } from '../routes/paths';
 import styles from './CareThreadPage.module.css';
 
 export function CareThreadPage() {
   const { threadId } = useParams<{ threadId?: string }>();
   const { data: threads, isLoading: isLoadingThreads } = useCareThreads();
   const t = useT();
+  const episodeLabelId = useId();
 
   // If a specific threadId is requested, use it; otherwise default to the first thread
   const activeThreadId = threadId ?? threads?.[0]?.id;
@@ -32,21 +35,25 @@ export function CareThreadPage() {
         </div>
 
         {threads && threads.length > 1 && (
-          <div className={styles.selector}>
-            <span className={styles.label}>
+          <div className={styles.episodeSwitcher}>
+            <span id={episodeLabelId} className={styles.episodeLabel}>
               {t('care.episode', 'Episode:')}
             </span>
-            <div className={styles.links}>
-              {threads.map((threadItem) => (
-                <Link
-                  key={threadItem.id}
-                  to={`/care/${threadItem.id}`}
-                  className={threadItem.id === activeThreadId ? styles.activeThread : styles.threadLink}
-                >
-                  {threadItem.title}
-                </Link>
-              ))}
-            </div>
+            <nav aria-labelledby={episodeLabelId} className={styles.episodeList}>
+              {threads.map((threadItem) => {
+                const isActive = threadItem.id === activeThreadId;
+                return (
+                  <Link
+                    key={threadItem.id}
+                    to={paths.careThread(threadItem.id)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`${styles.episodeLink} ${isActive ? styles.episodeLinkActive : ''}`}
+                  >
+                    {threadItem.title}
+                  </Link>
+                );
+              })}
+            </nav>
           </div>
         )}
       </div>

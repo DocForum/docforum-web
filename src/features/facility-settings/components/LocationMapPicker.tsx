@@ -61,6 +61,7 @@ export function LocationMapPicker({
 
   return (
     <div className={styles.mapBlock}>
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- pointer map pin placement; keyboard users use the latitude and longitude fields below (https://github.com/DocForum/docforum-web/issues/458) */}
       <div
         className={styles.mapFrame}
         role="region"

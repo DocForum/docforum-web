@@ -23,23 +23,27 @@
   margin: 0;
 }
 
-.selector {
+.episodeSwitcher {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
   align-items: center;
+  max-width: 100%;
 }
 
-.label {
+.episodeLabel {
   font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
 
-.links {
+.episodeList {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
+  max-width: 100%;
 }
 
-.threadLink {
+.episodeLink {
   padding: 0.35rem 0.75rem;
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-border);
@@ -48,10 +52,23 @@
   text-decoration: none;
   background: var(--color-surface);
   color: var(--color-text);
+  overflow-wrap: anywhere;
+  max-width: 100%;
 }
 
-.activeThread {
-  composes: threadLink;
+.episodeLinkActive {
   background: var(--color-accent);
-  color: #ffffff;
+  color: var(--color-accent-contrast);
+  border: 2px solid var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+@media (forced-colors: active) {
+  .episodeLinkActive {
+    background: Highlight;
+    color: HighlightText;
+    border: 2px solid Highlight;
+    text-decoration: underline;
+  }
 }

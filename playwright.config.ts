@@ -4,6 +4,7 @@ const baseURL = 'http://127.0.0.1:4173';
 
 const allProjects: Project[] = [
   { name: 'journeys', testMatch: /journeys\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
+  { name: 'keyboard', testMatch: /keyboard\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
   { name: 'a11y-light', testMatch: /accessibility\.spec\.ts/, use: { ...devices['Desktop Chrome'], colorScheme: 'light', reducedMotion: 'no-preference' } },
   { name: 'a11y-reduced', testMatch: /accessibility\.spec\.ts/, use: { ...devices['Desktop Chrome'], colorScheme: 'light', reducedMotion: 'reduce' } },
   { name: 'visual-desktop', testMatch: /visual\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' } },

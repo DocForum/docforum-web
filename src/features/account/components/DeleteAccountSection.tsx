@@ -166,6 +166,7 @@ export function DeleteAccountSection({ onRequestExportClick }: DeleteAccountSect
                 }}
                 error={passwordError ?? undefined}
                 required
+                // eslint-disable-next-line jsx-a11y/no-autofocus -- confirmation modal focuses password input on open (https://github.com/DocForum/docforum-web/issues/458)
                 autoFocus
               />
 
