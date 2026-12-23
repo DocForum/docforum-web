@@ -50,20 +50,27 @@ export function DependentForm({ initial, onSubmit, onCancel, loading, error }: P
 
   return (
     <form onSubmit={handleSubmit} className={styles.form}>
+      <p className={styles.requiredNote}>
+        {t('common.requiredFieldsNote', 'Fields marked * are required.')}
+      </p>
       <TextField
         label={t('dependents.fullName', 'Full name')}
+        autoComplete="off"
         value={fullName}
         onChange={(e) => setFullName(e.target.value)}
         error={fieldErrors.fullName}
         required
+        requiredMarker
       />
       <DatePicker
         label={t('dependents.dob', 'Date of birth')}
+        autoComplete="off"
         value={dateOfBirth}
         onChange={setDateOfBirth}
         max={new Date().toISOString().slice(0, 10)}
         error={fieldErrors.dateOfBirth ?? serverDobError}
         required
+        requiredMarker
       />
       {initial && (
         <div className={styles.field}>

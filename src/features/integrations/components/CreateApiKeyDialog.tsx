@@ -95,6 +95,7 @@ export function CreateApiKeyDialog({ facilityId, onClose }: CreateApiKeyDialogPr
                   placeholder={t('integrations.apiKeyCreate.namePlaceholder', 'e.g. Lab Information System')}
                   required
                   maxLength={100}
+                  // eslint-disable-next-line jsx-a11y/no-autofocus -- create dialog focuses the key name input on open (https://github.com/DocForum/docforum-web/issues/458)
                   autoFocus
                 />
               </div>

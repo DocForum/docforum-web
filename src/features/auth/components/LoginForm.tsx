@@ -319,6 +319,7 @@ function MfaChallenge({
         autoComplete="one-time-code"
         value={code}
         onChange={(event) => setCode(event.target.value)}
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- 2FA challenge step focuses the code input on transition (https://github.com/DocForum/docforum-web/issues/458)
         autoFocus
         required
       />

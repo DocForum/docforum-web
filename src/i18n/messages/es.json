@@ -673,6 +673,7 @@
   "claim.successTitle": "Account claimed",
   "claim.title": "Claim your account",
   "common.cancel": "Cancelar",
+  "common.requiredFieldsNote": "Los campos marcados con * son obligatorios.",
   "common.dismiss": "Cerrar",
   "common.edit": "Edit",
   "common.tryAgain": "Intentar de nuevo",

@@ -85,6 +85,7 @@ export function RemainingItemsFacilityPicker({
 
   return (
     <div className={styles.modalBackdrop} role="presentation" onClick={onClose}>
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- stop propagation from dialog panel to backdrop (https://github.com/DocForum/docforum-web/issues/458) */}
       <div
         className={styles.modal}
         role="dialog"
