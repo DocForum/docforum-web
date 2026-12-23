@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import { render, screen } from '../../../test/render';
 import { ReferralDetailPage } from './ReferralDetailPage';
 import { useAuthStore } from '../../../store/auth-store';
 import { ApiError } from '../../../services/api-client';
 import * as referralsService from '../../../services/referrals-service';
 import type { ReferralDetail } from '../../../types/models';
+import { createFormatters } from '../../../i18n/format';
 
 // The referral payload is self-contained by design (issue #41): this feature
 // folder imports nothing but referrals-service, and the tests below assert
@@ -17,7 +19,7 @@ const UPDATED_AT = '2026-10-02T10:00:00.000Z';
 const SNAPSHOT_NOTES = 'Referred for palpitations \u2014 \u201curgent\u201d. ECG readings attached.';
 
 function humanDate(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  return createFormatters().formatDate(iso);
 }
 
 function makeDetail(overrides: Partial<ReferralDetail> = {}): ReferralDetail {
@@ -113,11 +115,41 @@ describe('ReferralDetailPage', () => {
     expect(screen.queryByText('Not Found')).not.toBeInTheDocument();
   });
 
-  it('shows a plain error state for other failures', async () => {
-    vi.mocked(referralsService.getReferralDetail).mockRejectedValue(new ApiError('Upstream blew up.', 500));
+  it('shows the shared page error with retry and a way back for other failures', async () => {
+    vi.mocked(referralsService.getReferralDetail).mockRejectedValue(
+      new ApiError('Upstream leaked internal detail.', 500),
+    );
 
     render(<ReferralDetailPage referralId="ref-1" />);
 
-    expect(await screen.findByText(/upstream blew up/i)).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: /this referral couldn't be loaded/i }),
+    ).toBeInTheDocument();
+    // Catalogue copy, never the backend's internal sentence.
+    expect(screen.getByRole('alert')).toHaveTextContent(/something went wrong on our side/i);
+    expect(screen.getByRole('alert')).not.toHaveTextContent(/leaked internal detail/i);
+    expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /back to referrals/i })).toHaveAttribute(
+      'href',
+      '/doctor/referrals',
+    );
+  });
+
+  it('shows a skeleton while the referral is loading', () => {
+    vi.mocked(referralsService.getReferralDetail).mockReturnValue(new Promise<ReferralDetail>(() => {}));
+
+    render(<ReferralDetailPage referralId="ref-1" />);
+
+    expect(screen.getByRole('status')).toHaveTextContent(/loading referral/i);
+  });
+
+  it('retries the referral request from the page error', async () => {
+    vi.mocked(referralsService.getReferralDetail).mockRejectedValue(new ApiError('Down.', 503));
+    const user = userEvent.setup();
+
+    render(<ReferralDetailPage referralId="ref-1" />);
+
+    await user.click(await screen.findByRole('button', { name: /try again/i }));
+    expect(referralsService.getReferralDetail).toHaveBeenCalledTimes(2);
   });
 });

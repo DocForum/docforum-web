@@ -40,18 +40,29 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 20
+          node-version-file: .nvmrc
           cache: npm
 
       - run: npm ci
 
-      # A preview that ships a failing test suite is worse than no preview.
-      - run: npm run typecheck
-      - run: npm run test
+      # Typecheck and unit tests run once, in CI's Frontend job (a required
+      # check). Re-running them here only turned one failing test into two
+      # red checks. build:preview still runs `tsc -b`.
+
+      # The preview bundle includes the mock API, which is not part of the
+      # production budget. Measure a production build first so the PR comment
+      # compares like with like against main's CI baseline (issue #475); the
+      # budget itself is enforced in CI's Frontend job.
+      - name: Measure production bundle size
+        run: |
+          set -euo pipefail
+          npm run build
+          npm run check:bundle -- --json bundle-size.json || true
+          test -s bundle-size.json
 
       - name: Build preview
         run: npm run build:preview
@@ -67,15 +78,20 @@ jobs:
           VITE_API_BASE_URL: https://mock-api.invalid
           # Monitoring stays off for previews (no DSN, no replay).
           VITE_SENTRY_DSN: ''
+          # Tags events if monitoring is ever turned on for previews (#521).
+          VITE_DEPLOY_ENV: preview
 
       - name: Prove the preview is mock-only
         run: npm run check:preview
+
+      - name: Include bundle size report in the preview artifact
+        run: cp bundle-size.json dist/bundle-size.json
 
       # The PR number is part of the artifact name so the comment job can
       # resolve it without relying on workflow_run.pull_requests (empty for
       # fork PRs).
       - name: Upload preview artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pr-preview-${{ github.event.pull_request.number }}
           path: dist

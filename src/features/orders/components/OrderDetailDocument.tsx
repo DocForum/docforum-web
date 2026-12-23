@@ -2,6 +2,9 @@ import { useRef } from 'react';
 import { PrintLayout, usePrint } from '../../../components/PrintLayout';
 import { Button } from '../../../components/Button';
 import type { Order } from '../../../types/models';
+import { ZonedTime } from '../../../i18n/components/ZonedTime';
+import { useT } from '../../../i18n/useT';
+import { OrderQrCode, qrCodesSettled } from './OrderQrCode';
 
 interface Props {
   order: Order;
@@ -12,23 +15,33 @@ interface Props {
 /** Printable + PDF-exportable order detail, wrapped in PrintLayout.
  *  Patients without smartphones carry paper orders to pharmacies and labs. */
 export function OrderDetailDocument({ order, patientName, doctorName }: Props) {
+  const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const { onPrint, onExportPdf, isExporting, exportError } = usePrint();
 
   return (
     <div>
       <div className="noPrint" style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)' }}>
-        <Button variant="secondary" onClick={onPrint} disabled={isExporting}>
+        <Button variant="secondary" onClick={() => void qrCodesSettled().then(onPrint)} disabled={isExporting}>
           Print order
         </Button>
-        <Button variant="secondary" onClick={() => ref.current && onExportPdf(ref.current, `order-${order.id}.pdf`)} loading={isExporting}>
+        <Button variant="secondary" onClick={async () => {
+          await qrCodesSettled();
+          if (ref.current) await onExportPdf(ref.current, `order-${order.id}.pdf`);
+        }} loading={isExporting}>
           {isExporting ? 'Generating\u2026' : 'Export as PDF'}
         </Button>
       </div>
-      {exportError && <p style={{ color: 'var(--color-danger)', fontSize: 'var(--text-sm)' }}>{exportError}</p>}
+      {exportError && <p role="alert" style={{ color: 'var(--color-danger)', fontSize: 'var(--text-sm)' }}>{exportError}</p>}
 
-      <div ref={ref}>
-        <PrintLayout title="Order detail">
+      <div ref={ref} aria-hidden="true">
+        <PrintLayout title={t('orders.detail.documentTitle', 'Order detail')}>
+          {order.status === 'active' && order.token ? (
+            <section aria-label={t('orders.detail.qrSection', 'QR code section')} style={{ marginBottom: 'var(--space-4)', textAlign: 'center' }}>
+              <OrderQrCode token={order.token} size={240} />
+              <p>{t('orders.detail.qrPrintHint', 'Present this order QR code at the facility.')}</p>
+            </section>
+          ) : null}
           <dl style={{ display: 'grid', gap: 'var(--space-2)', margin: 0 }}>
             <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
               <dt style={{ fontWeight: 600, minWidth: '8rem' }}>Order ID</dt>
@@ -65,12 +78,12 @@ export function OrderDetailDocument({ order, patientName, doctorName }: Props) {
             ) : null}
             <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
               <dt style={{ fontWeight: 600, minWidth: '8rem' }}>Issued</dt>
-              <dd style={{ margin: 0 }}>{new Date(order.issuedAt).toLocaleDateString()}</dd>
+              <dd style={{ margin: 0 }}><ZonedTime value={order.issuedAt} mode="date" /></dd>
             </div>
             <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
               <dt style={{ fontWeight: 600, minWidth: '8rem' }}>Expires</dt>
               <dd style={{ margin: 0 }}>
-                {order.expiresAt ? new Date(order.expiresAt).toLocaleDateString() : 'No expiry'}
+                {order.expiresAt ? <ZonedTime value={order.expiresAt} mode="date" /> : 'No expiry'}
               </dd>
             </div>
           </dl>

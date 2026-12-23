@@ -13,12 +13,25 @@
 //   never surface another profile's cached data.
 // - No key may embed a token, expiry, or any other request-scoped value.
 
-import type { HealthSectionKey } from './types/models';
+import type { FollowUpStatus, HealthSectionKey } from './types/models';
+
+/** Query freshness policy (#309). A stale query may refetch on mount; an
+ * invalidated query refetches regardless of these times. Sign-out clears the
+ * client, so session-scoped data never survives an account switch. */
+export const STALE_TIME = {
+  reference: 60 * 60 * 1_000,
+  profile: 2 * 60 * 1_000,
+  short: 10 * 1_000,
+  live: 0,
+} as const;
 
 export const orderKeys = {
   all: ['orders'] as const,
   mine: () => ['orders', 'mine'] as const,
   detail: (orderId: string) => ['orders', 'detail', orderId] as const,
+  /** Per-order fulfilment records listing each facility segment (#485). */
+  fulfillments: (orderId: string, orderType: string) =>
+    ['orders', 'fulfillments', orderId, orderType] as const,
 };
 
 /**
@@ -33,11 +46,71 @@ export const appointmentKeys = {
   /** The patient's own list, scoped by the acting-for profile ID when available.
    *  Falls back to session-scoped `GET /appointments/mine` when no profileId is given. */
   mine: (profileId?: string) => ['appointments', 'mine', profileId] as const,
+  /** Every range of the doctor's own schedule (#418). */
+  doctorAll: () => ['appointments', 'doctor'] as const,
+  /** `GET /appointments/doctor` for `from`–`to`, days in the doctor's zone. */
+  doctorRange: (from: string, to: string) => ['appointments', 'doctor', from, to] as const,
+  /** The patient's own list: real `GET /appointments/mine`, scoped by the
+   *  server from the session — deliberately not profile-scoped here, because
+   *  this frontend has no patientProfileId to scope by (documented gap in
+   *  `services/appointments-service.ts`). */
+  mine: () => ['appointments', 'mine'] as const,
   /** Profile-scoped list, for when a list query takes a profile id (#2/#3). */
   list: (profileId: string) => ['appointments', 'list', profileId] as const,
   detail: (appointmentId: string) => ['appointments', 'detail', appointmentId] as const,
   /** The check-in queue view shown on an appointment page (assumed core#129). */
   queue: (appointmentId: string) => ['appointments', appointmentId, 'queue'] as const,
+  /** The cancellation policy the dialog's copy is derived from (issue #15). */
+  cancellationPolicy: (appointmentId: string) =>
+    ['appointments', appointmentId, 'cancellation-policy'] as const,
+};
+
+/** A patient's lab results (issue #24). The list is session-scoped; the detail
+ * nests under the same root so a re-read of the list never drops the detail. */
+export const labResultKeys = {
+  all: ['lab-results'] as const,
+  list: () => ['lab-results', 'list'] as const,
+  detail: (resultId: string) => ['lab-results', 'detail', resultId] as const,
+};
+
+/** Admin user management (issue #70). */
+export const adminUserKeys = {
+  all: ['admin', 'users'] as const,
+  page: (query: unknown) => ['admin', 'users', 'page', query] as const,
+  detail: (userId: string) => ['admin', 'users', 'detail', userId] as const,
+  invites: () => ['admin', 'users', 'invites'] as const,
+};
+
+/** Admin operations overview (issue #68) — one aggregated board. */
+export const overviewKeys = {
+  all: ['admin', 'overview'] as const,
+};
+
+export const followUpKeys = {
+  all: ['follow-ups'] as const,
+  /** One cache entry per status tab (and acting profile, issue #486/#295). */
+  mine: (status?: FollowUpStatus, patientProfileId?: string | null) =>
+    ['follow-ups', 'mine', status ?? 'all', patientProfileId ?? 'all'] as const,
+  slots: (followUpId: string, doctorProfileId: string) =>
+    ['follow-ups', followUpId, 'slots', doctorProfileId] as const,
+};
+
+/**
+ * Public doctor directory (issues #1/#13): one list key per filter pair, plus
+ * a stable directory key used to resolve `doctorProfileId` → name. Availability
+ * slots live under their own root so a booking can refresh slot lists without
+ * refetching every doctor.
+ */
+export const doctorKeys = {
+  all: ['doctors'] as const,
+  list: (specialty: string | null, q: string | null) =>
+    ['doctors', 'list', specialty, q] as const,
+  directory: () => ['doctors', 'directory'] as const,
+  profile: (doctorProfileId: string) => ['doctors', 'profile', doctorProfileId] as const,
+  slotsRoot: ['doctors', 'slots'] as const,
+  slots: (doctorProfileId: string, from?: string, to?: string) =>
+    ['doctors', 'slots', doctorProfileId, from ?? null, to ?? null] as const,
+  specialties: () => ['specialties'] as const,
 };
 
 /** The doctor's queue panel: the live list plus the running-delay knob. */
@@ -77,6 +150,11 @@ export const dependentKeys = {
   all: ['dependents'] as const,
 };
 
+export const profileKeys = {
+  all: ['patient-profiles'] as const,
+  me: () => ['patient-profiles', 'me'] as const,
+};
+
 /** Per-facility admin resources (members, invites, fulfillment queue). */
 export const facilityKeys = {
   all: ['facility'] as const,
@@ -90,12 +168,33 @@ export const facilitySearchKeys = {
   all: ['facilities'] as const,
   list: (params: { type?: string; lat?: number; lng?: number; query?: string }) =>
     ['facilities', params.type ?? null, params.lat ?? null, params.lng ?? null, params.query ?? null] as const,
+  /** Eligible facilities for one catalog item, with their price in force (#258). */
+  eligible: (
+    catalogItemCode: string,
+    params: { type?: string; lat?: number; lng?: number; query?: string },
+  ) =>
+    [
+      'facilities',
+      'eligible',
+      catalogItemCode,
+      params.type ?? null,
+      params.lat ?? null,
+      params.lng ?? null,
+      params.query ?? null,
+    ] as const,
+  /** One facility's public price history (#258) — read per card, never mutated. */
+  priceHistory: (facilityId: string) => ['facilities', 'prices', facilityId] as const,
 };
 
 /** Admin audit tables: one root, one key per tab+filter combination. */
 export const auditKeys = {
   all: ['admin', 'audit'] as const,
   page: (tab: string, query: unknown) => ['admin', 'audit', tab, query] as const,
+};
+
+export const adminMetricsKeys = {
+  all: ['admin', 'metrics'] as const,
+  range: (from: string, to: string) => ['admin', 'metrics', from, to] as const,
 };
 
 /** Stuck-referral queue and the reassignment picker. */
@@ -133,6 +232,8 @@ export const catalogKeys = {
   page: (catalog: string, search: string, page: number, pageSize: number) =>
     ['admin', 'catalogs', catalog, search, page, pageSize] as const,
   usage: (catalog: string, id: string) => ['admin', 'catalogs', catalog, id, 'usage'] as const,
+  /** Unpaged real lists (specialties, symptoms) from issue #483. */
+  collection: (catalog: string) => ['admin', 'catalogs', catalog, 'collection'] as const,
   mappings: (symptomId: string) => ['admin', 'catalogs', 'symptoms', symptomId, 'specialties'] as const,
 };
 
@@ -166,7 +267,10 @@ export const paymentKeys = {
   ledger: (facilityId: string, filters: unknown) =>
     ['payments', 'ledger', facilityId, filters] as const,
   /** The patient's payment history (infinite list + one entry). */
-  history: () => ['payments', 'mine'] as const,
+  history: (filters?: unknown) =>
+    filters !== undefined
+      ? (['payments', 'mine', filters] as const)
+      : (['payments', 'mine'] as const),
   historyEntry: (entryId: string) => ['payments', 'mine', entryId] as const,
   /** The intent attached to an order — `null` when the order has none (issue #61). */
   orderIntent: (orderId: string) => ['payments', 'order', orderId] as const,
@@ -201,6 +305,9 @@ export const patientChartKeys = {
 export const consultationKeys = {
   all: ['consultation'] as const,
   note: (appointmentId: string) => ['consultation', 'note', appointmentId] as const,
+  /** Every page of the doctor's past consultations (#419). */
+  mineAll: () => ['consultation', 'mine'] as const,
+  mine: (cursor: string | null) => ['consultation', 'mine', cursor] as const,
 };
 
 export const insightKeys = {
@@ -221,6 +328,8 @@ export const messageKeys = {
   all: ['doctor', 'messages'] as const,
   threads: (filter: unknown, cursor: unknown, limit: number | undefined) =>
     ['doctor', 'messages', 'threads', filter, cursor, limit] as const,
+  threadIdsForPatients: (patientProfileIds: readonly string[]) =>
+    ['doctor', 'messages', 'thread-ids-for-patients', patientProfileIds] as const,
 };
 
 /** First-run onboarding summary (#121). One key per role: the server scopes

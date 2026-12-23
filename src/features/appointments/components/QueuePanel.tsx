@@ -7,10 +7,17 @@ import { Skeleton } from '../../../components/states/Skeleton';
 import { FormError } from '../../../components/FormError';
 import { ApiError } from '../../../services/api-client';
 import { useAppointmentQueue, useCheckIn, useQueueNotification } from '../hooks/useAppointmentQueue';
-import { canCheckIn } from '../queue';
+import {
+  canCheckIn,
+  checkInOpensAt,
+  deriveQueuePhase,
+  isCheckInWindowClosed,
+} from '../queue';
 import { formatSlotTime, shouldPollQueue } from '../slot';
-import type { PatientAppointment, AppointmentQueue } from '../../../types/models';
+import type { AppointmentQueue, PatientAppointment, QueuePhase } from '../../../types/models';
 import styles from './QueuePanel.module.css';
+import { useLocaleStore } from '../../../store/locale-store';
+import { useTimeZone } from '../../../i18n/TimeZoneProvider';
 
 interface Props {
   appointment: PatientAppointment;
@@ -29,44 +36,58 @@ function unavailableMessage(error: unknown): string {
   return 'The live queue could not be loaded.';
 }
 
-function phaseHeading(queue: AppointmentQueue): string {
-  switch (queue.phase) {
+function phaseHeading(phase: QueuePhase): string {
+  switch (phase) {
     case 'not_open':
       return 'Check-in is not open yet';
+    case 'can_check_in':
+      return 'Check-in is open';
     case 'waiting':
-      return queue.checkedInAt ? 'You are in the queue' : 'Queue';
+      return 'You are in the queue';
     case 'being_seen':
       return "It's your turn";
-    case 'completed':
-      return 'Your visit is complete';
   }
 }
 
 /** null is reported as "not published", never as 0 — a missing position must
- * not read as "you're next". */
-function queueDetail(queue: AppointmentQueue): string {
-  if (queue.phase === 'being_seen') return 'Go to the desk now — the clinician is ready for you.';
-  if (queue.phase === 'completed') return 'Nothing left to wait for.';
-  if (queue.peopleAhead === null) return 'Your place in the queue has not been published yet.';
+ * not read as "you're next". `position` counts earlier same-day appointments
+ * still not completed, so it is always worded as approximate. */
+function queueDetail(queue: AppointmentQueue, phase: QueuePhase): string {
+  if (phase === 'being_seen') return 'Go to the desk now — the clinician is ready for you.';
+  if (queue.position === null) return 'Your place in the queue has not been published yet.';
 
-  const ahead = `${queue.peopleAhead} ${queue.peopleAhead === 1 ? 'person' : 'people'} ahead of you`;
-  // The issue's wording: an estimate is always labelled as one.
+  const ahead = `about ${queue.position} ahead of you`;
   const wait =
-    queue.estimatedWaitMinutes === null ? ' · no wait estimate yet' : ` · about ${queue.estimatedWaitMinutes} min (estimate)`;
+    queue.estimatedWaitMinutes === null
+      ? ' · no wait estimate yet'
+      : ` · about ${queue.estimatedWaitMinutes} min (estimate)`;
   return `${ahead}${wait}`;
 }
 
-function notOpenDetail(queue: AppointmentQueue, now: Date): string {
-  if (!queue.checkInOpensAt) return 'Check-in opens on the day of your appointment.';
-  const opens = new Date(queue.checkInOpensAt);
-  if (Number.isNaN(opens.getTime())) return 'Check-in opens on the day of your appointment.';
-  // A window that has already opened but not yet been recomputed by the
-  // backend is open — saying "opens at 11:00" next to a live button is a lie.
-  if (opens.getTime() <= now.getTime()) return 'Check-in is open now.';
-  return `Check-in opens at ${formatSlotTime(queue.checkInOpensAt)}.`;
+function notOpenDetail(slotStartIso: string, now: Date, locale: string, timeZone: string): string {
+  if (isCheckInWindowClosed(slotStartIso, now)) {
+    return 'The check-in window for this appointment has closed.';
+  }
+  const opens = checkInOpensAt(slotStartIso);
+  if (!opens) return 'Check-in opens on the day of your appointment.';
+  return `Check-in opens at ${formatSlotTime(opens.toISOString(), locale, timeZone)}.`;
+}
+
+function checkInErrorMessage(error: unknown, queue: AppointmentQueue | undefined): string | null {
+  if (!error) return null;
+  if (error instanceof ApiError && error.status === 409) {
+    if (queue?.checkedInAt || /already checked in/i.test(error.message)) {
+      return "You're already checked in.";
+    }
+    return "Check-in isn't open yet.";
+  }
+  if (error instanceof ApiError) return error.message;
+  return 'We could not check you in. Try again.';
 }
 
 export function QueuePanel({ appointment, now }: Props) {
+  const locale = useLocaleStore((state) => state.formattingLocale);
+  const { timeZone } = useTimeZone();
   const queueQuery = useAppointmentQueue(appointment.id, shouldPollQueue(appointment, now));
   const checkInMutation = useCheckIn(appointment.id);
   const [alertsWanted, setAlertsWanted] = useState(false);
@@ -95,13 +116,10 @@ export function QueuePanel({ appointment, now }: Props) {
     );
   }
 
+  const slotStartIso = appointment.availabilitySlot.startTime;
+  const phase = deriveQueuePhase(queue, slotStartIso, now);
   const stale = queueQuery.dataUpdatedAt > 0 && now.getTime() - queueQuery.dataUpdatedAt > STALE_AFTER_MS;
-  const actionError =
-    checkInMutation.error instanceof ApiError
-      ? checkInMutation.error.message
-      : checkInMutation.error
-        ? 'We could not check you in. Try again.'
-        : null;
+  const actionError = checkInErrorMessage(checkInMutation.error, queue);
 
   async function toggleAlerts(event: ChangeEvent<HTMLInputElement>) {
     const wanted = event.target.checked;
@@ -111,18 +129,24 @@ export function QueuePanel({ appointment, now }: Props) {
     if (wanted && notification.permission === 'default') await notification.requestPermission();
   }
 
+  const windowClosed = phase === 'not_open' && isCheckInWindowClosed(slotStartIso, now);
+
   return (
     <section className={styles.panel} aria-labelledby="queue-heading">
       <h2 className={styles.heading} id="queue-heading">
-        {phaseHeading(queue)}
+        {windowClosed ? 'Check-in window closed' : phaseHeading(phase)}
       </h2>
 
-      {queue.phase === 'waiting' && queue.checkedInAt ? (
-        <p className={styles.checkedIn}>Checked in at {formatSlotTime(queue.checkedInAt)}.</p>
+      {phase === 'waiting' && queue.checkedInAt ? (
+        <p className={styles.checkedIn}>Checked in at {formatSlotTime(queue.checkedInAt, locale, timeZone)}.</p>
       ) : null}
 
       <p className={styles.state} role="status" aria-live="polite">
-        {queue.phase === 'not_open' ? notOpenDetail(queue, now) : queueDetail(queue)}
+        {phase === 'not_open'
+          ? notOpenDetail(slotStartIso, now, locale, timeZone)
+          : phase === 'can_check_in'
+            ? 'You can check in now for your appointment.'
+            : queueDetail(queue, phase)}
       </p>
 
       {stale && (
@@ -133,7 +157,7 @@ export function QueuePanel({ appointment, now }: Props) {
 
       <FormError message={actionError} />
 
-      {canCheckIn(queue, now) && (
+      {canCheckIn(queue, slotStartIso, now) && (
         <Button onClick={() => checkInMutation.mutate()} loading={checkInMutation.isPending}>
           {checkInMutation.isPending ? 'Checking you in…' : 'Check in'}
         </Button>
@@ -141,7 +165,7 @@ export function QueuePanel({ appointment, now }: Props) {
 
       {/* A denied permission is stated once and then left alone; the queue
           still updates on the page, which is the part that matters. */}
-      {queue.phase === 'waiting' && notification.permission !== 'unsupported' ? (
+      {phase === 'waiting' && notification.permission !== 'unsupported' ? (
         notification.canRequest ? (
           <label className={styles.alerts}>
             <input type="checkbox" checked={alertsWanted} onChange={toggleAlerts} />

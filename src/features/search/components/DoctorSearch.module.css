@@ -224,6 +224,27 @@
   line-height: var(--leading-relaxed);
 }
 
+.emptyActions {
+  margin-top: var(--space-3);
+}
+
+.doctorActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-top: var(--space-3);
+}
+
+.profileLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-accent);
+}
+
 @media (max-width: 640px) {
   .searchCard {
     padding: var(--space-4);

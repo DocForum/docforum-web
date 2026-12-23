@@ -1,7 +1,10 @@
 // Consultation note sign-off and addenda endpoints.
-import { http } from 'msw';
+import { http, HttpResponse } from 'msw';
 import { db } from '../db';
-import { conflict, notFound, paramId, respond } from '../helpers';
+import type { SentReferral } from '../../types/models';
+import { badRequest, conflict, notFound, paramId, respond } from '../helpers';
+import { PATIENT_PROFILE_ID } from '../fixtures';
+import { GUARDIANSHIP_INACTIVE } from '../../services/error-catalogue';
 import type {
   ConsultationAddendum,
   ConsultationIssuedOrder,
@@ -13,6 +16,52 @@ import type {
 } from '../../types/models';
 
 export const consultationHandlers = [
+  // The doctor's own past consultations (issue #419): newest first, keyset
+  // paging. The mock cursor is the id of the last row served.
+  http.get(
+    '*/consultations/doctor',
+    respond('json', ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      const limit = Number(query.get('limit') ?? 20);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
+        return badRequest('limit must be between 1 and 50.', 'VALIDATION_FAILED');
+      }
+      const rows = [...db.doctorConsultations].sort((a, b) => b.date.localeCompare(a.date));
+      const cursor = query.get('cursor');
+      const last = cursor ? rows.findIndex((row) => row.id === cursor) : -1;
+      if (cursor && last === -1) return badRequest('Invalid cursor.', 'INVALID_CURSOR');
+      const items = rows.slice(last + 1, last + 1 + limit);
+      const more = last + 1 + limit < rows.length;
+      return { items, nextCursor: more ? items[items.length - 1].id : null };
+    }),
+  ),
+
+  // The patient's own referrals (issue #4) and one referral with its outcome
+  // (issue #527, core#307). Seeded rows belong to the demo patient; asking
+  // for another profile's referral is a 404, as it is not this caller's.
+  http.get(
+    '*/patients/me/referrals',
+    respond('json', () => ({ items: db.patientReferrals })),
+  ),
+  // The received-referral inbox (issue #41) has no seeded rows, but the
+  // Sent/Received tabs expose it in mock mode — answer with an empty cursor
+  // page instead of letting the request fall through to the dev server.
+  http.get(
+    '*/doctors/me/referrals',
+    respond('json', () => ({ items: [], nextCursor: null })),
+  ),
+
+  // Referrals the calling doctor created (issue #265). Core returns a flat
+  // array, newest first; mock rows carry the assumed target-name expansions.
+  http.get(
+    '*/referrals/created',
+    respond('list', () =>
+      [...db.sentReferrals].sort(
+        (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+      ) satisfies SentReferral[],
+    ),
+  ),
+
   http.get(
     '*/consultation-notes/:appointmentId',
     respond('json', ({ params }) => {
@@ -91,24 +140,53 @@ export const consultationHandlers = [
   http.post(
     '*/consultations/:id/referrals',
     respond('json', async ({ params, request }) => {
-      const consultation = db.consultationRecords.find((c) => c.id === paramId(params));
+      // The panel closes visits through POST /orders/consultations (#267), but
+      // keep the older record fixture working for direct API tests too.
+      const consultation =
+        db.consultations.find((c) => c.id === paramId(params)) ??
+        db.consultationRecords.find((c) => c.id === paramId(params));
       if (!consultation) return notFound('consultation');
       const body = (await request.json().catch(() => ({}))) as {
-        targetSpecialty?: string;
-        reason?: string;
+        targets?: Array<{
+          targetSpecialtyId?: string;
+          targetDoctorId?: string;
+          snapshotNotes?: string;
+        }>;
       };
-      if (!body.targetSpecialty?.trim()) return conflict('target specialty is required');
-      if (!body.reason?.trim()) return conflict('referral reason is required');
-      const referral: ConsultationReferral = {
-        id: `cref-mock-${db.consultationReferrals.length + 1}-${Date.now()}`,
-        consultationId: consultation.id,
-        targetSpecialty: body.targetSpecialty.trim(),
-        reason: body.reason.trim(),
-        status: 'pending',
-        createdAt: new Date().toISOString(),
-      };
-      db.consultationReferrals.push(referral);
-      return referral;
+      if (!body.targets?.length) return conflict('at least one referral target is required');
+      if (body.targets.some((target) => !target.targetSpecialtyId && !target.targetDoctorId)) {
+        return conflict('each referral target requires a specialty or doctor');
+      }
+      const targetKeys = body.targets.map((target) =>
+        target.targetDoctorId
+          ? `doctor:${target.targetDoctorId}`
+          : `specialty:${target.targetSpecialtyId ?? ''}`,
+      );
+      if (new Set(targetKeys).size !== targetKeys.length) {
+        return HttpResponse.json({ message: 'Duplicate referral target', code: 'REFERRAL_DUPLICATE_TARGET' }, { status: 400 });
+      }
+      const specialtyById = new Map(
+        db.specialties.map((specialty) => [specialty.id, specialty] as const),
+      );
+      const referrals = body.targets.map((target, index) => {
+        const specialty = target.targetSpecialtyId ? specialtyById.get(target.targetSpecialtyId) : null;
+        const doctor = target.targetDoctorId
+          ? db.doctors.find((candidate) => candidate.id === target.targetDoctorId)
+          : undefined;
+        const referral: ConsultationReferral = {
+          id: `cref-mock-${db.consultationReferrals.length + index + 1}-${Date.now()}`,
+          consultationId: consultation.id,
+          targetSpecialty: specialty?.name ?? 'Selected doctor',
+          targetSpecialtyId: target.targetSpecialtyId,
+          targetDoctorId: doctor?.id ?? target.targetDoctorId ?? null,
+          reason: target.snapshotNotes?.trim() ?? '',
+          status: 'pending',
+          createdAt: new Date().toISOString(),
+        };
+        db.consultationReferrals.push(referral);
+        return referral;
+      });
+      return referrals;
     }),
   ),
 
@@ -145,6 +223,26 @@ export const consultationHandlers = [
       };
       db.consultationOrders.push(order);
       return order;
+    }),
+  ),
+  // Registered after `*/referrals/created`, so that literal path still wins.
+  http.get(
+    '*/referrals/:referralId',
+    respond('json', ({ params, request }) => {
+      const profileId = new URL(request.url).searchParams.get('patientProfileId');
+      if (profileId && profileId !== PATIENT_PROFILE_ID) {
+        const dependent = db.dependents.find((d) => d.id === profileId);
+        // A claimed account is no longer the guardian's to act for.
+        if (dependent?.handoverStatus === 'claimed') {
+          return HttpResponse.json(
+            { message: 'Mock API: guardianship inactive', code: GUARDIANSHIP_INACTIVE },
+            { status: 403 },
+          );
+        }
+        return notFound('referral');
+      }
+      const referral = db.patientReferrals.find((item) => item.id === paramId(params, 'referralId'));
+      return referral ?? notFound('referral');
     }),
   ),
 ];

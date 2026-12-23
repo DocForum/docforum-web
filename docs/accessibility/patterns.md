@@ -121,6 +121,14 @@ Use `src/hooks/useAnnouncer.ts` + `src/components/LiveRegion.tsx`.
   plus the existing slow-request hint for cold starts.
 - Radio groups use `<div role="radiogroup" aria-label>` (or a fieldset) and
   wrap each input in its label.
+- **Required fields and `autoComplete` (issue #457):** Pass `required` and
+  `requiredMarker` on `FormField` / `TextField` / `PasswordInput` /
+  `DatePicker` to show a visible `*` next to the label (`aria-hidden="true"`,
+  while `aria-required="true"` is set on the input) paired with a one-line
+  "Fields marked * are required." note (`common.requiredFieldsNote`). Always
+  set explicit `autoComplete` tokens: `"email"` / `"new-password"` / etc. for
+  the user's own details, and `"off"` when collecting someone else's details
+  (such as a dependent's name and date of birth).
 
 ## Focus, navigation and targets
 
@@ -155,3 +163,34 @@ Use `src/hooks/useAnnouncer.ts` + `src/components/LiveRegion.tsx`.
   because they encode coordinates, not reading order.
 - Verify with the footer locale switch (`ar-EG`) and check tables, dialogs,
   timeline connectors and form controls.
+
+## Error summary for long forms (issue #242)
+
+Long forms (facility location and contact, slot generation, the consultation
+outcome panel) render `ErrorSummary` from `src/components/ErrorSummary.tsx`
+at the top of the form. Short forms such as login and signup keep moving focus
+to the first invalid field instead.
+
+- Pass `items` (`{ fieldId, message }[]`) and a `submitCount` that increments
+  on every submit attempt. Focus moves to the summary only when `submitCount`
+  changes and there are errors; fixing a field just shrinks the list.
+- `errorSummaryItems(errors, fieldIds)` builds the items from a
+  `{ field: message }` map, in the order of `fieldIds`. Server field errors from
+  `mapServerErrors` have the same shape, so merge them into the map before
+  calling it.
+- Each `fieldId` must be the DOM id of the control (`TextField`, `DatePicker`
+  and `TimePicker` all take an `id`). Clicking a link moves focus to that
+  control. Messages are user-facing copy; never show internal field names.
+
+## Password fields (issue #243)
+
+Every password input uses `PasswordField` (react-hook-form, via
+`useController` like `FormField`) or `PasswordInput` (controlled) from
+`src/components/PasswordField.tsx`.
+
+- The "Show password" toggle is a `type="button"` with `aria-pressed` and a
+  constant label, at least `--target-size` square.
+- While the field has focus and Caps Lock is on, a polite "Caps Lock is on."
+  hint is shown and added to the input's `aria-describedby`.
+- Submitting the form masks the field again. `autoComplete` is passed through
+  unchanged so password managers keep working.

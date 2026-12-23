@@ -104,8 +104,14 @@ beforeEach(() => {
 });
 
 describe('VerificationsQueue', () => {
-  it('lists pending doctors oldest first with submitted date and document count', async () => {
-    listVerifications.mockResolvedValue(page([NEWER, OLDER]));
+  it('shows a loading skeleton while applications are loading', () => {
+    listVerifications.mockReturnValue(new Promise(() => {}));
+    renderQueue();
+    expect(screen.getByRole('status')).toHaveTextContent(/loading applications/i);
+  });
+
+  it('lists pending doctors in core\'s oldest-first order with submitted date and document count', async () => {
+    listVerifications.mockResolvedValue(page([OLDER, NEWER]));
     renderQueue();
 
     expect(await screen.findByText('Dr Older')).toBeInTheDocument();
@@ -115,12 +121,28 @@ describe('VerificationsQueue', () => {
     expect(screen.getByText(/3 documents/)).toBeInTheDocument();
     expect(screen.getByText(/Submitted Oct 10, 2026/)).toBeInTheDocument();
     expect(screen.getByText(/days waiting/)).toBeInTheDocument();
+    expect(listVerifications).toHaveBeenCalledWith(
+      { kind: 'profile', cursor: null },
+      'admin-token',
+      expect.anything(),
+    );
+  });
+
+  it('shows queue age and marks a deactivated doctor', async () => {
+    listVerifications.mockResolvedValue(
+      page([{ ...OLDER, queueAgeSeconds: 3 * 24 * 3600, isDeactivated: true }]),
+    );
+    renderQueue();
+
+    expect(await screen.findByText(/waiting 3 days/)).toBeInTheDocument();
+    expect(screen.getByText(/Account deactivated/)).toBeInTheDocument();
   });
 
   it('shows a distinct empty state when nobody is waiting', async () => {
     listVerifications.mockResolvedValue(page([]));
     renderQueue();
     expect(await screen.findByText(/No doctors are waiting for review/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /refresh queue/i })).toBeInTheDocument();
   });
 
   it('explains a dead session and offers a retry on failure', async () => {

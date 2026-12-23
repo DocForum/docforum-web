@@ -13,6 +13,25 @@
   font-weight: 700;
 }
 
+.dashboardTitleBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.scheduleZone {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.settingsLink {
+  color: var(--color-accent);
+  font-weight: 600;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
 .dashboardHeaderRight {
   display: flex;
   align-items: center;
@@ -22,7 +41,7 @@
 
 .dashboardGrid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
 }
 
@@ -31,6 +50,9 @@
   border-radius: var(--radius-md);
   padding: var(--space-5);
   background: var(--color-bg);
+  /* Wide tables scroll inside their own card instead of widening this grid
+     track and pushing the sibling card off-screen. */
+  min-width: 0;
 }
 
 .card h2 {
@@ -52,14 +74,8 @@
   text-decoration: underline;
 }
 
-.consultationPlaceholder {
-  margin-top: var(--space-6);
-  font-size: var(--text-sm);
-  color: var(--color-text-muted);
-}
-
 @media (min-width: 768px) {
   .dashboardGrid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

@@ -3,9 +3,20 @@ import { render, screen, waitFor } from '../../../test/render';
 import userEvent from '@testing-library/user-event';
 import { FacilityFinder } from './FacilityFinder';
 import * as facilityService from '../../../services/facility-service';
-import type { FacilityWithDistance } from '../../../types/models';
+import type {
+  EligibleFacility,
+  FacilityPrice,
+  FacilityWithDistance,
+} from '../../../types/models';
 
 vi.mock('../../../services/facility-service');
+
+// Dates are relative to now: the "price changed on" note only shows for a
+// change inside RECENT_PRICE_CHANGE_DAYS (30), so literal dates expire.
+const DAY_MS = 24 * 60 * 60 * 1000;
+const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS).toISOString();
+const RECENT_CHANGE = daysAgo(5);
+const OLD_PRICE = daysAgo(100);
 
 const mockFacilities: FacilityWithDistance[] = [
   {
@@ -38,12 +49,67 @@ const mockFacilities: FacilityWithDistance[] = [
   },
 ];
 
+// Priced, on-request and (via `getFacilityPriceHistory`) changed-recently
+// facilities for the order item in issue #258.
+const eligibleFacilities: EligibleFacility[] = [
+  {
+    ...mockFacilities[0],
+    price: { amountStroops: '250000000', effectiveFrom: RECENT_CHANGE },
+    priceOnRequest: false,
+  },
+  {
+    ...mockFacilities[1],
+    price: null,
+    priceOnRequest: true,
+  },
+  {
+    id: 'fac-3',
+    userId: 'u-fac-3',
+    name: 'Beechwood Pharmacy',
+    type: 'pharmacy',
+    location: {
+      address: '7 Elm Road',
+      city: 'London',
+      latitude: 51.51,
+      longitude: -0.1,
+    },
+    distanceKm: 1.4,
+    price: { amountStroops: '180000000', effectiveFrom: OLD_PRICE },
+    priceOnRequest: false,
+  },
+];
+
+const priceHistory: FacilityPrice[] = [
+  {
+    id: 'prc-fac-1-old',
+    facilityId: 'fac-1',
+    catalogItemCode: 'MED-AMOX-500',
+    catalogItemName: 'Amoxicillin 500mg',
+    asset: 'XLM',
+    amountStroops: '200000000',
+    effectiveFrom: OLD_PRICE,
+    createdAt: OLD_PRICE,
+  },
+  {
+    id: 'prc-fac-1-current',
+    facilityId: 'fac-1',
+    catalogItemCode: 'MED-AMOX-500',
+    catalogItemName: 'Amoxicillin 500mg',
+    asset: 'XLM',
+    amountStroops: '250000000',
+    effectiveFrom: RECENT_CHANGE,
+    createdAt: RECENT_CHANGE,
+  },
+];
+
 describe('FacilityFinder', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
     sessionStorage.clear();
     vi.mocked(facilityService.getFacilities).mockResolvedValue(mockFacilities);
+    vi.mocked(facilityService.getEligibleFacilities).mockResolvedValue(eligibleFacilities);
+    vi.mocked(facilityService.getFacilityPriceHistory).mockResolvedValue(priceHistory);
   });
 
   it('renders privacy guarantee and facility list', async () => {
@@ -123,6 +189,58 @@ describe('FacilityFinder', () => {
         expect.any(AbortSignal),
       );
     });
+  });
+
+  it('shows each facility’s price, or price on request, for the order item', async () => {
+    render(<FacilityFinder catalogItemCode="MED-AMOX-500" />);
+
+    // Prices come from the BigInt stroop strings (250000000 stroops = 25 XLM).
+    expect(await screen.findByText('25 XLM')).toBeInTheDocument();
+    expect(screen.getByText('18 XLM')).toBeInTheDocument();
+    expect(screen.getByText('Price on request')).toBeInTheDocument();
+
+    expect(facilityService.getEligibleFacilities).toHaveBeenCalledWith(
+      'MED-AMOX-500',
+      expect.any(Object),
+      null,
+      expect.any(AbortSignal),
+    );
+    // The plain (priceless) search never runs when comparing prices.
+    expect(facilityService.getFacilities).not.toHaveBeenCalled();
+
+    // A recent change is explained from the per-card history request.
+    expect((await screen.findAllByText(/price changed on/i)).length).toBeGreaterThan(0);
+    expect(facilityService.getFacilityPriceHistory).toHaveBeenCalledWith(
+      'fac-1',
+      null,
+      expect.any(AbortSignal),
+    );
+  });
+
+  it('sorts by price with price-on-request facilities last, and announces the order', async () => {
+    const user = userEvent.setup();
+    render(<FacilityFinder catalogItemCode="MED-AMOX-500" />);
+
+    await screen.findByText('25 XLM');
+    expect(screen.getByRole('status')).toHaveTextContent('Sorted by distance.');
+
+    await user.click(screen.getByRole('button', { name: 'Price' }));
+
+    const names = screen.getAllByRole('article').map((card) => card.getAttribute('aria-label'));
+    expect(names).toEqual(['Beechwood Pharmacy', 'Apollo Central Pharmacy', 'St. Jude Pathology Lab']);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Sorted by price, cheapest first. Facilities with a price on request are listed last.',
+    );
+  });
+
+  it('shows no price comparison when opened without a catalog code', async () => {
+    render(<FacilityFinder />);
+
+    await screen.findAllByText('Apollo Central Pharmacy');
+    expect(screen.queryByText('Price on request')).not.toBeInTheDocument();
+    expect(screen.queryByText(/price changed on/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Price' })).not.toBeInTheDocument();
+    expect(facilityService.getEligibleFacilities).not.toHaveBeenCalled();
   });
 
   it('syncs selection between card and map marker', async () => {

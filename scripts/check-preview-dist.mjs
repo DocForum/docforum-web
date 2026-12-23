@@ -22,6 +22,8 @@ const REQUIRED_MARKERS = [
 const FORBIDDEN_MARKERS = [
   'docforum-core-api.onrender.com', // the real Render preview backend
   'https://docforum.github.io', // the production Pages origin
+  'TanstackQueryDevtools', // React Query Devtools — DEV builds only (issue #476)
+  'tsqd-style-devtools-btn', // React Query Devtools stylesheet (issue #476)
 ];
 
 function* walk(dir) {

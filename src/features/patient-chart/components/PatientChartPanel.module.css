@@ -1,11 +1,11 @@
 .panel {
-  background: white;
+  background: var(--color-surface);
   border-radius: 8px;
   padding: 24px;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  box-shadow: var(--shadow-sm);
 }
 
-.panel h2 {
+.panel h1 {
   margin-top: 0;
 }
 
@@ -13,10 +13,13 @@
   margin-bottom: 24px;
 }
 
-.section h3 {
+.section h2 {
+  /* Section titles are h2 under the page's h1 (heading order) but keep the
+     compact h3 size they had before #238. */
+  font-size: var(--text-lg);
   margin-top: 0;
   margin-bottom: 12px;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--color-border);
   padding-bottom: 8px;
 }
 
@@ -27,23 +30,25 @@
 }
 
 .card {
-  border: 1px solid #eee;
+  border: 1px solid var(--color-border);
   border-radius: 4px;
   padding: 12px;
 }
 
-.card h4 {
+.card h3 {
+  font-family: inherit;
+  font-weight: normal;
   margin-top: 0;
   margin-bottom: 8px;
   font-size: 0.875rem;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  color: #666;
+  color: var(--color-text-muted);
 }
 
 .card p.empty {
   margin: 0;
-  color: #999;
+  color: var(--color-text-faint);
   font-style: italic;
 }
 
@@ -55,7 +60,7 @@
 
 .card li {
   padding: 4px 0;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .card li:last-child {
@@ -72,7 +77,7 @@
   display: flex;
   justify-content: space-between;
   padding: 8px 0;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .consultItem:last-child {
@@ -105,7 +110,7 @@
 .resultsTable td {
   padding: 10px 8px;
   text-align: left;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .ordersTable th,
@@ -114,7 +119,7 @@
   font-size: 0.875rem;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  color: #666;
+  color: var(--color-text-muted);
 }
 
 .statusBadge {
@@ -127,16 +132,16 @@
 }
 
 .statusBadge.critical {
-  background: #ffebee;
-  color: #c62828;
+  background: var(--color-danger-surface);
+  color: var(--color-danger);
 }
 
 .statusBadge.abnormal {
-  background: #fff8e1;
-  color: #ef6c00;
+  background: var(--color-warning-surface);
+  color: var(--color-warning);
 }
 
 .statusBadge.normal {
-  background: #e8f5e9;
-  color: #2e7d32;
+  background: var(--color-success-surface);
+  color: var(--color-success);
 }

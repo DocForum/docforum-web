@@ -14,6 +14,8 @@ import { useAuthStore } from '../store/auth-store';
 import { readCsrfToken } from './csrf-storage';
 import type { AuthSession } from './auth-service';
 import { notifyRateLimit } from '../store/rate-limit-store';
+import { markApiReachable, markApiUnreachable } from '../store/api-reachability-store';
+import { signOut } from './sign-out';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:4000';
 
@@ -184,6 +186,12 @@ export interface RequestOptions {
    * docforum-core can deduplicate (docforum-core#48).
    */
   idempotencyKey?: string;
+  /**
+   * Strong version ETag (quotes included, e.g. `"4"`) sent as `If-Match` on a
+   * write to a versioned record. docforum-core answers `428` without it and
+   * `412` when the record moved on. Read it with `apiFetchVersioned`.
+   */
+  ifMatch?: string | null;
   /** `false` disables retries entirely. */
   retry?: RetryOptions | false;
   /** Milliseconds before the request fails with `ApiTimeoutError`.
@@ -286,7 +294,16 @@ async function withRetry<T>(
         !isOffline() &&
         options.signal?.aborted !== true &&
         controller?.signal.aborted !== true;
-      if (!canRetry) throw error;
+      if (!canRetry) {
+        if (
+          !isOffline() &&
+          (error instanceof ApiTimeoutError ||
+            (error instanceof ApiError && (error.code === NETWORK_ERROR_CODE || error.status >= 500)))
+        ) {
+          markApiUnreachable();
+        }
+        throw error;
+      }
       await sleep(
         computeBackoffMs(attempt, retry.baseDelayMs ?? DEFAULT_BASE_DELAY_MS, retry.maxDelayMs ?? DEFAULT_MAX_DELAY_MS),
       );
@@ -295,7 +312,7 @@ async function withRetry<T>(
   throw lastError;
 }
 
-type ParseMode = 'json' | 'blob';
+type ParseMode = 'json' | 'versioned' | 'blob' | 'file';
 
 interface InflightEntry {
   controller: AbortController;
@@ -336,7 +353,9 @@ async function performRefresh(): Promise<string | null> {
     // Render cold start, so keep the local session and let the caller see
     // the original 401; the next protected call will try again.
     if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-      useAuthStore.getState().clearSession();
+      // The session is gone for good: clear every piece of client state, not
+      // just the token (issue #227). A network error keeps the session.
+      await signOut('session-expired');
     }
     return null;
   }
@@ -356,6 +375,7 @@ async function withAuthRetry<T>(
     return await run(options);
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401 || !options.accessToken) throw error;
+    if (error.code === 'INVALID_MFA_TOKEN' || error.code === 'INVALID_TOTP_CODE') throw error;
     const refreshedToken = await refreshSession();
     if (!refreshedToken) throw error;
     return run({ ...options, accessToken: refreshedToken });
@@ -363,13 +383,15 @@ async function withAuthRetry<T>(
 }
 
 function buildHeaders(options: RequestOptions, parse: ParseMode, hasForm = false): Record<string, string> {
-  const headers: Record<string, string> = parse === 'json' ? { Accept: 'application/json' } : {};
+  const headers: Record<string, string> =
+    parse === 'json' || parse === 'versioned' ? { Accept: 'application/json' } : {};
   // A multipart body must keep the browser-generated boundary, so it never
   // sets Content-Type here.
   if (!hasForm && options.body !== undefined) headers['Content-Type'] = 'application/json';
   if (options.accessToken) headers.Authorization = `Bearer ${options.accessToken}`;
   if (options.csrfToken) headers['X-CSRF-Token'] = options.csrfToken;
   if (options.idempotencyKey) headers[IDEMPOTENCY_HEADER] = options.idempotencyKey;
+  if (options.ifMatch) headers['If-Match'] = options.ifMatch;
   return headers;
 }
 
@@ -431,9 +453,21 @@ async function throwForResponse(response: Response): Promise<never> {
 
 async function parseResponse<T>(response: Response, parse: ParseMode): Promise<T> {
   if (!response.ok) await throwForResponse(response);
+  markApiReachable();
   if (parse === 'blob') return (await response.blob()) as T;
-  if (response.status === 204) return undefined as T;
-  return (await readJsonPayload(response)) as T;
+  if (parse === 'file') {
+    const file: DownloadedFile = {
+      blob: await response.blob(),
+      filename: filenameFromContentDisposition(response.headers.get('content-disposition')),
+    };
+    return file as T;
+  }
+  const data = response.status === 204 ? undefined : await readJsonPayload(response);
+  if (parse === 'versioned') {
+    const versioned: VersionedResponse<unknown> = { data, etag: response.headers.get('etag') };
+    return versioned as T;
+  }
+  return data as T;
 }
 
 export interface StreamRequestOptions {
@@ -465,7 +499,11 @@ export async function apiFetchStream(
     signal,
   });
 
-  if (!response.ok) await throwForResponse(response);
+  if (!response.ok) {
+    if (!isOffline() && response.status >= 500) markApiUnreachable();
+    await throwForResponse(response);
+  }
+  markApiReachable();
   return response;
 }
 
@@ -558,6 +596,7 @@ function inflightKey(path: string, options: RequestOptions, parse: ParseMode): s
     parse,
     `${API_BASE_URL}${path}`,
     options.accessToken ?? '',
+    options.ifMatch ?? '',
     String(options.timeoutMs ?? DEFAULT_TIMEOUT_MS),
   ].join('\n');
 }
@@ -631,6 +670,28 @@ export function apiFetch<T>(path: string, options: RequestOptions = {}): Promise
   );
 }
 
+/** A JSON body together with the `ETag` it was served with. */
+export interface VersionedResponse<T> {
+  data: T;
+  /** The raw header. `null` when the server sent none, or when a cross-origin
+   * response doesn't list `ETag` in `Access-Control-Expose-Headers`. */
+  etag: string | null;
+}
+
+/** Like `apiFetch`, but also returns the response's `ETag`, for records that
+ * are written back with `ifMatch`. */
+export function apiFetchVersioned<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<VersionedResponse<T>> {
+  const method = options.method ?? 'GET';
+  return withAuthRetry(options, (attemptOptions) =>
+    method === 'GET'
+      ? executeDeduped<VersionedResponse<T>>(path, attemptOptions, 'versioned')
+      : executeOnce<VersionedResponse<T>>(path, attemptOptions, 'versioned'),
+  );
+}
+
 export interface FormRequestOptions {
   method?: 'POST' | 'PATCH';
   accessToken?: string | null;
@@ -663,6 +724,49 @@ export function apiFetchBlob(path: string, options: RequestOptions = {}): Promis
   );
 }
 
+/** A downloaded file and the name the server gave it, if any. */
+export interface DownloadedFile {
+  blob: Blob;
+  /** From `Content-Disposition`; `null` when the server named none. */
+  filename: string | null;
+}
+
+/**
+ * The file name in a `Content-Disposition` header, preferring the RFC 5987
+ * `filename*` form. Only the base name is kept: a path in it is dropped, so
+ * the server can never choose a directory.
+ */
+export function filenameFromContentDisposition(header: string | null): string | null {
+  if (!header) return null;
+  let name: string | null = null;
+  const extended = /filename\*\s*=\s*(?:utf-8)?''([^;]+)/i.exec(header);
+  if (extended) {
+    try {
+      name = decodeURIComponent(extended[1].trim().replace(/^"|"$/g, ''));
+    } catch {
+      name = null;
+    }
+  }
+  if (!name) {
+    const plain = /filename\s*=\s*(?:"([^"]*)"|([^;]+))/i.exec(header);
+    if (plain) name = (plain[1] ?? plain[2]).trim();
+  }
+  if (!name) return null;
+  const base = name.split(/[\\/]/).pop()?.trim() ?? '';
+  return base && base !== '.' && base !== '..' ? base : null;
+}
+
+/** Like `apiFetchBlob`, but also returns the server's file name, for
+ * downloads that should be saved under it. */
+export function apiFetchFile(path: string, options: RequestOptions = {}): Promise<DownloadedFile> {
+  const method = options.method ?? 'GET';
+  return withAuthRetry(options, (attemptOptions) =>
+    method === 'GET'
+      ? executeDeduped<DownloadedFile>(path, attemptOptions, 'file')
+      : executeOnce<DownloadedFile>(path, attemptOptions, 'file'),
+  );
+}
+
 export interface UploadOptions {
   accessToken?: string | null;
   signal?: AbortSignal;
@@ -670,13 +774,55 @@ export interface UploadOptions {
   onProgress?: (percent: number) => void;
 }
 
-/** Multipart upload with real progress + cancellation. `fetch()` can't
- * report upload progress, so this is the one deliberate exception to the
- * fetch-only rule above — XMLHttpRequest, still confined here so feature
- * code never touches HTTP details directly. Same base URL, auth header,
- * credentials and error envelope as `apiFetch`. */
-export function apiUpload<T>(path: string, formData: FormData, options: UploadOptions = {}): Promise<T> {
+/** Raw-body upload for create-once endpoints. Uses XHR only here for upload
+ * progress, sets the exact caller-provided content type, and deliberately
+ * has no replay/retry behavior. */
+export function apiUploadRaw<T>(
+  path: string,
+  body: Blob,
+  contentType: string,
+  options: UploadOptions = {},
+): Promise<T> {
   const { accessToken, signal, onProgress } = options;
+
+  // Happy DOM and other non-browser runtimes do not implement XMLHttpRequest.
+  // Preserve the shared-transport path and raw body semantics in those runtimes;
+  // browser callers still get real upload progress.
+  if (typeof XMLHttpRequest === 'undefined') {
+    const controller = new AbortController();
+    if (signal) {
+      if (signal.aborted) controller.abort();
+      else signal.addEventListener('abort', () => controller.abort(), { once: true });
+    }
+    return fetch(`${API_BASE_URL}${path}`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': contentType,
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
+      body,
+      signal: controller.signal,
+    }).then(async (response) => {
+      const payload = await response.json().catch(() => undefined);
+      if (response.ok) return payload as T;
+      const envelope = (payload ?? {}) as ApiErrorEnvelope;
+      const source = (envelope.error && typeof envelope.error === 'object')
+        ? (envelope.error as ApiErrorEnvelope)
+        : envelope;
+      throw new ApiError(
+        asString(source.message) ?? response.statusText,
+        response.status,
+        payload,
+        {
+          code: asString(source.code),
+          details: source.details,
+          requestId: asString(source.requestId) ?? response.headers.get('x-request-id'),
+        },
+      );
+    });
+  }
 
   return new Promise<T>((resolve, reject) => {
     if (signal?.aborted) {
@@ -688,6 +834,7 @@ export function apiUpload<T>(path: string, formData: FormData, options: UploadOp
     xhr.open('POST', `${API_BASE_URL}${path}`);
     xhr.withCredentials = true;
     xhr.setRequestHeader('Accept', 'application/json');
+    xhr.setRequestHeader('Content-Type', contentType);
     if (accessToken) xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
 
     if (onProgress) {
@@ -734,6 +881,88 @@ export function apiUpload<T>(path: string, formData: FormData, options: UploadOp
     };
     xhr.onerror = () => {
       cleanup();
+      reject(new ApiError('Network error during upload', 0, undefined, { code: NETWORK_ERROR_CODE }));
+    };
+    xhr.onabort = () => {
+      cleanup();
+      reject(new ApiError('Upload cancelled', 0, undefined, { cancelled: true }));
+    };
+
+    xhr.send(body);
+  });
+}
+
+/** Multipart upload with real progress + cancellation. `fetch()` can't
+ * report upload progress, so this is the one deliberate exception to the
+ * fetch-only rule above — XMLHttpRequest, still confined here so feature
+ * code never touches HTTP details directly. Same base URL, auth header,
+ * credentials and error envelope as `apiFetch`. */
+export function apiUpload<T>(path: string, formData: FormData, options: UploadOptions = {}): Promise<T> {
+  const { accessToken, signal, onProgress } = options;
+
+  return new Promise<T>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new ApiError('Upload cancelled', 0, undefined, { cancelled: true }));
+      return;
+    }
+
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${API_BASE_URL}${path}`);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader('Accept', 'application/json');
+    if (accessToken) xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
+
+    if (onProgress) {
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && event.total > 0) {
+          onProgress(Math.round((event.loaded / event.total) * 100));
+        }
+      };
+    }
+
+    const handleAbort = () => xhr.abort();
+    signal?.addEventListener('abort', handleAbort);
+    const cleanup = () => signal?.removeEventListener('abort', handleAbort);
+
+    xhr.onload = () => {
+      cleanup();
+      const isJson = xhr.getResponseHeader('content-type')?.includes('application/json');
+      let payload: unknown;
+      if (isJson) {
+        try {
+          payload = JSON.parse(xhr.responseText);
+        } catch {
+          payload = undefined;
+        }
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        markApiReachable();
+        resolve(payload as T);
+        return;
+      }
+      if (!isOffline() && xhr.status >= 500) {
+        markApiUnreachable();
+      }
+      const envelope = (payload ?? {}) as ApiErrorEnvelope;
+      const source = (envelope.error && typeof envelope.error === 'object')
+        ? (envelope.error as ApiErrorEnvelope)
+        : envelope;
+      reject(new ApiError(
+        asString(source.message) ?? xhr.statusText,
+        xhr.status,
+        payload,
+        {
+          code: asString(source.code),
+          details: source.details,
+          requestId: asString(source.requestId) ?? xhr.getResponseHeader('x-request-id'),
+        },
+      ));
+    };
+    xhr.onerror = () => {
+      cleanup();
+      if (!isOffline()) {
+        markApiUnreachable();
+      }
       reject(new ApiError('Network error during upload', 0, undefined, { code: NETWORK_ERROR_CODE }));
     };
     xhr.onabort = () => {

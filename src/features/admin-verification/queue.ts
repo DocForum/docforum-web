@@ -1,3 +1,5 @@
+import { englishTranslator } from '../../i18n/englishTranslator';
+import type { Translator } from '../../i18n/useT';
 import type { VerificationDecision, VerificationQueueItem, VerificationStatus } from '../../types/models';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -22,8 +24,21 @@ export function ageTone(hours: number): AgeTone {
   return 'fresh';
 }
 
-/** Oldest first — the queue's whole point. The server is expected to sort,
- * but the console promises "oldest first" across every page loaded so far. */
+/** Whole hours of queue age: prefer core's real `queueAgeSeconds` field and
+ * fall back to `submittedAt` when a fixture still only carries a date. */
+export function queueAgeHours(
+  item: Pick<VerificationQueueItem, 'queueAgeSeconds' | 'submittedAt'>,
+  now: number,
+): number | null {
+  if (typeof item.queueAgeSeconds === 'number' && Number.isFinite(item.queueAgeSeconds)) {
+    return Math.max(0, Math.floor(item.queueAgeSeconds / 3600));
+  }
+  return hoursSince(item.submittedAt, now);
+}
+
+/** Legacy helper kept for callers that still construct old rows; the queue
+ * component itself trusts docforum-core's oldest-first order and never
+ * re-sorts loaded pages across cursors. */
 export function sortBySubmitted<T extends Pick<VerificationQueueItem, 'submittedAt'>>(
   items: T[],
 ): T[] {
@@ -36,21 +51,32 @@ export function sortBySubmitted<T extends Pick<VerificationQueueItem, 'submitted
   });
 }
 
-export function statusLabel(status: VerificationStatus): string {
-  if (status === 'verified') return 'Verified';
-  if (status === 'rejected') return 'Rejected';
-  return 'Pending review';
+export function statusLabel(status: VerificationStatus, t: Translator = englishTranslator): string {
+  if (status === 'verified') return t('adminVerification.status.verified', 'Verified');
+  if (status === 'rejected') return t('adminVerification.status.rejected', 'Rejected');
+  return t('adminVerification.status.pending', 'Pending review');
 }
 
 /** Age of the oldest waiting application, as a badge over the whole queue. */
-export function oldestAgeLabel(items: VerificationQueueItem[], now: number = Date.now()): string | null {
+export function oldestAgeLabel(
+  items: VerificationQueueItem[],
+  now: number = Date.now(),
+  t: Translator = englishTranslator,
+): string | null {
   if (items.length === 0) return null;
-  const oldest = sortBySubmitted(items)[0];
-  const hours = hoursSince(oldest.submittedAt, now);
+  // Core returns the queue oldest first, so the first loaded row is the oldest.
+  const oldest = items[0];
+  const hours = queueAgeHours(oldest, now);
   if (hours === null) return null;
-  if (hours >= 48) return `${Math.floor(hours / 24)} days waiting`;
-  if (hours >= 1) return `${hours}h waiting`;
-  return 'Waiting less than an hour';
+  if (hours >= 48) {
+    return t('adminVerification.queue.ageDays', '{days, plural, one {# day} other {# days}} waiting', {
+      days: Math.floor(hours / 24),
+    });
+  }
+  if (hours >= 1) {
+    return t('adminVerification.queue.ageHours', '{hours}h waiting', { hours });
+  }
+  return t('adminVerification.queue.ageUnderHour', 'Waiting less than an hour');
 }
 
 /** Project a `doctor.verification_status_changed` audit event into the

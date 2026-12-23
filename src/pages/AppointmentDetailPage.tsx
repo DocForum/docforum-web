@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Button } from '../components/Button';
-import { Spinner } from '../components/Spinner';
+import { EmptyState } from '../components/states/EmptyState';
+import { PageError } from '../components/states/PageError';
+import { Skeleton } from '../components/states/Skeleton';
+import { CancelAppointmentDialog } from '../features/appointments/components/CancelAppointmentDialog';
 import { QueuePanel } from '../features/appointments/components/QueuePanel';
 import { RescheduleDialog } from '../features/appointments/components/RescheduleDialog';
 import { rescheduleWindow } from '../features/appointments/cutoff';
@@ -12,6 +15,7 @@ import { formatInstant, formatSlotDateTime } from '../features/appointments/slot
 import { useSlowRequestHint } from '../hooks/useSlowRequestHint';
 import { ApiError } from '../services/api-client';
 import { useAuthStore } from '../store/auth-store';
+import { paths } from '../routes/paths';
 import type { AppointmentStatus, PatientAppointment } from '../types/models';
 import styles from './AppointmentDetailPage.module.css';
 
@@ -70,6 +74,12 @@ export function AppointmentDetailPage() {
   const [showReschedule, setShowReschedule] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
+  const [showCancel, setShowCancel] = useState(false);
+  const rescheduleTriggerRef = useRef<HTMLButtonElement>(null);
+  const cancelTriggerRef = useRef<HTMLButtonElement>(null);
+  const statusRef = useRef<HTMLSpanElement>(null);
+  const rescheduleWasOpen = useRef(false);
+  const cancelWasOpen = useRef(false);
   const showColdStartHint = useSlowRequestHint(detail.isPending);
   const now = new Date();
 
@@ -78,6 +88,7 @@ export function AppointmentDetailPage() {
   // appointment B — it would carry A's picked slot into B's reschedule.
   useEffect(() => {
     setShowReschedule(false);
+    setShowCancel(false);
   }, [key]);
 
   const handleCancel = async () => {
@@ -93,14 +104,39 @@ export function AppointmentDetailPage() {
       setIsCancelling(false);
     }
   };
+  // The reschedule panel is inline (not a modal), so focus does not return on
+  // its own when it closes. Put focus back on the Reschedule trigger.
+  useEffect(() => {
+    if (showReschedule) {
+      rescheduleWasOpen.current = true;
+      return;
+    }
+    if (!rescheduleWasOpen.current) return;
+    rescheduleWasOpen.current = false;
+    rescheduleTriggerRef.current?.focus();
+  }, [showReschedule]);
+
+  // Cancel uses the shared Dialog, which restores focus to the trigger when it
+  // closes. After a successful cancellation the trigger is gone (the visit is
+  // settled), so fall back to the status pill that now reads "Cancelled".
+  useEffect(() => {
+    if (showCancel) {
+      cancelWasOpen.current = true;
+      return;
+    }
+    if (!cancelWasOpen.current) return;
+    cancelWasOpen.current = false;
+    const trigger = cancelTriggerRef.current;
+    if (trigger?.isConnected) trigger.focus();
+    else statusRef.current?.focus();
+  }, [showCancel]);
 
   if (detail.isPending) {
     return (
       <div className="container">
         <div className="card" aria-busy="true">
-          <p className={styles.loading}>
-            <Spinner size={16} /> Loading your appointment…
-          </p>
+          <h1 className={styles.title}>Your appointment</h1>
+          <Skeleton lines={5} height="1.75rem" label="Loading your appointment" />
           {showColdStartHint && (
             <p className="slowHint">The server may be waking up — this can take up to a minute.</p>
           )}
@@ -112,17 +148,13 @@ export function AppointmentDetailPage() {
   if (detail.isError) {
     return (
       <div className="container">
-        <div className="card" role="alert">
-          <h1 className={styles.title}>We couldn&apos;t load your appointment.</h1>
-          <p>
-            {detail.error instanceof ApiError ? `${detail.error.message} ` : ''}
-            Nothing about your appointment has changed — please try again.
-          </p>
-          <div className={styles.actions}>
-            <Button onClick={() => detail.refetch()}>Try again</Button>
-            <Link to="/patient">All appointments</Link>
-          </div>
-        </div>
+        <h1 className={styles.title}>Your appointment</h1>
+        <PageError
+          title="We couldn't load your appointment."
+          message={`${detail.error instanceof ApiError ? `${detail.error.message} ` : ''}Nothing about your appointment has changed — please try again.`}
+          onRetry={() => void detail.refetch()}
+          fallback={{ label: 'All appointments', to: paths.patient.root }}
+        />
       </div>
     );
   }
@@ -132,14 +164,12 @@ export function AppointmentDetailPage() {
       <div className="container">
         <div className="card">
           <h1 className={styles.title}>Your appointment</h1>
-          <p className={styles.loading}>We couldn&apos;t find that appointment on your account.</p>
-          <p>
-            It may have been cancelled, or this link points at an appointment that isn&apos;t yours. Your appointment
-            list is unchanged.
-          </p>
-          <p className={styles.back}>
-            <Link to="/patient">Back to your care summary</Link>
-          </p>
+          <EmptyState
+            title="We couldn't find that appointment on your account."
+            description="It may have been cancelled, or this link points at an appointment that isn't yours. Your appointment list is unchanged."
+            action={{ label: 'Back to your care summary', to: paths.patient.root }}
+            size="page"
+          />
         </div>
       </div>
     );
@@ -152,8 +182,10 @@ export function AppointmentDetailPage() {
   return (
     <div className={`container ${styles.page}`}>
       <div className={styles.header}>
-        <Link to="/patient">← All appointments</Link>
-        <span className="statusPill">{STATUS_LABEL[appointment.status]}</span>
+        <Link to={paths.patient.root}>← All appointments</Link>
+        <span className="statusPill" ref={statusRef} tabIndex={-1}>
+          {STATUS_LABEL[appointment.status]}
+        </span>
         <h1 className={styles.title}>Your appointment</h1>
       </div>
 
@@ -215,6 +247,10 @@ export function AppointmentDetailPage() {
         {cancelError && (
           <p className="error" role="alert">
             {cancelError}
+        {appointment.status === 'scheduled' && !appointment.intake && (
+          <p className={styles.detail}>
+            <Link to={paths.patient.intake(appointment.id)}>Complete your intake</Link>
+            {' — '}answers save as you type in this tab.
           </p>
         )}
         {window.allowed ? (
@@ -222,6 +258,11 @@ export function AppointmentDetailPage() {
             <Button onClick={() => setShowReschedule(true)}>Reschedule</Button>
             <Button onClick={handleCancel} loading={isCancelling} disabled={appointment.status !== 'scheduled'}>
               Cancel
+            <Button ref={rescheduleTriggerRef} onClick={() => setShowReschedule(true)}>
+              Reschedule
+            </Button>
+            <Button ref={cancelTriggerRef} variant="secondary" onClick={() => setShowCancel(true)}>
+              Cancel appointment
             </Button>
           </div>
         ) : (
@@ -235,14 +276,25 @@ export function AppointmentDetailPage() {
             <p id="reschedule-reason" role="status" className={styles.reason}>
               {window.blockedReason}
             </p>
+            {/* Cancelling has its own policy (issue #15) and stays available
+                even when rescheduling has closed — the dialog explains whether
+                it counts as a late cancellation. */}
+            {appointment.status === 'scheduled' && (
+              <Button ref={cancelTriggerRef} variant="secondary" onClick={() => setShowCancel(true)}>
+                Cancel appointment
+              </Button>
+            )}
           </div>
         )}
       </div>
 
       {showReschedule && <RescheduleDialog appointment={appointment} onClose={() => setShowReschedule(false)} />}
+      {showCancel && (
+        <CancelAppointmentDialog appointment={appointment} onClose={() => setShowCancel(false)} />
+      )}
 
       <p className={styles.back}>
-        <Link to="/patient">Back to your care summary</Link>
+        <Link to={paths.patient.root}>Back to your care summary</Link>
       </p>
     </div>
   );

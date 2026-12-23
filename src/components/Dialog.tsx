@@ -34,12 +34,14 @@ export function Dialog({
   if (!open) return null;
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- backdrop mouse-down dismiss; keyboard users dismiss via Escape in useFocusTrap (https://github.com/DocForum/docforum-web/issues/458)
     <div
       className={overlayClassName}
       onMouseDown={(event) => {
-        // Only a press that starts on the backdrop itself closes the
-        // dialog; dragging from inside must not dismiss a form.
-        if (event.target === event.currentTarget) onClose();
+        // Only a primary press that starts on the backdrop itself closes the
+        // dialog: dragging from inside must not dismiss a form, and a
+        // right-click there is a request for the context menu.
+        if (event.button === 0 && event.target === event.currentTarget) onClose();
       }}
     >
       <div

@@ -1,0 +1,10 @@
+{
+  "$comment": "Performance budgets (issue #99). `bundle` is enforced by scripts/check-bundle-budget.mjs after every CI build (gzip sizes, deterministic). Lighthouse CI (.lighthouserc.json) enforces the page-level metrics. Raise a number only in a PR that explains why; never to make an unrelated PR pass. The named jspdf override is a lazy-only exception for issue #479; first-load JS remains under the 185 kB cap.",
+  "bundle": {
+    "firstLoadJsGzipKb": 185,
+    "maxLazyChunkGzipKb": 60,
+    "lazyChunkOverrides": {
+      "jspdf.es.min": 130
+    }
+  }
+}

@@ -9,15 +9,19 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../../../components/Button';
 import { FormError } from '../../../components/FormError';
 import { Spinner } from '../../../components/Spinner';
+import { PasswordInput } from '../../../components/PasswordField';
 import { TextField } from '../../../components/TextField';
 import { ApiError } from '../../../services/api-client';
 import { useSlowRequestHint } from '../../../hooks/useSlowRequestHint';
 import { useAuthStore } from '../../../store/auth-store';
 import { validateFullName, validatePassword } from '../../auth/validation';
 import { useLogout } from '../../auth/hooks/useLogout';
+import { homePathForRole } from '../../../navigation/role-home';
+import { paths } from '../../../routes/paths';
 import { useAcceptInvite, useInvite } from '../hooks/useInvite';
 import type { AccountInvite, InviteRole } from '../../../types/models';
 import styles from './InviteLanding.module.css';
+import { formatInstant } from '../../../i18n/format';
 
 export interface InviteLandingProps {
   token: string;
@@ -28,18 +32,11 @@ const ROLE_LABELS: Record<InviteRole, string> = {
   admin: 'Administrator',
 };
 
-/** Where each invited role lands after accepting — mirrors RequireAuth's
- * role-gated home for that role. */
-const DASHBOARDS: Record<InviteRole, string> = {
-  facility: '/facility',
-  admin: '/admin',
-};
-
 function formatDate(iso: string): string {
   const date = new Date(iso);
   return Number.isNaN(date.getTime())
     ? iso
-    : date.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+    : formatInstant(date, { year: 'numeric', month: 'long', day: 'numeric' });
 }
 
 function inviterDescription(invite: AccountInvite): string {
@@ -87,7 +84,7 @@ export function InviteLanding({ token }: InviteLandingProps) {
             copied incompletely. Ask the person who invited you to send a new link.
           </p>
           <p>
-            <Link to="/">Back to home</Link>
+            <Link to={paths.home}>Back to home</Link>
           </p>
         </div>
       );
@@ -128,11 +125,11 @@ export function InviteLanding({ token }: InviteLandingProps) {
         <p className={styles.notice}>{messages[invite.status]}</p>
         {invite.status === 'accepted' ? (
           <p>
-            <Link to="/login">Log in</Link> · <Link to="/">Back to home</Link>
+            <Link to={paths.login}>Log in</Link> · <Link to={paths.home}>Back to home</Link>
           </p>
         ) : (
           <p>
-            <Link to="/">Back to home</Link>
+            <Link to={paths.home}>Back to home</Link>
           </p>
         )}
       </div>
@@ -150,7 +147,7 @@ export function InviteLanding({ token }: InviteLandingProps) {
     : null;
 
   function goToDashboard() {
-    navigate(DASHBOARDS[invite.role], { replace: true });
+    navigate(homePathForRole(invite.role), { replace: true });
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -262,9 +259,9 @@ export function InviteLanding({ token }: InviteLandingProps) {
               aria-readonly
               aria-describedby="invite-email-note"
             />
-            <TextField
+            <PasswordInput
+              name="password"
               label="Password"
-              type="password"
               autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -277,7 +274,7 @@ export function InviteLanding({ token }: InviteLandingProps) {
           </form>
           <p className={styles.emailNote}>
             Already have an account?{' '}
-            <Link to="/login" state={{ inviteToken: token }}>
+            <Link to={paths.login} state={{ inviteToken: token }}>
               Log in to accept this invitation
             </Link>
             .

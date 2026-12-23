@@ -5,6 +5,7 @@ import {
   calendarKeys,
   careThreadKeys,
   dependentKeys,
+  doctorKeys,
   facilityKeys,
   facilitySearchKeys,
   flagKeys,
@@ -42,6 +43,8 @@ describe('query key factories', () => {
       [facilityKeys.invites('fac-1'), facilityKeys.all],
       [facilityKeys.queue('fac-1'), facilityKeys.all],
       [facilitySearchKeys.list({ type: 'pharmacy' }), facilitySearchKeys.all],
+      [facilitySearchKeys.eligible('MED-1', { type: 'pharmacy' }), facilitySearchKeys.all],
+      [facilitySearchKeys.priceHistory('fac-1'), facilitySearchKeys.all],
       [auditKeys.page('events', { page: 1 }), auditKeys.all],
       [referralKeys.stuck('24h'), referralKeys.all],
       [referralKeys.candidates('cardio'), referralKeys.all],
@@ -64,6 +67,7 @@ describe('query key factories', () => {
       [appointmentKeys.queue('appt-1'), appointmentKeys.all],
       [accountKeys.accessLog({ entityType: 'Appointment' }), accountKeys.all],
       [paymentKeys.history(), paymentKeys.all],
+      [paymentKeys.history({ status: 'escrowed' }), paymentKeys.history()],
       [paymentKeys.historyEntry('ph-1'), paymentKeys.history()],
       [resultKeys.pendingAbnormal(), resultKeys.all],
       [calendarKeys.feed(), calendarKeys.all],
@@ -76,6 +80,11 @@ describe('query key factories', () => {
     for (const [key, root] of roots) {
       expect(hasPrefix(key, root), `${JSON.stringify(key)} under ${JSON.stringify(root)}`).toBe(true);
     }
+  });
+
+  it('keeps each doctor availability window in its own cache entry', () => {
+    expect(doctorKeys.slots('doc-1', '2026-11-16T00:00:00.000Z', '2026-11-23T00:00:00.000Z'))
+      .not.toEqual(doctorKeys.slots('doc-1', '2026-11-23T00:00:00.000Z', '2026-11-30T00:00:00.000Z'));
   });
 
   it('scopes profile-scoped lists by profile so a switch can never hit another profile’s cache', () => {

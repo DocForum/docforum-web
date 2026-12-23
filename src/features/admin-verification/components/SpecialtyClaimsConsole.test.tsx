@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import App from '../../../App';
+import { renderAppAt, type RenderAppResult } from '../../../test/render-app';
 import { SpecialtyClaimsConsole } from './SpecialtyClaimsConsole';
 import { ApiError } from '../../../services/api-client';
 import * as verificationService from '../../../services/admin-verification-service';
@@ -113,9 +113,9 @@ beforeEach(() => {
   vi.mocked(verificationService.listSpecialties).mockReset();
   vi.mocked(verificationService.reviewSpecialtyClaim).mockReset();
   vi.mocked(verificationService.fetchClaimCredential).mockReset();
-  // Deliberately out of order — the console groups and sorts oldest first itself.
+  // Oldest first, as docforum-core's real queue returns them.
   vi.mocked(verificationService.listSpecialtyClaims).mockResolvedValue({
-    items: [GP_NEURO, SPEC_DERM, GP_CARDIO],
+    items: [GP_CARDIO, SPEC_DERM, GP_NEURO],
     nextCursor: null,
   });
   vi.mocked(verificationService.listSpecialties).mockResolvedValue([CARDIOLOGY, NEUROLOGY, DERMATOLOGY]);
@@ -151,7 +151,7 @@ describe('SpecialtyClaimsConsole — queue', () => {
     expect(within(cardFor('Dr. Nia Shah')).getByText('Dermatology')).toBeInTheDocument();
 
     expect(verificationService.listSpecialtyClaims).toHaveBeenCalledWith(
-      { specialtyId: null, olderThan: null, cursor: null },
+      { specialtyId: null, cursor: null },
       'admin-token',
       expect.anything(),
     );
@@ -168,38 +168,18 @@ describe('SpecialtyClaimsConsole — queue', () => {
     await waitFor(() =>
       expect(vi.mocked(verificationService.listSpecialtyClaims).mock.lastCall?.[0]).toEqual({
         specialtyId: 'spec-neuro',
-        olderThan: null,
         cursor: null,
       }),
     );
   });
 
-  it('filters by claim age through the URL and refetches', async () => {
-    const user = userEvent.setup();
-    renderConsole();
-    await screen.findAllByRole('article');
-
-    await user.selectOptions(screen.getByLabelText('Claimed at least'), '3 days');
-
-    await waitFor(() => expect(currentLocation()).toBe('/admin/verification?olderThan=72h'));
-    await waitFor(() =>
-      expect(vi.mocked(verificationService.listSpecialtyClaims).mock.lastCall?.[0]).toEqual({
-        specialtyId: null,
-        olderThan: '72h',
-        cursor: null,
-      }),
-    );
-  });
-
-  it('reads filters straight from a shared URL', async () => {
-    renderConsole('/admin/verification?specialtyId=spec-derm&olderThan=24h');
+  it('reads the specialty filter straight from a shared URL', async () => {
+    renderConsole('/admin/verification?specialtyId=spec-derm');
     await screen.findAllByRole('article');
 
     expect(screen.getByLabelText('Specialty')).toHaveValue('spec-derm');
-    expect(screen.getByLabelText('Claimed at least')).toHaveValue('24h');
     expect(vi.mocked(verificationService.listSpecialtyClaims).mock.lastCall?.[0]).toEqual({
       specialtyId: 'spec-derm',
-      olderThan: '24h',
       cursor: null,
     });
   });
@@ -220,18 +200,26 @@ describe('SpecialtyClaimsConsole — queue', () => {
     expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
   });
 
+  it('shows a loading skeleton while specialty claims are loading', () => {
+    vi.mocked(verificationService.listSpecialtyClaims).mockReturnValue(new Promise(() => {}));
+    renderConsole();
+    expect(screen.getByText(/loading specialty claims/i)).toBeInTheDocument();
+  });
+
   it('says so when the queue is empty', async () => {
     vi.mocked(verificationService.listSpecialtyClaims).mockResolvedValue({ items: [], nextCursor: null });
     renderConsole();
 
     expect(await screen.findByText(/No specialty claims are waiting for review/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /refresh queue/i })).toBeInTheDocument();
   });
 
   it('distinguishes an empty filtered view from an empty queue', async () => {
     vi.mocked(verificationService.listSpecialtyClaims).mockResolvedValue({ items: [], nextCursor: null });
-    renderConsole('/admin/verification?olderThan=168h');
+    renderConsole('/admin/verification?specialtyId=spec-missing');
 
     expect(await screen.findByText('No pending claims match these filters.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /reset filters/i })).toBeInTheDocument();
   });
 
   it("explains when docforum-core doesn't serve the queue yet", async () => {
@@ -239,6 +227,7 @@ describe('SpecialtyClaimsConsole — queue', () => {
     renderConsole();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/per-specialty verification yet \(docforum-core#51\)/);
+    expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
   });
 });
 
@@ -287,7 +276,8 @@ describe('SpecialtyClaimsConsole — approve', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(verificationService.reviewSpecialtyClaim).toHaveBeenCalledWith(
-      'dsc-1',
+      GP.id,
+      CARDIOLOGY.id,
       { decision: 'approve', reason: null, expectedUpdatedAt: GP_CARDIO.updatedAt },
       'admin-token',
     );
@@ -339,7 +329,8 @@ describe('SpecialtyClaimsConsole — reject', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(verificationService.reviewSpecialtyClaim).toHaveBeenCalledWith(
-      'dsc-1',
+      GP.id,
+      CARDIOLOGY.id,
       { decision: 'reject', reason: VALID_REASON, expectedUpdatedAt: GP_CARDIO.updatedAt },
       'admin-token',
     );
@@ -406,17 +397,13 @@ describe('SpecialtyClaimsConsole — reject', () => {
 });
 
 describe('/admin/verification route', () => {
+  let appRouter: RenderAppResult['router'] | undefined;
   function renderApp() {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    return render(
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={['/admin/verification']}>
-          <App />
-          <LocationProbe />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
+    const result = renderAppAt('/admin/verification');
+    appRouter = result.router;
+    return result;
   }
+  const appLocation = () => appRouter!.state.location.pathname + appRouter!.state.location.search;
 
   it('is reachable by admins', async () => {
     renderApp();
@@ -427,7 +414,8 @@ describe('/admin/verification route', () => {
     signIn(role);
     renderApp();
 
-    await waitFor(() => expect(currentLocation()).toBe(`/${role}`));
+    // Generous timeout: the redirect chain loads two lazy route modules.
+    await waitFor(() => expect(appLocation()).toBe(`/${role}`), { timeout: 5000 });
     expect(screen.queryByRole('heading', { name: 'Specialty claims' })).not.toBeInTheDocument();
     expect(verificationService.listSpecialtyClaims).not.toHaveBeenCalled();
   });

@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { render as rtlRender, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { IntlProvider } from 'react-intl';
+import esMessages from '../i18n/messages/es.json';
 import { PaymentDetailPage } from './PaymentDetailPage';
 import * as paymentHistoryService from '../services/payment-history-service';
 import { ApiError } from '../services/api-client';
@@ -32,18 +34,20 @@ function entry(overrides: Partial<PaymentHistoryEntry> = {}): PaymentHistoryEntr
   };
 }
 
-function renderAt(path: string) {
+function renderAt(path: string, locale: 'en' | 'es' = 'en') {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return rtlRender(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/payments/:intentId" element={<PaymentDetailPage />} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
+    <IntlProvider locale={locale} defaultLocale="en" messages={locale === 'es' ? esMessages : {}} onError={() => undefined}>
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/payments/:intentId" element={<PaymentDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </IntlProvider>,
   );
 }
 
@@ -62,12 +66,12 @@ describe('PaymentDetailPage', () => {
     const receipt = await screen.findByTestId('payment-receipt');
     // The status word appears twice on this page (the pill above the receipt
     // and the line inside it), so the receipt itself is the scope here.
-    expect(within(receipt).getByText('2.5 XLM')).toBeInTheDocument();
-    expect(within(receipt).getByText('Held in escrow')).toBeInTheDocument();
+    expect(within(receipt).getAllByText('2.5 XLM')[0]).toBeInTheDocument();
+    expect(within(receipt).getAllByText('Held in escrow')[0]).toBeInTheDocument();
     // The hashes have to be readable text, not only hrefs, or a printed
     // receipt proves nothing to whoever receives it.
-    expect(within(receipt).getByText(TX)).toBeInTheDocument();
-    expect(within(receipt).getByText(CONTRACT)).toBeInTheDocument();
+    expect(within(receipt).getAllByText(TX)[0]).toBeInTheDocument();
+    expect(within(receipt).getAllByText(CONTRACT)[0]).toBeInTheDocument();
     // …and the internal pointers a patient cannot act on stay off it.
     expect(container.textContent).not.toMatch(/fac-1|ord-1|pp-1/);
   });
@@ -104,7 +108,7 @@ describe('PaymentDetailPage', () => {
 
     renderAt('/payments/pi-1');
 
-    expect(await screen.findByText(/no on-chain transaction yet/i)).toBeInTheDocument();
+    expect((await screen.findAllByText(/no on-chain transaction yet/i))[0]).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'transaction' })).not.toBeInTheDocument();
   });
 
@@ -115,7 +119,7 @@ describe('PaymentDetailPage', () => {
 
     renderAt('/payments/pi-1');
 
-    expect(await screen.findByText(/the money was released to the facility/i)).toBeInTheDocument();
+    expect((await screen.findAllByText(/the money was released to the facility/i))[0]).toBeInTheDocument();
   });
 
   it('shows a refund window that is still open', async () => {
@@ -128,7 +132,7 @@ describe('PaymentDetailPage', () => {
 
     renderAt('/payments/pi-1');
 
-    expect(await screen.findByText(/can still be refunded until/i)).toBeInTheDocument();
+    expect((await screen.findAllByText(/can still be refunded until/i))[0]).toBeInTheDocument();
   });
 
   it('shows a refund window that has already closed', async () => {
@@ -140,7 +144,7 @@ describe('PaymentDetailPage', () => {
 
     renderAt('/payments/pi-1');
 
-    expect(await screen.findByText(/the refund window closed on/i)).toBeInTheDocument();
+    expect((await screen.findAllByText(/the refund window closed on/i))[0]).toBeInTheDocument();
   });
 
   it('omits the refund window entirely when the response has none', async () => {
@@ -159,7 +163,13 @@ describe('PaymentDetailPage', () => {
 
     renderAt('/payments/pi-1');
 
-    expect(await screen.findByText('Lab order')).toBeInTheDocument();
+    expect((await screen.findAllByText('Lab order'))[0]).toBeInTheDocument();
+  });
+
+  it('shows a loading skeleton while the payment is loading', () => {
+    vi.mocked(paymentHistoryService.getPaymentHistoryEntry).mockReturnValue(new Promise(() => {}));
+    renderAt('/payments/pi-1');
+    expect(screen.getByRole('status')).toHaveTextContent(/loading this payment/i);
   });
 
   it('says the receipt is unavailable rather than showing an empty one', async () => {
@@ -167,9 +177,10 @@ describe('PaymentDetailPage', () => {
 
     renderAt('/payments/pi-1');
 
-    expect(await screen.findByText(/not available for this deployment yet/i)).toBeInTheDocument();
+    expect(await screen.findByText(/payment not found/i)).toBeInTheDocument();
     expect(screen.queryByTestId('payment-receipt')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /back to your payments/i })).toHaveAttribute('href', '/payments');
+    expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
   });
 
   it('asks the visitor to sign in instead of guessing', async () => {
@@ -178,6 +189,18 @@ describe('PaymentDetailPage', () => {
     renderAt('/payments/pi-1');
 
     expect(await screen.findByText(/sign in to see this payment/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /sign in/i })).toHaveAttribute('href', '/login');
     expect(paymentHistoryService.getPaymentHistoryEntry).not.toHaveBeenCalled();
+  });
+
+  it('renders payment details in Spanish', async () => {
+    vi.mocked(paymentHistoryService.getPaymentHistoryEntry).mockResolvedValue(entry());
+
+    renderAt('/payments/pi-1', 'es');
+
+    const receipt = await screen.findByTestId('payment-receipt');
+    expect(within(receipt).getByRole('heading', { name: 'Comprobante de pago' })).toBeInTheDocument();
+    expect(within(receipt).getAllByText('En depósito en garantía')[0]).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Imprimir comprobante' })).toBeInTheDocument();
   });
 });

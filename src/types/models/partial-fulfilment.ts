@@ -59,4 +59,40 @@ export interface RouteRemainingItemsInput {
   itemIds: string[];
 }
 
-export type FulfillmentStatusUpdate = 'in_progress' | 'fulfilled' | 'rejected';
+/** Record-level statuses only: `fulfilled` is derived from dispensed items
+ * by docforum-core and cannot be set from this client. */
+export type FulfillmentStatusUpdate = 'in_progress' | 'rejected';
+
+/** Compact progress for one order version (#262), from
+ * `GET /pharmacy-orders/orders/:orderId/fulfillment-status?orderType=`.
+ * Core derives it from the order's item rows; the UI never recomputes it. */
+export type OrderFulfillmentProgressStatus = 'issued' | 'partially_fulfilled' | 'fulfilled';
+
+export interface OrderFulfillmentProgress {
+  totalItems: number;
+  dispensedItems: number;
+  status: OrderFulfillmentProgressStatus;
+}
+
+/** One item inside a patient-facing fulfilment record (issue #485). The
+ * display name is resolved from the order's own items; `name` is a fallback. */
+export interface OrderFulfillmentRecordItem {
+  orderItemId?: string | null;
+  name?: string | null;
+  status: OrderItemFulfillmentStatus;
+}
+
+/** One facility's part of an order, from
+ * `GET /pharmacy-orders/orders/:orderId/fulfillments?orderType=` (issue #485).
+ * ASSUMED field names beyond `records` — see docs.d/485-order-fulfilments.md. */
+export interface OrderFulfillmentRecord {
+  id: string;
+  facilityId: string;
+  facilityName: string;
+  routedAt: string;
+  items: OrderFulfillmentRecordItem[];
+}
+
+export interface OrderFulfillmentRecords {
+  records: OrderFulfillmentRecord[];
+}

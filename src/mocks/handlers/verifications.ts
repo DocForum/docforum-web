@@ -5,37 +5,107 @@
 // listing (#43) that feeds the per-doctor decision history.
 import { http, HttpResponse } from 'msw';
 import { db } from '../db';
-import { notFound, paramId, respond } from '../helpers';
-import type { AuditEvent, VerificationQueueItem } from '../../types/models';
+import { badRequest, conflict, notFound, paramId, respond } from '../helpers';
+import type { AuditEvent, SpecialtyClaim, VerificationQueueItem } from '../../types/models';
 
 const PAGE_SIZE = 10;
 
 function queueRow(vrf: (typeof db.verifications)[number]): VerificationQueueItem {
+  const ageSeconds = Math.max(0, Math.floor((Date.now() - Date.parse(vrf.submittedAt)) / 1000));
   return {
     doctorProfileId: vrf.doctorProfileId,
     fullName: vrf.fullName,
     specialties: vrf.specialties,
     submittedAt: vrf.submittedAt,
+    queueAgeSeconds: ageSeconds,
+    isDeactivated: Boolean(vrf.isDeactivated),
     documentCount: vrf.documents.length,
     verificationStatus: vrf.verificationStatus,
   };
 }
 
+function claimQueueRow(claim: SpecialtyClaim): SpecialtyClaim & { queueAgeSeconds: number } {
+  const ageSeconds = Math.max(0, Math.floor((Date.now() - Date.parse(claim.createdAt)) / 1000));
+  return { ...claim, queueAgeSeconds: ageSeconds };
+}
+
 export const verificationHandlers = [
+  // Real `GET /admin/doctors/verification-queue?kind=profile|specialty`.
+  // Oldest first; core owns the order and the console does not re-sort.
   http.get(
-    '*/admin/verifications',
+    '*/admin/doctors/verification-queue',
     respond('json', ({ request }) => {
       const url = new URL(request.url);
-      const status = url.searchParams.get('status') ?? 'pending';
+      const kind = url.searchParams.get('kind') ?? 'profile';
+      const specialty = url.searchParams.get('specialty');
       const offset = Math.max(0, Number(url.searchParams.get('cursor') ?? '0') || 0);
+      const limit = Math.min(
+        PAGE_SIZE,
+        Math.max(1, Number(url.searchParams.get('limit') ?? PAGE_SIZE) || PAGE_SIZE),
+      );
+
+      if (kind === 'specialty') {
+        const matching = db.specialtyClaims
+          .filter((claim) => claim.status === 'pending')
+          .filter((claim) => !specialty || claim.specialtyId === specialty)
+          .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
+          .map(claimQueueRow);
+        const items = matching.slice(offset, offset + limit);
+        const nextOffset = offset + items.length;
+        return { items, nextCursor: nextOffset < matching.length ? String(nextOffset) : null };
+      }
+
       const matching = db.verifications
-        .filter((entry) => entry.verificationStatus === status)
-        // Oldest first, re-sorted here so the queue's promise holds across pages.
+        .filter((entry) => entry.verificationStatus === 'pending')
         .sort((a, b) => Date.parse(a.submittedAt) - Date.parse(b.submittedAt))
         .map(queueRow);
-      const items = matching.slice(offset, offset + PAGE_SIZE);
+      const items = matching.slice(offset, offset + limit);
       const nextOffset = offset + items.length;
       return { items, nextCursor: nextOffset < matching.length ? String(nextOffset) : null };
+    }),
+  ),
+
+  // Real `PATCH /doctors/:doctorProfileId/specialties/:specialtyId/verification`.
+  http.patch(
+    '*/doctors/:doctorProfileId/specialties/:specialtyId/verification',
+    respond('json', async ({ params, request }) => {
+      const doctorProfileId = paramId(params, 'doctorProfileId');
+      const specialtyId = paramId(params, 'specialtyId');
+      const claim = db.specialtyClaims.find(
+        (candidate) =>
+          (candidate.doctorId === doctorProfileId || candidate.doctor.id === doctorProfileId) &&
+          candidate.specialtyId === specialtyId,
+      );
+      if (!claim) return notFound('specialty claim');
+      if (claim.status !== 'pending') {
+        return conflict('claim was already reviewed by another admin');
+      }
+      const body = (await request.json().catch(() => ({}))) as {
+        status?: string;
+        rejectionReason?: string;
+      };
+      if (body.status !== 'verified' && body.status !== 'rejected') {
+        return badRequest('status must be verified or rejected');
+      }
+      const reason = (body.rejectionReason ?? '').trim();
+      if (body.status === 'rejected') {
+        if (!reason) return badRequest('rejectionReason is required');
+        if (reason.length > 200) return badRequest('rejectionReason must be 200 characters or fewer');
+      }
+      const now = new Date().toISOString();
+      const updated: SpecialtyClaim = {
+        ...claim,
+        status: body.status,
+        rejectionReason: body.status === 'rejected' ? reason : claim.rejectionReason,
+        reviewedById: 'usr-admin-demo',
+        reviewedByName: 'al.admin@example.test',
+        reviewedAt: now,
+        updatedAt: now,
+      };
+      db.specialtyClaims = db.specialtyClaims.map((candidate) =>
+        candidate.id === claim.id ? updated : candidate,
+      );
+      return updated;
     }),
   ),
 
@@ -52,6 +122,7 @@ export const verificationHandlers = [
           verificationStatus: entry.verificationStatus,
           specialties: entry.specialties,
           submittedAt: entry.submittedAt,
+          isDeactivated: Boolean(entry.isDeactivated),
           createdAt: entry.createdAt,
           updatedAt: entry.updatedAt,
         },
@@ -142,6 +213,31 @@ export const verificationHandlers = [
       if (entityId) events = events.filter((event) => event.entityId === entityId);
       events.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id.localeCompare(a.id));
       return { items: events.slice(0, limit), nextCursor: null };
+    }),
+  ),
+
+  // PHI access logs (#71 / docforum-core#45). The real endpoint is not
+  // available yet, so the mock derives log-shaped rows from the seeded audit
+  // events — ids and codes only, never personal data. This lets the reflow
+  // checks exercise the real access-log table in dev:mock and e2e.
+  http.get(
+    '*/admin/access-logs',
+    respond('json', ({ request }) => {
+      const url = new URL(request.url);
+      const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit') ?? '50') || 50));
+      const items = [...db.auditEvents]
+        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+        .slice(0, limit)
+        .map((entry) => ({
+          id: `access-${entry.id}`,
+          createdAt: entry.createdAt,
+          entityType: entry.entityType,
+          entityId: entry.entityId,
+          route: `/${entry.entityType.toLowerCase()}s/${entry.entityId}`,
+          actorUserId: entry.actorUserId,
+          actorRole: entry.actorRole,
+        }));
+      return { items, nextCursor: null };
     }),
   ),
 ];

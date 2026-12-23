@@ -1,26 +1,25 @@
 import { useEffect } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import * as patientsService from '../../../services/patients-service';
-import { useAuthStore } from '../../../store/auth-store';
 import { useProfileStore } from '../../../store/profile-store';
+import { useMyPatientProfile } from './useMyPatientProfile';
 
 /** Loads the signed-in patient's own profile and seeds the acting-for store.
  * Without this `selectedProfileId` stays null and every profile-scoped read
  * (`/patients/:profileId/...`) is disabled, so the W2 patient screens never
  * fetch. */
 export function useProfileBootstrap() {
-  const accessToken = useAuthStore((state) => state.accessToken);
   const setProfiles = useProfileStore((state) => state.setProfiles);
 
-  const query = useQuery({
-    queryKey: ['patient-profiles', 'me'],
-    queryFn: () => patientsService.getMyPatientProfile(accessToken!),
-    enabled: Boolean(accessToken),
-  });
+  const query = useMyPatientProfile();
 
   useEffect(() => {
     if (!query.data) return;
-    setProfiles([{ id: query.data.id, fullName: query.data.fullName, isSelf: true }]);
+    const { id, fullName } = query.data;
+    // Editing the profile re-runs this. Keep the other profiles this same
+    // person can act for, so a rename never switches who they are acting for.
+    const { profiles } = useProfileStore.getState();
+    const sameUser = profiles.some((profile) => profile.isSelf && profile.id === id);
+    const others = sameUser ? profiles.filter((profile) => !profile.isSelf) : [];
+    setProfiles([{ id, fullName, isSelf: true }, ...others]);
   }, [query.data, setProfiles]);
 
   return query;

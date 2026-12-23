@@ -14,42 +14,77 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+permissions: {}
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  # GitHub advises against cancelling a Pages deployment while it is publishing.
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 20
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm test
+      - run: npm run check:api-client
+      - run: npm run check:i18n
+      - run: npm run generate:api
+      - name: Generated API client is up to date
+        run: git diff --exit-code -- packages/api-client/src/generated
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run test:coverage
       - run: npm run build:pages
         env:
           VITE_API_BASE_URL: https://docforum-core-api.onrender.com
           # GitHub Pages has no server-side rewrites; keep HashRouter for this build.
           # BrowserRouter is the default for all other deployments.
           VITE_USE_HASH_ROUTER: "true"
-      - uses: actions/upload-pages-artifact@v3
+          # Error-monitoring environment (issue #521); the release is the
+          # commit SHA, taken from GITHUB_SHA by vite.config.ts.
+          VITE_DEPLOY_ENV: production
+      - run: npm run check:dist
+      - run: npm run check:pages
+      - run: npm run build-storybook
+        env:
+          STORYBOOK_BASE_PATH: /docforum-web/storybook/
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  smoke:
+    name: Post-deploy Pages smoke check
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Fetch the published site and verify every referenced asset
+        env:
+          PAGES_URL: ${{ needs.deploy.outputs.url }}
+        run: npm run check:deploy -- "$PAGES_URL"

@@ -7,12 +7,17 @@ import type { DoctorProfile } from './session-idle-timeout';
 // docforum-core#68 (admin referral operations) and #65 (loop detection)
 // haven't landed. See ARCHITECTURE_ESSENTIALS.md "Known assumptions — Phase W6".
 
-export type ReferralStatus = 'pending' | 'accepted' | 'declined' | 'completed' | 'expired';
+// `cancelled` is core's admin-initiated exit (issue #68), distinct from
+// `expired` (no-show cascade gave up) and `declined` (patient said no).
+export type ReferralStatus = 'pending' | 'accepted' | 'declined' | 'completed' | 'expired' | 'cancelled';
 
 export interface Specialty {
   id: string;
   name: string;
   slug: string;
+  /** Sent on the doctor's own assignments. A retired specialty leaves the
+   * catalog and can't be newly claimed, but existing assignments keep it. */
+  isRetired?: boolean;
 }
 
 /** `snapshotNotes` is deliberately absent: it's encrypted clinical text that

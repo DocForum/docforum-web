@@ -1,0 +1,38 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns:
+          - '*'
+
+  # npm (issue #520): one PR a week for production minor/patch updates, one
+  # for dev tooling, and a separate PR for each major. Dependabot PRs run the
+  # same CI as any other (malware scan and bundle budget included). See
+  # CONTRIBUTING.md "Dependency update PRs" for how maintainers handle them.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(deps)
+    ignore:
+      # Kept in step with the Playwright image pinned in ci.yml and
+      # visual-baselines.yml (mcr.microsoft.com/playwright:vX.Y.Z-noble): a
+      # mismatch breaks the visual tests. Bumped by hand, all three together.
+      - dependency-name: '@playwright/test'
+    groups:
+      dev-tooling:
+        dependency-type: development
+        update-types:
+          - minor
+          - patch
+      production:
+        dependency-type: production
+        update-types:
+          - minor
+          - patch

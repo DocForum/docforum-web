@@ -1,5 +1,6 @@
 import { useCallback, useMemo, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useOptionalT } from '../i18n/useOptionalT';
 import { Spinner } from './Spinner';
 import styles from './DataTable.module.css';
 
@@ -12,7 +13,7 @@ export interface SortState {
   direction: SortDirection;
 }
 
-export type FilterType = 'text' | 'select';
+export type FilterType = 'text' | 'select' | 'date';
 
 export interface FilterDefinition {
   key: string;
@@ -83,6 +84,7 @@ export function DataTable<T>({
   onNext,
   totalLoaded,
 }: DataTableProps<T>) {
+  const { t } = useOptionalT();
   const handleSort = useCallback(
     (col: ColumnDefinition<T>) => {
       if (!col.sortable) return;
@@ -102,11 +104,16 @@ export function DataTable<T>({
 
   const colCount = columns.length;
   const count = totalLoaded ?? rows.length;
+  const sortableColumns = columns.filter((col) => col.sortable);
+  const sortLabel = (header: string, descendingNext: boolean) =>
+    descendingNext
+      ? t('dataTable.sortDescending', '{header}. Activate to sort descending', { header })
+      : t('dataTable.sortAscending', '{header}. Activate to sort ascending', { header });
 
   return (
     <div className={styles.root}>
       {filters && filters.length > 0 ? (
-        <div className={styles.toolbar} role="search" aria-label={`${caption} filters`}>
+        <div className={styles.toolbar} role="search" aria-label={t('dataTable.filters', '{caption} filters', { caption })}>
           {filters.map((f) => (
             <div key={f.key} className={styles.filterGroup}>
               <label className={styles.filterLabel} htmlFor={`${id}-filter-${f.key}`}>
@@ -119,7 +126,7 @@ export function DataTable<T>({
                   value={filterValues[f.key] ?? ''}
                   onChange={(e) => onFilterChange(f.key, e.target.value)}
                 >
-                  <option value="">All</option>
+                  <option value="">{t('dataTable.all', 'All')}</option>
                   {f.options?.map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}
@@ -129,9 +136,9 @@ export function DataTable<T>({
               ) : (
                 <input
                   id={`${id}-filter-${f.key}`}
-                  type="text"
+                  type={f.type === 'date' ? 'date' : 'text'}
                   className={styles.filterInput}
-                  placeholder={f.placeholder ?? `Filter by ${f.label.toLowerCase()}`}
+                  placeholder={f.placeholder ?? t('dataTable.filterBy', 'Filter by {label}', { label: f.label.toLowerCase() })}
                   value={filterValues[f.key] ?? ''}
                   onChange={(e) => onFilterChange(f.key, e.target.value)}
                   autoComplete="off"
@@ -146,19 +153,55 @@ export function DataTable<T>({
       <div className={styles.statusBar} aria-live="polite">
         <span className={styles.statusCount}>
           {isLoading
-            ? 'Loading\u2026'
+            ? t('dataTable.loading', 'Loading…')
             : error
-              ? 'Error'
-              : `${count} ${count === 1 ? 'entry' : 'entries'} loaded`}
+              ? t('dataTable.error', 'Error')
+              : t('dataTable.loaded', '{count, plural, one {# entry} other {# entries}} loaded', { count })}
         </span>
         <span className={styles.sortHint}>
-          {sort ? `Sorted by ${sort.key} ${sort.direction === 'asc' ? 'ascending' : 'descending'}` : 'Not sorted'}
+          {sort
+            ? sort.direction === 'asc'
+              ? t('dataTable.sortedAscending', 'Sorted by {key} ascending', { key: sort.key })
+              : t('dataTable.sortedDescending', 'Sorted by {key} descending', { key: sort.key })
+            : sortableColumns.length > 0
+              ? t('dataTable.notSorted', 'Not sorted')
+              : ''}
         </span>
       </div>
 
+      {/*
+       * At narrow widths the table head is hidden (each cell carries its own
+       * label instead), so sorting needs a separate, visible control. This is
+       * display:none on wide screens; only one set of sort buttons is ever
+       * exposed to assistive tech at a given breakpoint.
+       */}
+      {sortableColumns.length > 0 && (
+        <div className={styles.stackedSortBar} role="group" aria-label={t('dataTable.sortOptions', '{caption} sort options', { caption })}>
+          <span className={styles.stackedSortLabel}>{t('dataTable.sortBy', 'Sort by')}</span>
+          {sortableColumns.map((col) => {
+            const sortKey = col.sortKey ?? col.key;
+            const isSorted = sort?.key === sortKey;
+            return (
+              <button
+                key={col.key}
+                type="button"
+                className={`${styles.sortButton} ${isSorted ? styles.stackedSortActive : ''}`}
+                onClick={() => handleSort(col)}
+                aria-label={sortLabel(col.header, isSorted && sort.direction === 'asc')}
+              >
+                {col.header}
+                <span className={styles.sortIcon} aria-hidden="true">
+                  {isSorted ? (sort.direction === 'asc' ? '\u2191' : '\u2193') : '\u2195'}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       <div className={styles.tableWrapper} aria-busy={isLoading}>
         <table className={styles.table}>
-          <caption className="visually-hidden">{caption}</caption>
+          <caption className={styles.caption}>{caption}</caption>
           <thead>
             <tr>
               {columns.map((col) => {
@@ -181,9 +224,7 @@ export function DataTable<T>({
                         type="button"
                         className={styles.sortButton}
                         onClick={() => handleSort(col)}
-                        aria-label={`${col.header}. Activate to sort ${
-                          isSorted ? (sort.direction === 'asc' ? 'descending' : 'ascending') : 'ascending'
-                        }`}
+                        aria-label={sortLabel(col.header, isSorted && sort.direction === 'asc')}
                       >
                         {col.header}
                         <span className={styles.sortIcon} aria-hidden="true">
@@ -203,7 +244,7 @@ export function DataTable<T>({
               <tr>
                 <td colSpan={colCount} className={styles.spinnerCell}>
                   <Spinner size={20} />
-                  <span>Loading\u2026</span>
+                  <span>{t('dataTable.loading', 'Loading…')}</span>
                 </td>
               </tr>
             ) : error ? (
@@ -215,7 +256,7 @@ export function DataTable<T>({
             ) : rows.length === 0 ? (
               <tr>
                 <td colSpan={colCount} className={styles.emptyCell}>
-                  No entries found.
+                  {t('dataTable.empty', 'No entries found.')}
                 </td>
               </tr>
             ) : (
@@ -233,34 +274,34 @@ export function DataTable<T>({
         </table>
       </div>
 
-      <nav className={styles.pagination} aria-label={`${caption} pages`}>
+      <nav className={styles.pagination} aria-label={t('dataTable.pages', '{caption} pages', { caption })}>
         <div className={styles.pagerButtons}>
           <button
             type="button"
             className={styles.sortButton}
             disabled={!hasPrev}
             onClick={onPrev}
-            aria-label="Newer entries"
+            aria-label={t('dataTable.newerEntries', 'Newer entries')}
           >
-            {'\u2190 Newer'}
+            <span aria-hidden="true">←</span> {t('dataTable.newer', 'Newer')}
           </button>
           <button
             type="button"
             className={styles.sortButton}
             disabled={!hasNext}
             onClick={onNext}
-            aria-label="Older entries"
+            aria-label={t('dataTable.olderEntries', 'Older entries')}
           >
-            {'Older \u2192'}
+            {t('dataTable.older', 'Older')} <span aria-hidden="true">→</span>
           </button>
         </div>
         <span className={styles.pageInfo}>
           {hasPrev && hasNext
-            ? 'Mid-page'
+            ? t('dataTable.midPage', 'Mid-page')
             : hasPrev
-              ? 'Oldest page'
+              ? t('dataTable.oldestPage', 'Oldest page')
               : hasNext
-                ? 'Newest page'
+                ? t('dataTable.newestPage', 'Newest page')
                 : ''}
         </span>
       </nav>
@@ -287,6 +328,7 @@ export interface TableUrlState {
   cursor: string | null;
   setSort: (sort: SortState | null) => void;
   setFilter: (key: string, value: string) => void;
+  resetFilters: () => void;
   setCursor: (cursor: string | null) => void;
 }
 
@@ -296,18 +338,18 @@ export function useTableUrlState({ id, filters, defaultSort = null }: UseTableUr
   const prefix = `${id}-`;
 
   const sort = useMemo((): SortState | null => {
-    const key = searchParams.get(`${prefix}sort`);
-    const dir = searchParams.get(`${prefix}dir`);
+    const key = searchParams.get(`${prefix}sort`) ?? (id ? searchParams.get('sort') : null);
+    const dir = searchParams.get(`${prefix}dir`) ?? (id ? searchParams.get('dir') : null);
     if (key && (dir === 'asc' || dir === 'desc')) {
       if (FILTER_KEY_PATTERN.test(key)) return { key, direction: dir };
     }
     return defaultSort;
-  }, [searchParams, prefix, defaultSort]);
+  }, [searchParams, prefix, defaultSort, id]);
 
   const filterValues = useMemo((): Record<string, string> => {
     const values: Record<string, string> = {};
     for (const f of filters) {
-      const raw = searchParams.get(`${prefix}f-${f.key}`);
+      const raw = searchParams.get(`${prefix}f-${f.key}`) ?? (id ? searchParams.get(f.key) : null);
       if (raw !== null && raw.length <= MAX_FILTER_LENGTH) {
         if (f.type === 'select') {
           const allowed = f.options?.some((o) => o.value === raw);
@@ -318,13 +360,13 @@ export function useTableUrlState({ id, filters, defaultSort = null }: UseTableUr
       }
     }
     return values;
-  }, [searchParams, prefix, filters]);
+  }, [searchParams, prefix, filters, id]);
 
   const cursor = useMemo((): string | null => {
-    const raw = searchParams.get(`${prefix}cursor`);
+    const raw = searchParams.get(`${prefix}cursor`) ?? (id ? searchParams.get('cursor') : null);
     if (raw && raw.length <= 500) return raw;
     return null;
-  }, [searchParams, prefix]);
+  }, [searchParams, prefix, id]);
 
   const setSort = useCallback(
     (newSort: SortState | null) => {
@@ -333,18 +375,23 @@ export function useTableUrlState({ id, filters, defaultSort = null }: UseTableUr
           const next = new URLSearchParams(prev);
           next.delete(`${prefix}sort`);
           next.delete(`${prefix}dir`);
+          if (id) {
+            next.delete('sort');
+            next.delete('dir');
+          }
           if (newSort) {
             next.set(`${prefix}sort`, newSort.key);
             next.set(`${prefix}dir`, newSort.direction);
           }
           // Sort change resets the cursor
           next.delete(`${prefix}cursor`);
+          if (id) next.delete('cursor');
           return next;
         },
         { replace: false },
       );
     },
-    [setSearchParams, prefix],
+    [setSearchParams, prefix, id],
   );
 
   const setFilter = useCallback(
@@ -357,15 +404,33 @@ export function useTableUrlState({ id, filters, defaultSort = null }: UseTableUr
           } else {
             next.delete(`${prefix}f-${key}`);
           }
+          if (id) next.delete(key);
           // Filter change resets the cursor
           next.delete(`${prefix}cursor`);
+          if (id) next.delete('cursor');
           return next;
         },
         { replace: false },
       );
     },
-    [setSearchParams, prefix],
+    [setSearchParams, prefix, id],
   );
+
+  const resetFilters = useCallback(() => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        for (const f of filters) {
+          next.delete(`${prefix}f-${f.key}`);
+          if (id) next.delete(f.key);
+        }
+        next.delete(`${prefix}cursor`);
+        if (id) next.delete('cursor');
+        return next;
+      },
+      { replace: false },
+    );
+  }, [setSearchParams, prefix, filters, id]);
 
   const setCursor = useCallback(
     (newCursor: string | null) => {
@@ -377,13 +442,14 @@ export function useTableUrlState({ id, filters, defaultSort = null }: UseTableUr
           } else {
             next.delete(`${prefix}cursor`);
           }
+          if (id) next.delete('cursor');
           return next;
         },
         { replace: false },
       );
     },
-    [setSearchParams, prefix],
+    [setSearchParams, prefix, id],
   );
 
-  return { sort, filterValues, cursor, setSort, setFilter, setCursor };
+  return { sort, filterValues, cursor, setSort, setFilter, resetFilters, setCursor };
 }

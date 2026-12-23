@@ -93,11 +93,18 @@
 
   --color-success: #1f4d3a;
   --color-success-surface: #e7eee9;
+  --color-success-border: #b8dfcb;
   --color-warning: #8a5a1f;
   --color-warning-surface: #f3e9d8;
+  --color-warning-border: #ebd08c;
   --color-danger: #9b3b2b;
   --color-danger-surface: #f7e8e3;
+  --color-danger-border: #f2b8b5;
   --color-danger-contrast: #ffffff;
+  --color-info: #1a4f9c;
+  --color-info-surface: #eaf2fd;
+  --color-info-border: #b7cff2;
+  --color-overlay: rgba(28, 24, 21, 0.45);
 
   --color-focus-ring: #1f4d3a;
 
@@ -135,13 +142,20 @@
   --color-accent-2-contrast: #241a08;
   --color-accent-2-subtle: #2e2517;
 
-  --color-success: #4a9b76;
+  --color-success: #5fae8a;
   --color-success-surface: #1c2e26;
+  --color-success-border: #2f5f49;
   --color-warning: #d4a24e;
   --color-warning-surface: #2e2517;
+  --color-warning-border: #5c4a26;
   --color-danger: #e08469;
   --color-danger-surface: #2e1c15;
+  --color-danger-border: #6b3a2c;
   --color-danger-contrast: #241a08;
+  --color-info: #7fb2f0;
+  --color-info-surface: #152238;
+  --color-info-border: #3b5a85;
+  --color-overlay: rgba(0, 0, 0, 0.6);
 
   --color-focus-ring: #4a9b76;
 
@@ -177,13 +191,20 @@
     --color-accent-2-contrast: #241a08;
     --color-accent-2-subtle: #2e2517;
 
-    --color-success: #4a9b76;
+    --color-success: #5fae8a;
     --color-success-surface: #1c2e26;
+    --color-success-border: #2f5f49;
     --color-warning: #d4a24e;
     --color-warning-surface: #2e2517;
+    --color-warning-border: #5c4a26;
     --color-danger: #e08469;
     --color-danger-surface: #2e1c15;
+    --color-danger-border: #6b3a2c;
     --color-danger-contrast: #241a08;
+    --color-info: #7fb2f0;
+    --color-info-surface: #152238;
+    --color-info-border: #3b5a85;
+    --color-overlay: rgba(0, 0, 0, 0.6);
 
     --color-focus-ring: #4a9b76;
 
@@ -191,6 +212,58 @@
     --shadow-md: 0 6px 20px -10px rgba(0, 0, 0, 0.5);
     --shadow-lg: 0 20px 44px -18px rgba(0, 0, 0, 0.6);
   }
+}
+
+/* ---- Color: high contrast (#98) ----
+   A deliberate third theme for people who need maximum separation: pure black
+   surfaces, white text and borders, and saturated accents that stay readable
+   on black. Shadows are removed because they add no information here. */
+:root[data-theme="high-contrast"] {
+  color-scheme: dark;
+
+  --color-bg: #000000;
+  --color-bg-raised: #000000;
+  --color-surface: #000000;
+  --color-surface-alt: #101010;
+  --color-surface-hover: #1f1f1f;
+  --color-border: #ffffff;
+  --color-border-strong: #ffffff;
+  --color-border-subtle: #d9d9d9;
+
+  --color-text: #ffffff;
+  --color-text-muted: #f2f2f2;
+  --color-text-faint: #e0e0e0;
+
+  --color-accent: #5ff0ff;
+  --color-accent-hover: #a8f7ff;
+  --color-accent-contrast: #000000;
+  --color-accent-subtle: #002b30;
+
+  --color-accent-2: #ffd700;
+  --color-accent-2-hover: #ffe45c;
+  --color-accent-2-contrast: #000000;
+  --color-accent-2-subtle: #2b2400;
+
+  --color-success: #00ff9d;
+  --color-success-surface: #003522;
+  --color-success-border: #00ff9d;
+  --color-warning: #ffd700;
+  --color-warning-surface: #2b2400;
+  --color-warning-border: #ffd700;
+  --color-danger: #ff8a7a;
+  --color-danger-surface: #3d0500;
+  --color-danger-border: #ff8a7a;
+  --color-danger-contrast: #000000;
+  --color-info: #80d4ff;
+  --color-info-surface: #00223a;
+  --color-info-border: #80d4ff;
+  --color-overlay: rgba(0, 0, 0, 0.75);
+
+  --color-focus-ring: #ffff00;
+
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
 }
 
 * {
@@ -310,6 +383,13 @@ code,
   margin: 0 0 var(--space-4);
 }
 
+/* Route fallback while a lazy route's chunk/loader resolves (issues #99,
+   #112). Reserves roughly a page header + first card so the swap to the
+   real page does not push the footer (CLS budget). */
+.routeFallback {
+  min-height: 12rem;
+}
+
 .statusPill {
   display: inline-block;
   font-size: var(--text-xs);
@@ -321,11 +401,29 @@ code,
   margin-bottom: var(--space-4);
 }
 
+@media (forced-colors: active) {
+  .statusPill { color: CanvasText; background: Canvas; border: 2px solid Highlight; }
+  button[aria-pressed='true'] { outline: 2px solid Highlight; outline-offset: -2px; }
+  :focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+}
+
 /* Utility: hide elements that should never appear in print/PDF output
    (interactive controls, navigation, etc.). Applied as an HTML class so
    CSS Modules don't tree-shake it away. */
 @media print {
   .no-print {
     display: none !important;
+  }
+}
+
+/* Demo mode (#127): reserve room for the fixed banner so it cannot cover
+   the footer or page actions. The banner wraps to two lines on small screens. */
+html[data-demo-mode] body {
+  padding-bottom: 3.75rem;
+}
+
+@media (max-width: 640px) {
+  html[data-demo-mode] body {
+    padding-bottom: 5.25rem;
   }
 }

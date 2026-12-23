@@ -4,6 +4,7 @@ import { ApiError } from '../../../services/api-client';
 import { useAuthStore } from '../../../store/auth-store';
 import { invalidateFor } from '../../../invalidations';
 import { systemKeys } from '../../../query-keys';
+import { onlinePollingInterval } from '../../../query-client';
 import { REFRESH_INTERVAL_MS } from '../status';
 import type { ReadinessReport } from '../../../types/models';
 
@@ -11,7 +12,7 @@ import type { ReadinessReport } from '../../../types/models';
 // (`refetchIntervalInBackground` defaults to false) and refetches on focus,
 // so a backgrounded tab stops polling and catches up the moment it's back.
 const POLLING = {
-  refetchInterval: REFRESH_INTERVAL_MS,
+  refetchInterval: onlinePollingInterval(REFRESH_INTERVAL_MS),
   refetchIntervalInBackground: false,
 } as const;
 
@@ -55,15 +56,23 @@ export function useJobs() {
   });
 }
 
-export function useOutboxSummary() {
+export function useOutboxDeadLetters() {
   const accessToken = useAuthStore((state) => state.accessToken);
 
   return useQuery({
     queryKey: systemKeys.outbox(),
-    queryFn: ({ signal }) => systemService.getOutboxSummary(accessToken!, signal),
+    queryFn: ({ signal }) => systemService.getOutboxDeadLetters(accessToken!, signal),
     enabled: Boolean(accessToken),
     retry: shouldRetry,
     ...POLLING,
+  });
+}
+
+export function useClearLoginAttempts() {
+  const accessToken = useAuthStore((state) => state.accessToken);
+
+  return useMutation({
+    mutationFn: (email: string) => systemService.clearLoginAttempts({ email }, accessToken!),
   });
 }
 

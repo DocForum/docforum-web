@@ -8,7 +8,7 @@ describe('service worker caching policy', () => {
     expect(shouldBypassCache('https://docforum-core-api.onrender.com/auth/login', ORIGIN)).toBe(true);
     expect(shouldBypassCache('https://docforum-core-api.onrender.com/patients/me/dependents', ORIGIN)).toBe(true);
     expect(shouldBypassCache(`${ORIGIN}/api/patients`, ORIGIN)).toBe(true);
-    expect(shouldBypassCache(`${ORIGIN}/account/data-export`, ORIGIN)).toBe(true);
+    expect(shouldBypassCache(`${ORIGIN}/patients/me/export/exp-1`, ORIGIN)).toBe(true);
     expect(shouldBypassCache(`${ORIGIN}/auth/logout`, ORIGIN)).toBe(true);
   });
 
@@ -20,6 +20,13 @@ describe('service worker caching policy', () => {
 
   it('does not treat cross-origin navigations as app-shell requests', () => {
     expect(isAppShellNavigation('https://docforum-core-api.onrender.com/openapi.json', ORIGIN)).toBe(false);
+  });
+
+  it('leaves the Pages fallback and path-style links to the network', () => {
+    const base = '/docforum-web/';
+    expect(isAppShellNavigation(`${ORIGIN}${base}404.html`, ORIGIN)).toBe(false);
+    expect(isAppShellNavigation(`${ORIGIN}${base}patient/orders`, ORIGIN, base)).toBe(false);
+    expect(isAppShellNavigation(`${ORIGIN}${base}`, ORIGIN, base)).toBe(true);
   });
 
   it('treats malformed URLs as uncacheable', () => {

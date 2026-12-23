@@ -9,6 +9,7 @@ import {
   apiFetch,
   apiFetchBlob,
   apiFetchForm,
+  apiFetchVersioned,
   computeBackoffMs,
   createIdempotencyKey,
   isAbortError,
@@ -17,6 +18,7 @@ import {
 } from './api-client';
 import { bootstrapSession } from './session';
 import { useAuthStore } from '../store/auth-store';
+import { useProfileStore } from '../store/profile-store';
 import { clearCsrfToken } from './csrf-storage';
 import type { User } from '../types/models';
 
@@ -205,6 +207,7 @@ describe('timeouts', () => {
 
   it('uses the default timeout when none is given', async () => {
     vi.useFakeTimers();
+    abortableHungFetch();
     const attempt = apiFetch('/anything');
     const assertion = expect(attempt).rejects.toMatchObject({
       name: 'ApiTimeoutError',
@@ -221,6 +224,7 @@ describe('timeouts', () => {
 
   it('applies the timeout to mutations too', async () => {
     vi.useFakeTimers();
+    abortableHungFetch();
     const attempt = apiFetch('/things', { method: 'POST', body: { a: 1 }, timeoutMs: 500 });
     const assertion = expect(attempt).rejects.toBeInstanceOf(ApiTimeoutError);
     await vi.advanceTimersByTimeAsync(501);
@@ -397,6 +401,37 @@ describe('error mapping (regression)', () => {
   });
 });
 
+describe('optimistic concurrency (#416)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('sends If-Match only when a version is given', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => jsonResponse(200, { ok: true }));
+
+    await apiFetch('/record', { method: 'PATCH', body: {}, ifMatch: '"4"' });
+    await apiFetch('/record', { method: 'PATCH', body: {} });
+
+    const headers = fetchSpy.mock.calls.map(([, init]) => new Headers(init?.headers));
+    expect(headers[0].get('If-Match')).toBe('"4"');
+    expect(headers[1].has('If-Match')).toBe(false);
+  });
+
+  it('returns the body with its ETag, or null when the header is missing', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    fetchSpy.mockResolvedValueOnce(
+      new Response('{"id":"1"}', {
+        status: 200,
+        headers: { 'content-type': 'application/json', ETag: '"4"' },
+      }),
+    );
+    await expect(apiFetchVersioned('/record')).resolves.toEqual({ data: { id: '1' }, etag: '"4"' });
+
+    fetchSpy.mockResolvedValueOnce(jsonResponse(200, { id: '1' }));
+    await expect(apiFetchVersioned('/record')).resolves.toEqual({ data: { id: '1' }, etag: null });
+  });
+});
+
 describe('multipart uploads (apiFetchForm)', () => {
   it('sends the FormData without a Content-Type header so the boundary stays intact', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(200, { id: '1' }));
@@ -568,8 +603,12 @@ describe('session recovery (issue #9)', () => {
       expect(refreshCalls).toBe(1);
     });
 
-    it('clears the session when the refresh also fails', async () => {
+    it('clears the session and acting-for profiles when the refresh also fails', async () => {
       useAuthStore.getState().setSession(patient, 'expired-token', 'csrf-1');
+      useProfileStore.setState({
+        profiles: [{ id: 'profile-1', fullName: 'Demo Patient', isSelf: true }],
+        selectedProfileId: 'profile-1',
+      });
 
       fetchMock
         .mockResolvedValueOnce(jsonBody({ message: 'expired' }, 401))
@@ -580,6 +619,8 @@ describe('session recovery (issue #9)', () => {
       ).rejects.toMatchObject({ status: 401 });
       expect(useAuthStore.getState().user).toBeNull();
       expect(useAuthStore.getState().accessToken).toBeNull();
+      expect(useProfileStore.getState().profiles).toHaveLength(0);
+      expect(useProfileStore.getState().selectedProfileId).toBeNull();
     });
 
     it('does not recurse when the refresh itself 401s', async () => {
@@ -625,5 +666,25 @@ describe('session recovery (issue #9)', () => {
       await expect(apiFetch('/public')).rejects.toMatchObject({ status: 401 });
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
+
+    it.each(['INVALID_MFA_TOKEN', 'INVALID_TOTP_CODE'])(
+      'does not refresh or clear the session for %s',
+      async (code) => {
+        useAuthStore.getState().setSession(patient, 'active-token', 'csrf-1');
+        fetchMock.mockResolvedValueOnce(jsonBody({ code }, 401));
+
+        await expect(
+          apiFetch('/auth/2fa/disable', {
+            method: 'POST',
+            body: { code: 'wrong' },
+            accessToken: 'active-token',
+          }),
+        ).rejects.toMatchObject({ status: 401, code });
+
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(useAuthStore.getState().accessToken).toBe('active-token');
+        expect(useAuthStore.getState().user).not.toBeNull();
+      },
+    );
   });
 });

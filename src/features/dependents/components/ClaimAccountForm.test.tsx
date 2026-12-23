@@ -60,4 +60,27 @@ describe('ClaimAccountForm', () => {
 
     expect(await screen.findByText(/account claimed/i)).toBeInTheDocument();
   });
+
+  it('sets autocomplete and required markers on fields', () => {
+    render(<ClaimAccountForm token="test-token" />);
+
+    expect(screen.getByText(/fields marked \* are required\./i)).toBeInTheDocument();
+
+    const email = screen.getByLabelText(/^email$/i);
+    const password = screen.getByLabelText(/^password$/i);
+    const confirmPassword = screen.getByLabelText(/confirm password/i);
+
+    expect(email).toHaveAttribute('autocomplete', 'email');
+    expect(email).toHaveAttribute('aria-required', 'true');
+    expect(password).toHaveAttribute('autocomplete', 'new-password');
+    expect(password).toHaveAttribute('aria-required', 'true');
+    expect(confirmPassword).toHaveAttribute('autocomplete', 'new-password');
+    expect(confirmPassword).toHaveAttribute('aria-required', 'true');
+
+    const markers = document.querySelectorAll('span[aria-hidden="true"]');
+    expect(markers).toHaveLength(3);
+    markers.forEach((marker) => {
+      expect(marker.textContent).toContain('*');
+    });
+  });
 });

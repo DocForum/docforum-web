@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '../../../test/render';
 import userEvent from '@testing-library/user-event';
 import { OrderDetail } from './OrderDetail';
 import { useAuthStore } from '../../../store/auth-store';
+import { ApiError } from '../../../services/api-client';
 import * as ordersService from '../../../services/orders-service';
 import type { Order } from '../../../types/models';
 
@@ -39,6 +40,8 @@ describe('OrderDetail', () => {
   beforeEach(() => {
     useAuthStore.setState({ accessToken: 'test-token', user: null });
     vi.mocked(ordersService.getOrder).mockReset();
+    vi.mocked(ordersService.listOrderFulfillments).mockReset();
+    vi.mocked(ordersService.listOrderFulfillments).mockResolvedValue({ records: [] });
   });
 
   it('shows a loading skeleton while fetching', () => {
@@ -55,12 +58,99 @@ describe('OrderDetail', () => {
     expect(await screen.findByRole('img', { name: /order verification qr code/i })).toBeInTheDocument();
   });
 
+  it('renders the order detail labels and accessible controls in Spanish', async () => {
+    vi.mocked(ordersService.getOrder).mockResolvedValue(makeOrder({ status: 'active' }));
+    render(<OrderDetail orderId="ord-abc12345" />, { locale: 'es' });
+
+    expect(await screen.findByLabelText('Estado: Activa')).toBeInTheDocument();
+    expect(screen.getByText('Orden de laboratorio')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Código QR de verificación del pedido' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Abrir el código QR a pantalla completa' })).toBeInTheDocument();
+    expect(screen.getByText('Emitido')).toBeInTheDocument();
+  });
+
+  const ITEMS = [
+    { id: 'item-1', name: 'Full Blood Count', note: 'Fasting required' },
+    { id: 'item-2', name: 'Lipid Panel' },
+  ];
+
+  it('shows one facility group for a single fulfilment record', async () => {
+    vi.mocked(ordersService.getOrder).mockResolvedValue(makeOrder({ items: ITEMS }));
+    vi.mocked(ordersService.listOrderFulfillments).mockResolvedValue({
+      records: [
+        {
+          id: 'ful-1',
+          facilityId: 'fac-1',
+          facilityName: 'CarePoint Lab',
+          routedAt: '2026-10-15T10:05:00.000Z',
+          items: [
+            { orderItemId: 'item-1', name: 'ignored', status: 'dispensed' },
+            { orderItemId: 'item-2', name: 'ignored', status: 'pending' },
+          ],
+        },
+      ],
+    });
+    render(<OrderDetail orderId="ord-abc12345" />);
+
+    expect(await screen.findByRole('heading', { name: 'Where your items are' })).toBeInTheDocument();
+    const groups = screen.getAllByTestId('fulfillment-record');
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toHaveTextContent('CarePoint Lab');
+    // Names come from the order's own items, not the record row.
+    expect(groups[0]).toHaveTextContent('Full Blood Count');
+    expect(groups[0]).toHaveTextContent('Lipid Panel');
+    expect(ordersService.listOrderFulfillments).toHaveBeenCalledWith(
+      'ord-abc12345',
+      'lab_order',
+      'test-token',
+      expect.anything(),
+    );
+  });
+
+  it('shows a group per facility for a split order', async () => {
+    vi.mocked(ordersService.getOrder).mockResolvedValue(makeOrder({ items: ITEMS }));
+    vi.mocked(ordersService.listOrderFulfillments).mockResolvedValue({
+      records: [
+        {
+          id: 'ful-1',
+          facilityId: 'fac-1',
+          facilityName: 'CarePoint Lab',
+          routedAt: '2026-10-15T10:05:00.000Z',
+          items: [{ orderItemId: 'item-1', status: 'dispensed' }],
+        },
+        {
+          id: 'ful-2',
+          facilityId: 'fac-2',
+          facilityName: 'Example Lab',
+          routedAt: '2026-10-16T10:05:00.000Z',
+          items: [{ orderItemId: 'item-2', status: 'pending' }],
+        },
+      ],
+    });
+    render(<OrderDetail orderId="ord-abc12345" />);
+
+    const groups = await screen.findAllByTestId('fulfillment-record');
+    expect(groups).toHaveLength(2);
+    expect(groups[0]).toHaveTextContent('CarePoint Lab');
+    expect(groups[0]).toHaveTextContent('Full Blood Count');
+    expect(groups[1]).toHaveTextContent('Example Lab');
+    expect(groups[1]).toHaveTextContent('Lipid Panel');
+    expect(groups[1]).toHaveTextContent('Unfulfilled');
+  });
+
+  it('renders no "Where your items are" section when the order has zero records', async () => {
+    vi.mocked(ordersService.getOrder).mockResolvedValue(makeOrder());
+    render(<OrderDetail orderId="ord-abc12345" />);
+    await screen.findByRole('heading', { name: 'Order #ABC12345' });
+    expect(screen.queryByRole('heading', { name: 'Where your items are' })).not.toBeInTheDocument();
+  });
+
   it('renders items list for the order', async () => {
     vi.mocked(ordersService.getOrder).mockResolvedValue(makeOrder());
     render(<OrderDetail orderId="ord-abc12345" />);
-    await screen.findByText('Full Blood Count');
-    expect(screen.getByText('Fasting required')).toBeInTheDocument();
-    expect(screen.getByText('Lipid Panel')).toBeInTheDocument();
+    expect((await screen.findAllByText('Full Blood Count'))[0]).toBeInTheDocument();
+    expect(screen.getAllByText('Fasting required')[0]).toBeInTheDocument();
+    expect(screen.getAllByText('Lipid Panel')[0]).toBeInTheDocument();
   });
 
   it('shows the Active status pill for active orders', async () => {
@@ -148,10 +238,17 @@ describe('OrderDetail', () => {
     });
   });
 
+  it('localizes a missing-order error in Spanish', async () => {
+    vi.mocked(ordersService.getOrder).mockRejectedValue(new ApiError('order not found', 404));
+    render(<OrderDetail orderId="ord-abc12345" />, { locale: 'es' });
+
+    expect(await screen.findByText(/Este pedido no existe o no te pertenece/i)).toBeInTheDocument();
+  });
+
   it('renders the doctor name in the meta section', async () => {
     vi.mocked(ordersService.getOrder).mockResolvedValue(makeOrder());
     render(<OrderDetail orderId="ord-abc12345" />);
-    expect(await screen.findByText('Dr. Adaeze Okonkwo')).toBeInTheDocument();
+    expect((await screen.findAllByText('Dr. Adaeze Okonkwo'))[0]).toBeInTheDocument();
   });
 
   it('renders the facility name when present', async () => {
@@ -186,6 +283,17 @@ describe('OrderDetail', () => {
     vi.mocked(ordersService.getOrder).mockResolvedValue(makeOrder({ status: 'active' }));
     render(<OrderDetail orderId="ord-abc12345" />);
     expect(await screen.findByRole('button', { name: /print/i })).toBeInTheDocument();
+  });
+
+  it('prints once the QR code has been drawn (#470)', async () => {
+    // happy-dom has no window.print.
+    const print = vi.fn();
+    vi.stubGlobal('print', print);
+    vi.mocked(ordersService.getOrder).mockResolvedValue(makeOrder({ status: 'active' }));
+    render(<OrderDetail orderId="ord-abc12345" />);
+    await userEvent.click(await screen.findByRole('button', { name: /print/i }));
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+    vi.unstubAllGlobals();
   });
 
   // --- Step 2c: full-screen overlay — Escape, focus management, aria-modal ---
