@@ -14,6 +14,7 @@ import {
   doctorProfileKey,
   specialtyClaimsKey,
 } from './useVerification';
+import type { UploadContext } from '../../../components/Upload';
 import type { CredentialType, DoctorCredential } from '../../../types/models';
 
 vi.mock('../../../services/doctor-verification-service');
@@ -34,6 +35,12 @@ const UPLOADED: DoctorCredential = {
 };
 
 const IDLE_PROGRESS = { loadedBytes: 0, totalBytes: 0, percent: 0 };
+
+/** The shared upload component owns the signal and the percent readout; the
+ * hook only listens to it, so a plain context is enough here. */
+function uploadContext(signal = new AbortController().signal): UploadContext {
+  return { onProgress: () => undefined, signal };
+}
 
 /** Only `size`/`type` matter to the upload hook, so no test allocates a real scan. */
 function fileWith(name: string, type: string, size: number): File {
@@ -96,7 +103,7 @@ describe('useCredentialUpload', () => {
     const file = fileWith('license.pdf', 'application/pdf', 4096);
 
     act(() => {
-      result.current.upload({ file, type: 'medical_license' });
+      void result.current.upload({ file, type: 'medical_license' }, uploadContext());
     });
 
     await waitFor(() => expect(captured.onProgress).toBeTypeOf('function'));
@@ -130,11 +137,11 @@ describe('useCredentialUpload', () => {
     const { resolve, captured } = deferUpload();
     const { result, queryClient } = setupHook();
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
-    const onDone = vi.fn();
     const file = fileWith('license.pdf', 'application/pdf', 4096);
+    let uploaded!: Promise<DoctorCredential>;
 
     act(() => {
-      result.current.upload({ file, type: 'medical_license' }, onDone);
+      uploaded = result.current.upload({ file, type: 'medical_license' }, uploadContext());
     });
     await waitFor(() => expect(captured.onProgress).toBeTypeOf('function'));
     expect(invalidate).not.toHaveBeenCalled();
@@ -145,7 +152,7 @@ describe('useCredentialUpload', () => {
     });
     await waitFor(() => expect(result.current.isPending).toBe(false));
 
-    expect(onDone).toHaveBeenCalledWith(UPLOADED);
+    await expect(uploaded).resolves.toEqual(UPLOADED);
     expect(result.current.error).toBeNull();
     expect(result.current.isCancelled()).toBe(false);
     expect(result.current.progress).toEqual(IDLE_PROGRESS);
@@ -158,12 +165,12 @@ describe('useCredentialUpload', () => {
     const { reject, captured } = deferUpload();
     const { result, queryClient } = setupHook();
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
-    const onDone = vi.fn();
     const file = fileWith('license.pdf', 'application/pdf', 4096);
     const error = new ApiError('That license is already on file.', 409);
+    let uploaded!: Promise<DoctorCredential>;
 
     act(() => {
-      result.current.upload({ file, type: 'medical_license' }, onDone);
+      uploaded = result.current.upload({ file, type: 'medical_license' }, uploadContext());
     });
     await waitFor(() => expect(captured.onProgress).toBeTypeOf('function'));
 
@@ -177,18 +184,18 @@ describe('useCredentialUpload', () => {
     expect(result.current.isCancelled()).toBe(false);
     expect(result.current.progress).toEqual(IDLE_PROGRESS);
     expect(invalidate).not.toHaveBeenCalled();
-    expect(onDone).not.toHaveBeenCalled();
+    await expect(uploaded).rejects.toBe(error);
   });
 
   it('treats a doctor-requested cancel as cancellation, not an error, and does not invalidate', async () => {
     const { reject, captured } = deferUpload();
     const { result, queryClient } = setupHook();
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
-    const onDone = vi.fn();
     const file = fileWith('license.pdf', 'application/pdf', 4096);
+    let uploaded!: Promise<DoctorCredential>;
 
     act(() => {
-      result.current.upload({ file, type: 'medical_license' }, onDone);
+      uploaded = result.current.upload({ file, type: 'medical_license' }, uploadContext());
     });
     await waitFor(() => expect(captured.onProgress).toBeTypeOf('function'));
     expect(captured.signal?.aborted).toBe(false);
@@ -213,7 +220,7 @@ describe('useCredentialUpload', () => {
     expect(result.current.error).toBeNull();
     expect(result.current.progress).toEqual(IDLE_PROGRESS);
     expect(invalidate).not.toHaveBeenCalled();
-    expect(onDone).not.toHaveBeenCalled();
+    await expect(uploaded).rejects.toBeInstanceOf(ApiError);
   });
 
   it('aborts the in-flight request when the hook unmounts', async () => {
@@ -222,7 +229,7 @@ describe('useCredentialUpload', () => {
     const file = fileWith('license.pdf', 'application/pdf', 4096);
 
     act(() => {
-      result.current.upload({ file, type: 'medical_license' });
+      void result.current.upload({ file, type: 'medical_license' }, uploadContext());
     });
     await waitFor(() => expect(captured.onProgress).toBeTypeOf('function'));
     expect(captured.signal?.aborted).toBe(false);
