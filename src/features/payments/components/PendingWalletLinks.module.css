@@ -2,6 +2,6 @@
 .list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75rem; }
 .item { border: 1px solid var(--color-border, #ddd); border-radius: 0.5rem; padding: 0.75rem; }
 .row { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
-.countdown { font-size: 0.85rem; color: var(--color-muted, #666); }
+.countdown { font-size: 0.85rem; color: var(--color-text-muted, #666); }
 .addresses { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.9rem; }
-.meta { font-size: 0.8rem; color: var(--color-muted, #666); margin-top: 0.25rem; }
+.meta { font-size: 0.8rem; color: var(--color-text-muted, #666); margin-top: 0.25rem; }
