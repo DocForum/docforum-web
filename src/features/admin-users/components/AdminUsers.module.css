@@ -200,6 +200,11 @@
   margin: 0;
 }
 
+.auditLink {
+  align-self: flex-start;
+  font-weight: 600;
+}
+
 .actionBlock {
   display: flex;
   flex-direction: column;

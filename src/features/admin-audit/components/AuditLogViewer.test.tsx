@@ -67,12 +67,15 @@ function signIn(role: Role) {
   });
 }
 
-function renderViewer(path = '/admin/audit', locale: 'en' | 'es' = 'en') {
+function renderViewer(path = '/admin/audit', locale: 'en' | 'es' = 'en', state?: unknown) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const [pathname, search = ''] = path.split('?');
   return render(
     <IntlProvider locale={locale} defaultLocale="en" messages={locale === 'es' ? esMessages : {}} onError={() => undefined}>
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={[path]}>
+        <MemoryRouter
+          initialEntries={[state === undefined ? path : { pathname, search: search ? `?${search}` : '', state }]}
+        >
           <AuditLogViewer />
           <LocationProbe />
         </MemoryRouter>
@@ -105,6 +108,15 @@ describe('AuditLogViewer — URL-synced filters', () => {
     expect(screen.getByRole('tab', { name: 'State changes' })).toHaveAttribute('aria-selected', 'true');
     expect(lastEventsQuery()).toEqual(expect.objectContaining({ cursor: null, limit: 50 }));
     expect(vi.mocked(auditService.listAuditEvents).mock.lastCall?.[1]).toBe('admin-token');
+  });
+
+  it('applies a user-dialog actor link on load and focuses the heading', async () => {
+    renderViewer('/admin/audit?actor=user-patient-1', 'en', { focusAuditHeading: true });
+
+    expect(await screen.findByText('appointment.booked')).toBeInTheDocument();
+    expect(screen.getByLabelText('Actor user id')).toHaveValue('user-patient-1');
+    expect(lastEventsQuery()).toEqual(expect.objectContaining({ actorUserId: 'user-patient-1', cursor: null }));
+    expect(screen.getByRole('heading', { name: 'Audit trail' })).toHaveFocus();
   });
 
   it('reads filters from the URL, fills the form, and sends them to the API', async () => {

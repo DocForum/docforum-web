@@ -92,7 +92,7 @@
   margin: 0;
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
-  border: 1px solid var(--color-warning-border, var(--color-border));
+  border: 1px solid var(--color-warning-border);
   background: var(--color-warning-surface, var(--color-surface));
   font-size: var(--text-sm);
 }
@@ -144,17 +144,17 @@
   border-radius: var(--radius-pill, 999px);
   font-size: var(--text-xs);
   border: 1px solid var(--color-border);
-  background: var(--color-background, transparent);
+  background: var(--color-bg);
 }
 
 .ageBadge[data-tone='elevated'] {
-  border-color: var(--color-warning-border, var(--color-border));
-  color: var(--color-warning-text, var(--color-text));
+  border-color: var(--color-warning-border);
+  color: var(--color-warning);
 }
 
 .ageBadge[data-tone='critical'] {
-  border-color: var(--color-danger-border, var(--color-border));
-  color: var(--color-danger-text, var(--color-text));
+  border-color: var(--color-danger-border);
+  color: var(--color-danger);
 }
 
 .loadMoreRow {
@@ -231,13 +231,13 @@
 }
 
 .statusPill[data-status='verified'] {
-  border-color: var(--color-success-border, var(--color-border));
-  color: var(--color-success-text, var(--color-text));
+  border-color: var(--color-success-border);
+  color: var(--color-success);
 }
 
 .statusPill[data-status='rejected'] {
-  border-color: var(--color-danger-border, var(--color-border));
-  color: var(--color-danger-text, var(--color-text));
+  border-color: var(--color-danger-border);
+  color: var(--color-danger);
 }
 
 .section {
@@ -319,7 +319,7 @@
 .fieldError {
   margin: 0;
   font-size: var(--text-sm);
-  color: var(--color-danger-text, var(--color-text));
+  color: var(--color-danger);
 }
 
 .decisionRow {
@@ -388,7 +388,7 @@
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-background, transparent);
+  background: var(--color-bg);
   font-size: var(--text-sm);
 }
 
@@ -419,7 +419,7 @@
   font: inherit;
   font-size: var(--text-sm);
   color: var(--color-text);
-  background: var(--color-background, #fff);
+  background: var(--color-bg);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   resize: vertical;
@@ -442,7 +442,7 @@
 }
 
 .countOver {
-  color: var(--color-danger-text, var(--color-text));
+  color: var(--color-danger);
 }
 
 .dialogActions {

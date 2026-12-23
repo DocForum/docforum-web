@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Button } from '../../../components/Button';
 import { Dialog } from '../../../components/Dialog';
 import { ApiError } from '../../../services/api-client';
@@ -7,6 +8,9 @@ import { useDeactivateAdminUser, useReactivateAdminUser } from '../hooks/useAdmi
 import { isLastAdminError, validateDeactivationReason } from '../query';
 import styles from './AdminUsers.module.css';
 import { formatInstant } from '../../../i18n/format';
+import { useT } from '../../../i18n/useT';
+import { EMPTY_FILTERS, toAuditSearch } from '../../admin-audit/filters';
+import { paths } from '../../../routes/paths';
 
 interface AdminUserDialogProps {
   user: AdminUser;
@@ -27,6 +31,7 @@ function formatDate(iso: string | null | undefined): string {
  * as its own explanation, not as a generic failure.
  */
 export function AdminUserDialog({ user, onClose }: AdminUserDialogProps) {
+  const t = useT();
   const headingId = useId();
   const reasonId = useId();
   const [reason, setReason] = useState('');
@@ -37,6 +42,7 @@ export function AdminUserDialog({ user, onClose }: AdminUserDialogProps) {
   const reactivate = useReactivateAdminUser(user.id);
 
   const failure = deactivate.error ?? reactivate.error;
+  const auditHref = `${paths.admin.audit}?${toAuditSearch({ ...EMPTY_FILTERS, actor: user.id }).toString()}`;
 
   function handleDeactivate() {
     if (deactivate.isPending) return;
@@ -86,6 +92,15 @@ export function AdminUserDialog({ user, onClose }: AdminUserDialogProps) {
             </>
           )}
         </dl>
+
+        <Link
+          to={auditHref}
+          state={{ focusAuditHeading: true }}
+          className={styles.auditLink}
+          onClick={onClose}
+        >
+          {t('adminUsers.viewAuditTrail', 'View activity in the audit trail')}
+        </Link>
 
         {user.status === 'active' ? (
           <div className={styles.actionBlock}>

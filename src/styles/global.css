@@ -51,8 +51,10 @@
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
+  --space-5: 1.25rem;
   --space-6: 1.5rem;
   --space-8: 2rem;
+  --space-10: 2.5rem;
   --space-12: 3rem;
   --space-16: 4rem;
 
@@ -105,6 +107,9 @@
   --color-info-surface: #eaf2fd;
   --color-info-border: #b7cff2;
   --color-overlay: rgba(28, 24, 21, 0.45);
+  --color-scanner-bg: #0f172a;
+  --color-scanner-reticle: rgba(255, 255, 255, 0.7);
+  --color-scanner-shade: rgba(0, 0, 0, 0.45);
 
   --color-focus-ring: #1f4d3a;
 
@@ -156,6 +161,9 @@
   --color-info-surface: #152238;
   --color-info-border: #3b5a85;
   --color-overlay: rgba(0, 0, 0, 0.6);
+  --color-scanner-bg: #0f172a;
+  --color-scanner-reticle: rgba(255, 255, 255, 0.7);
+  --color-scanner-shade: rgba(0, 0, 0, 0.45);
 
   --color-focus-ring: #4a9b76;
 
@@ -205,6 +213,9 @@
     --color-info-surface: #152238;
     --color-info-border: #3b5a85;
     --color-overlay: rgba(0, 0, 0, 0.6);
+    --color-scanner-bg: #0f172a;
+    --color-scanner-reticle: rgba(255, 255, 255, 0.7);
+    --color-scanner-shade: rgba(0, 0, 0, 0.45);
 
     --color-focus-ring: #4a9b76;
 
@@ -258,6 +269,9 @@
   --color-info-surface: #00223a;
   --color-info-border: #80d4ff;
   --color-overlay: rgba(0, 0, 0, 0.75);
+  --color-scanner-bg: #0f172a;
+  --color-scanner-reticle: rgba(255, 255, 255, 0.7);
+  --color-scanner-shade: rgba(0, 0, 0, 0.45);
 
   --color-focus-ring: #ffff00;
 
