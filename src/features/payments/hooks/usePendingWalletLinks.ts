@@ -10,5 +10,6 @@ export function usePendingWalletLinks() {
     queryKey: paymentKeys.pendingWalletLinks(),
     queryFn: ({ signal }) => paymentsService.listPendingWalletLinks(accessToken!, signal),
     enabled: Boolean(accessToken),
+    refetchInterval: 60_000,
   });
 }
