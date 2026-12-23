@@ -30,6 +30,7 @@ import type {
   Dependent,
   DoctorAvailability,
   DoctorOnboardingStatus,
+  MedicationSuggestion,
   MyDoctorProfile,
   PatientProfile,
   DoctorAppointment,
@@ -129,6 +130,23 @@ export const PATIENT_PROFILE_ID = 'prf-patient-demo';
 export const DEPENDENT_PROFILE_ID = 'prf-dependent-demo';
 export const DOCTOR_PROFILE_ID = 'prf-doctor-demo';
 export const FACILITY_ID = 'fac-main';
+
+/** Small fake slice of core's controlled vocabulary (`GET /medications`, #426).
+ * Core's ids are UUIDs and its `displayName` is name + strength + form. */
+export const MEDICATION_VOCABULARY: MedicationSuggestion[] = [
+  ['Amoxicillin (fake)', '250 mg', 'capsule', 'oral'],
+  ['Amoxicillin (fake)', '500 mg', 'capsule', 'oral'],
+  ['Metformin (fake)', '850 mg', 'tablet', 'oral'],
+  ['Paracetamol (fake)', '500 mg', 'tablet', 'oral'],
+  ['Salbutamol (fake)', '100 mcg', 'inhaler', 'inhalation'],
+].map(([genericName, strength, form, route], index) => ({
+  id: `00000000-0000-4000-8000-00000000000${index + 1}`,
+  displayName: `${genericName} ${strength} ${form}`,
+  genericName,
+  strength,
+  form,
+  route,
+}));
 
 // --- Doctor & symptom search (issues #1/#30) -------------------------------
 
@@ -1062,8 +1080,45 @@ export function createSeedDb(): MockDb {
     },
   ];
 
-  const facilityPrices: FacilityPrice[] = [...new Set([FACILITY_ID, 'fac-main'])].flatMap((facilityId) =>
-    priceSeeds.flatMap((seed) =>
+  // The demo lab's own list (issue #427) covers every state the order form
+  // shows: priced, priced only in another asset, scheduled, and retired
+  // (docforum-core publishes a zero amount to retire an item).
+  const labPriceSeeds: typeof priceSeeds = [
+    {
+      code: 'LAB-FBC',
+      name: 'Full blood count (fake)',
+      asset: 'XLM',
+      versions: [
+        { amountStroops: '20000000', effectiveFrom: '2026-09-01T00:00:00.000Z' },
+        { amountStroops: '25000000', effectiveFrom: '2026-11-01T00:00:00.000Z' },
+        { amountStroops: '30000000', effectiveFrom: '2099-01-01T00:00:00.000Z' },
+      ],
+    },
+    {
+      code: 'LAB-LIPID',
+      name: 'Fasting lipid panel (fake)',
+      asset: 'USDC',
+      versions: [{ amountStroops: '20000000', effectiveFrom: '2026-09-15T00:00:00.000Z' }],
+    },
+    {
+      code: 'LAB-HBA1C',
+      name: 'HbA1c (fake)',
+      asset: 'XLM',
+      versions: [{ amountStroops: '40000000', effectiveFrom: '2099-01-01T00:00:00.000Z' }],
+    },
+    {
+      code: 'LAB-ESR',
+      name: 'Erythrocyte sedimentation rate (fake)',
+      asset: 'XLM',
+      versions: [
+        { amountStroops: '15000000', effectiveFrom: '2026-09-01T00:00:00.000Z' },
+        { amountStroops: '0', effectiveFrom: '2026-11-01T00:00:00.000Z' },
+      ],
+    },
+  ];
+
+  const pricesFor = (facilityId: string, seeds: typeof priceSeeds): FacilityPrice[] =>
+    seeds.flatMap((seed) =>
       seed.versions.map((version, index) => ({
         id: `prc-${facilityId}-${seed.code}-${index}`,
         facilityId,
@@ -1074,8 +1129,12 @@ export function createSeedDb(): MockDb {
         effectiveFrom: version.effectiveFrom,
         createdAt: version.effectiveFrom,
       })),
-    ),
-  );
+    );
+
+  const facilityPrices: FacilityPrice[] = [
+    ...pricesFor(FACILITY_ID, priceSeeds),
+    ...pricesFor('fac-demo-lab', labPriceSeeds),
+  ];
 
   const facilityMembers: FacilityMember[] = [
     {
@@ -2734,70 +2793,120 @@ export function createSeedDb(): MockDb {
   ];
 
   // --- Admin user management (issue #70) ------------------------------------
+  const adminUser = (
+    row: Pick<AdminUser, 'id' | 'email' | 'role' | 'createdAt'> & Partial<AdminUser>,
+  ): AdminUser => ({
+    locale: 'en',
+    emailVerifiedAt: row.createdAt,
+    deactivatedAt: null,
+    deletedAt: null,
+    deleted: false,
+    updatedAt: row.createdAt,
+    ...row,
+  });
+
   const adminUsers: AdminUser[] = [
-    {
+    adminUser({
       id: 'usr-admin-demo',
       email: ADMIN_USER.email,
-      fullName: 'Al Admin (fake)',
       role: 'admin',
-      status: 'active',
-      activeSessionCount: 2,
       createdAt: '2026-01-08T09:00:00.000Z',
-      lastActiveAt: '2026-11-18T16:20:00.000Z',
-    },
-    {
+    }),
+    adminUser({
       id: 'usr-admin-demo-2',
       email: 'second.admin@example.test',
-      fullName: 'Bea Backoffice (fake)',
       role: 'admin',
-      status: 'active',
-      activeSessionCount: 1,
       createdAt: '2026-02-11T09:00:00.000Z',
-      lastActiveAt: '2026-11-17T10:00:00.000Z',
-    },
-    {
+    }),
+    adminUser({
       id: DOCTOR_USER.id,
       email: DOCTOR_USER.email,
-      fullName: 'Dr. Demo Placeholder',
       role: 'doctor',
-      status: 'active',
-      activeSessionCount: 1,
       createdAt: '2026-01-06T09:00:00.000Z',
-      lastActiveAt: '2026-11-19T07:45:00.000Z',
-    },
-    {
+    }),
+    adminUser({
       id: PATIENT_USER.id,
       email: PATIENT_USER.email,
-      fullName: 'Pat Placeholder',
       role: 'patient',
-      status: 'active',
-      activeSessionCount: 3,
       createdAt: '2026-01-05T09:00:00.000Z',
-      lastActiveAt: '2026-11-19T08:10:00.000Z',
-    },
-    {
+    }),
+    adminUser({
       id: 'usr-departed-demo',
       email: 'departed.staff@example.test',
-      fullName: 'Dee Departed (fake)',
       role: 'facility',
-      status: 'deactivated',
-      activeSessionCount: 0,
       createdAt: '2026-03-02T09:00:00.000Z',
-      lastActiveAt: '2026-09-01T12:00:00.000Z',
       deactivatedAt: '2026-09-02T09:30:00.000Z',
-      deactivationReason: 'Left the organisation (demo fixture).',
-    },
+    }),
+    adminUser({
+      id: 'usr-deleted-demo',
+      email: null,
+      role: 'patient',
+      createdAt: '2026-04-20T09:00:00.000Z',
+      deletedAt: '2026-10-01T09:00:00.000Z',
+      deleted: true,
+    }),
+    // Enough rows to page forward and back at 10 per page (issue #424).
+    ...Array.from({ length: 18 }, (_, index) => {
+      const number = String(index + 1).padStart(2, '0');
+      return adminUser({
+        id: `usr-directory-${number}`,
+        email: `directory.patient${number}@example.test`,
+        role: 'patient',
+        createdAt: `2026-05-${number}T09:00:00.000Z`,
+        emailVerifiedAt: index % 4 === 0 ? null : `2026-05-${number}T10:00:00.000Z`,
+      });
+    }),
   ];
 
+  // Relative to now, so "pending" stays pending however old the fixtures get.
+  const daysFromNow = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+  const adminInvite = (
+    row: Pick<AdminInvite, 'id' | 'email' | 'createdAt' | 'expiresAt'> & Partial<AdminInvite>,
+  ): AdminInvite => ({
+    status: 'pending',
+    consumedAt: null,
+    revokedAt: null,
+    invitedByUserId: 'usr-admin-demo',
+    ...row,
+  });
+
   const adminInvites: AdminInvite[] = [
-    {
+    adminInvite({
       id: 'inv-admin-demo-1',
       email: 'new.admin@example.test',
-      role: 'admin',
-      invitedAt: '2026-11-18T09:00:00.000Z',
-      expiresAt: '2026-11-25T09:00:00.000Z',
-      invitedByName: 'Al Admin (fake)',
-    },
+      createdAt: daysFromNow(-1),
+      expiresAt: daysFromNow(6),
+    }),
+    // Two pages of pending invites (issue #425).
+    ...Array.from({ length: 11 }, (_, index) => {
+      const number = String(index + 1).padStart(2, '0');
+      return adminInvite({
+        id: `inv-admin-pending-${number}`,
+        email: `invited.admin${number}@example.test`,
+        createdAt: daysFromNow(-2 - index / 4),
+        expiresAt: daysFromNow(5 - index / 4),
+      });
+    }),
+    adminInvite({
+      id: 'inv-admin-redeemed',
+      email: 'second.admin@example.test',
+      createdAt: daysFromNow(-40),
+      expiresAt: daysFromNow(-33),
+      consumedAt: daysFromNow(-38),
+    }),
+    adminInvite({
+      id: 'inv-admin-expired',
+      email: 'missed.invite@example.test',
+      createdAt: daysFromNow(-20),
+      expiresAt: daysFromNow(-13),
+    }),
+    adminInvite({
+      id: 'inv-admin-revoked',
+      email: 'wrong.address@example.test',
+      createdAt: daysFromNow(-10),
+      expiresAt: daysFromNow(-3),
+      revokedAt: daysFromNow(-9),
+    }),
   ];
 
   // --- Admin operations overview (issue #68) --------------------------------

@@ -33,16 +33,37 @@ export type ConsultationOrderStatus =
   | 'expired'
   | 'superseded';
 
-export interface PrescriptionItemInput {
-  drugName: string;
+/** One entry of the controlled vocabulary, `GET /medications?q=` (#426). */
+export interface MedicationSuggestion {
+  id: string;
+  displayName: string;
+  genericName: string;
+  strength: string;
+  form: string;
+  route: string;
+}
+
+interface PrescriptionRegimen {
   dosage: string;
   frequency: string;
   duration: string;
 }
 
-export interface ConsultationPrescriptionItem extends PrescriptionItemInput {
+/** Exactly one of these per item: a vocabulary id (core snapshots its name) or
+ * free text, which core flags for pharmacist review. */
+export type PrescriptionItemInput = PrescriptionRegimen &
+  (
+    | { medicationId: string; drugName?: never }
+    | { drugName: string; medicationId?: never }
+  );
+
+export interface ConsultationPrescriptionItem extends PrescriptionRegimen {
   id: string;
   prescriptionId: string;
+  /** The name as snapshotted when the order was issued. */
+  drugName: string;
+  medicationId?: string | null;
+  flaggedForPharmacistReview?: boolean;
 }
 
 /** A core prescription row. Append-only: corrections are new rows carrying
