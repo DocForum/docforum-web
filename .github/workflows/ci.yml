@@ -36,6 +36,12 @@ jobs:
       - name: Check i18n catalogues
         run: npm run check:i18n
 
+      # ARCHITECTURE_ESSENTIALS hard rule 1 (issue #459): src/ must never
+      # import the Stellar SDK, build a Horizon client or hard-code a
+      # Horizon/Soroban/RPC URL.
+      - name: Check Stellar boundary
+        run: npm run check:stellar-boundary
+
       - run: npm run typecheck
 
       # `pretypecheck` regenerated the API client types; they must match the
