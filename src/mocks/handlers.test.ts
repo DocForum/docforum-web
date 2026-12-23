@@ -49,13 +49,14 @@ import * as paymentHistoryService from '../services/payment-history-service';
 import * as paymentsService from '../services/payments-service';
 import * as prescriptionsService from '../services/prescriptions-service';
 import * as queueService from '../services/queue-service';
+import * as patientReferralsService from '../services/patient-referrals-service';
 import * as referralsService from '../services/referrals-service';
 import * as searchService from '../services/search-service';
 import * as verificationService from '../services/admin-verification-service';
 import * as auditService from '../services/audit-service';
 import * as sessionTimeoutService from '../services/session-timeout-service';
 import * as systemHealthService from '../services/system-health-service';
-import { FACILITY_ID, PATIENT_PROFILE_ID } from './fixtures';
+import { DEPENDENT_PROFILE_ID, FACILITY_ID, PATIENT_PROFILE_ID } from './fixtures';
 
 beforeEach(() => {
   resetDb();
@@ -682,6 +683,124 @@ describe('consultation notes', () => {
       MOCK_ACCESS_TOKEN,
     );
     expect(order.medicationOrTest).toBe('Demo blood panel (fake)');
+  });
+});
+
+describe('patient referrals against the real routes (issue #498)', () => {
+  it('lists /referrals/mine with visit groups and scopes a guardian to the dependent', async () => {
+    const list = await patientReferralsService.listMyReferrals(MOCK_ACCESS_TOKEN);
+    expect(list.referrals.some((referral) => referral.id === 'ref-pat-pending')).toBe(true);
+    expect(list.referrals.some((referral) => referral.id.startsWith('ref-dep-'))).toBe(false);
+    const visit = list.groupedByConsultation.find((group) => group.sourceConsultationId === 'con-demo-1');
+    expect(visit?.referrals.length).toBeGreaterThan(1);
+    expect(
+      list.groupedByConsultation.reduce((total, group) => total + group.referrals.length, 0),
+    ).toBe(list.referrals.length);
+
+    const dependent = await patientReferralsService.listMyReferrals(
+      MOCK_ACCESS_TOKEN,
+      DEPENDENT_PROFILE_ID,
+    );
+    expect(dependent.referrals.map((referral) => referral.id)).toEqual(['ref-dep-pending']);
+  });
+
+  it('accepts with an availabilitySlotId and books that slot with the target doctor', async () => {
+    const list = await patientReferralsService.listMyReferrals(MOCK_ACCESS_TOKEN);
+    const pending = list.referrals.find((referral) => referral.id === 'ref-pat-pending')!;
+    const slots = await appointmentsService.getOpenSlots(pending.targetDoctorId!);
+    const result = await patientReferralsService.acceptReferral(
+      pending.id,
+      { availabilitySlotId: slots[0].id },
+      MOCK_ACCESS_TOKEN,
+    );
+    expect(result.referral.status).toBe('accepted');
+    expect(result.appointment.id).toBe(result.referral.resultingAppointmentId);
+    expect(result.appointment.startsAt).toBe(slots[0].startTime);
+
+    const appointments = await appointmentsService.listMyAppointments(MOCK_ACCESS_TOKEN);
+    const booked = appointments.find((row) => row.id === result.appointment.id);
+    expect(booked).toMatchObject({
+      doctorProfileId: pending.targetDoctorId,
+      availabilitySlotId: slots[0].id,
+      status: 'scheduled',
+      origin: 'referral',
+    });
+
+    await expect(
+      patientReferralsService.acceptReferral(pending.id, { availabilitySlotId: slots[0].id }, MOCK_ACCESS_TOKEN),
+    ).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('answers 409 SLOT_TAKEN when the chosen slot is already booked', async () => {
+    const list = await patientReferralsService.listMyReferrals(MOCK_ACCESS_TOKEN);
+    const first = list.referrals.find((referral) => referral.id === 'ref-pat-pending')!;
+    const second = list.referrals.find((referral) => referral.id === 'ref-pat-pending-2')!;
+    const slots = await appointmentsService.getOpenSlots(first.targetDoctorId!);
+    await patientReferralsService.acceptReferral(
+      first.id,
+      { availabilitySlotId: slots[0].id },
+      MOCK_ACCESS_TOKEN,
+    );
+    await expect(
+      patientReferralsService.acceptReferral(
+        second.id,
+        { availabilitySlotId: slots[0].id },
+        MOCK_ACCESS_TOKEN,
+      ),
+    ).rejects.toMatchObject({ status: 409, code: 'SLOT_TAKEN' });
+  });
+
+  it('declines a referral, and refuses a second answer with 409', async () => {
+    const result = await patientReferralsService.declineReferral(
+      'ref-pat-pending',
+      MOCK_ACCESS_TOKEN,
+    );
+    expect(result.referral.status).toBe('declined');
+    await expect(
+      patientReferralsService.declineReferral('ref-pat-pending', MOCK_ACCESS_TOKEN),
+    ).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('accepts a dependent referral as a guardian with patientProfileId', async () => {
+    const slots = await appointmentsService.getOpenSlots('doc-demo-derm-1');
+    const accepted = await patientReferralsService.acceptReferral(
+      'ref-dep-pending',
+      { availabilitySlotId: slots[0].id, patientProfileId: DEPENDENT_PROFILE_ID },
+      MOCK_ACCESS_TOKEN,
+    );
+    expect(accepted.referral.id).toBe('ref-dep-pending');
+    expect(accepted.referral.status).toBe('accepted');
+    // A row belonging to the self profile is not the dependent's referral.
+    await expect(
+      patientReferralsService.acceptReferral(
+        'ref-pat-pending',
+        { availabilitySlotId: slots[0].id, patientProfileId: DEPENDENT_PROFILE_ID },
+        MOCK_ACCESS_TOKEN,
+      ),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('declines a dependent referral as a guardian with patientProfileId', async () => {
+    const declined = await patientReferralsService.declineReferral(
+      'ref-dep-pending',
+      MOCK_ACCESS_TOKEN,
+      DEPENDENT_PROFILE_ID,
+    );
+    expect(declined.referral.status).toBe('declined');
+  });
+
+  it('returns 403 GUARDIANSHIP_INACTIVE when the dependent has been handed over', async () => {
+    db.dependents[0].handoverStatus = 'claimed';
+    await expect(
+      patientReferralsService.listMyReferrals(MOCK_ACCESS_TOKEN, DEPENDENT_PROFILE_ID),
+    ).rejects.toMatchObject({ status: 403, code: 'GUARDIANSHIP_INACTIVE' });
+    await expect(
+      patientReferralsService.declineReferral(
+        'ref-dep-pending',
+        MOCK_ACCESS_TOKEN,
+        DEPENDENT_PROFILE_ID,
+      ),
+    ).rejects.toMatchObject({ status: 403, code: 'GUARDIANSHIP_INACTIVE' });
   });
 });
 

@@ -2226,6 +2226,41 @@ export function createSeedDb(): MockDb {
       cancelledReason:
         'Your headaches settled after the medication change, so a neurology visit is no longer needed (fake).',
     }),
+    // A second pending referral from the same visit, so dev:mock shows one
+    // consultation with several referrals grouped together (#498).
+    patientReferral('ref-pat-pending-2', {
+      targetSpecialtyId: SPECIALTIES[2].id,
+      targetSpecialty: SPECIALTIES[2],
+      targetDoctorId: doctors[0].id,
+      targetDoctor: { id: doctors[0].id, fullName: doctors[0].fullName },
+      referralNote: 'Also check the palpitations mentioned in the same visit (fake).',
+      createdAt: inHours(-19),
+      updatedAt: inHours(-19),
+    }),
+    // The demo dependent's own pending referral (guardian acting-for flow,
+    // #498). The mock treats `ref-dep-*` rows as belonging to the dependent.
+    patientReferral('ref-dep-pending', {
+      sourceConsultationId: 'con-demo-dependent',
+      targetSpecialtyId: SPECIALTIES[1].id,
+      targetSpecialty: SPECIALTIES[1],
+      targetDoctorId: doctors[0].id,
+      targetDoctor: { id: doctors[0].id, fullName: doctors[0].fullName },
+      referralNote: 'Dependent referral for the guardian to answer (fake).',
+      createdAt: inHours(-12),
+      updatedAt: inHours(-12),
+    }),
+    // A specialty-only referral with no target doctor yet (#498): the UI must
+    // say a specialist is being found instead of showing an empty picker.
+    patientReferral('ref-pat-awaiting-specialist', {
+      sourceConsultationId: 'con-demo-awaiting',
+      targetSpecialtyId: SPECIALTIES[4].id,
+      targetSpecialty: SPECIALTIES[4],
+      targetDoctorId: null,
+      targetDoctor: null,
+      referralNote: 'Paediatrics referral while a specialist is being matched (fake).',
+      createdAt: inHours(-6),
+      updatedAt: inHours(-6),
+    }),
   ];
 
   // Issue #64 — the verification review queue: two waiting applications
