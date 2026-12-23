@@ -186,6 +186,12 @@ export interface RequestOptions {
    * docforum-core can deduplicate (docforum-core#48).
    */
   idempotencyKey?: string;
+  /**
+   * Strong version ETag (quotes included, e.g. `"4"`) sent as `If-Match` on a
+   * write to a versioned record. docforum-core answers `428` without it and
+   * `412` when the record moved on. Read it with `apiFetchVersioned`.
+   */
+  ifMatch?: string | null;
   /** `false` disables retries entirely. */
   retry?: RetryOptions | false;
   /** Milliseconds before the request fails with `ApiTimeoutError`.
@@ -306,7 +312,7 @@ async function withRetry<T>(
   throw lastError;
 }
 
-type ParseMode = 'json' | 'blob' | 'file';
+type ParseMode = 'json' | 'versioned' | 'blob' | 'file';
 
 interface InflightEntry {
   controller: AbortController;
@@ -377,13 +383,15 @@ async function withAuthRetry<T>(
 }
 
 function buildHeaders(options: RequestOptions, parse: ParseMode, hasForm = false): Record<string, string> {
-  const headers: Record<string, string> = parse === 'json' ? { Accept: 'application/json' } : {};
+  const headers: Record<string, string> =
+    parse === 'json' || parse === 'versioned' ? { Accept: 'application/json' } : {};
   // A multipart body must keep the browser-generated boundary, so it never
   // sets Content-Type here.
   if (!hasForm && options.body !== undefined) headers['Content-Type'] = 'application/json';
   if (options.accessToken) headers.Authorization = `Bearer ${options.accessToken}`;
   if (options.csrfToken) headers['X-CSRF-Token'] = options.csrfToken;
   if (options.idempotencyKey) headers[IDEMPOTENCY_HEADER] = options.idempotencyKey;
+  if (options.ifMatch) headers['If-Match'] = options.ifMatch;
   return headers;
 }
 
@@ -454,8 +462,12 @@ async function parseResponse<T>(response: Response, parse: ParseMode): Promise<T
     };
     return file as T;
   }
-  if (response.status === 204) return undefined as T;
-  return (await readJsonPayload(response)) as T;
+  const data = response.status === 204 ? undefined : await readJsonPayload(response);
+  if (parse === 'versioned') {
+    const versioned: VersionedResponse<unknown> = { data, etag: response.headers.get('etag') };
+    return versioned as T;
+  }
+  return data as T;
 }
 
 export interface StreamRequestOptions {
@@ -584,6 +596,7 @@ function inflightKey(path: string, options: RequestOptions, parse: ParseMode): s
     parse,
     `${API_BASE_URL}${path}`,
     options.accessToken ?? '',
+    options.ifMatch ?? '',
     String(options.timeoutMs ?? DEFAULT_TIMEOUT_MS),
   ].join('\n');
 }
@@ -654,6 +667,28 @@ export function apiFetch<T>(path: string, options: RequestOptions = {}): Promise
     method === 'GET'
       ? executeDeduped<T>(path, attemptOptions, 'json')
       : executeOnce<T>(path, attemptOptions, 'json'),
+  );
+}
+
+/** A JSON body together with the `ETag` it was served with. */
+export interface VersionedResponse<T> {
+  data: T;
+  /** The raw header. `null` when the server sent none, or when a cross-origin
+   * response doesn't list `ETag` in `Access-Control-Expose-Headers`. */
+  etag: string | null;
+}
+
+/** Like `apiFetch`, but also returns the response's `ETag`, for records that
+ * are written back with `ifMatch`. */
+export function apiFetchVersioned<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<VersionedResponse<T>> {
+  const method = options.method ?? 'GET';
+  return withAuthRetry(options, (attemptOptions) =>
+    method === 'GET'
+      ? executeDeduped<VersionedResponse<T>>(path, attemptOptions, 'versioned')
+      : executeOnce<VersionedResponse<T>>(path, attemptOptions, 'versioned'),
   );
 }
 

@@ -9,7 +9,23 @@ import type {
   CreateConsultationReferralInput,
   ConsultationIssuedOrder,
   ConsultationOrderInput,
+  DoctorConsultationPage,
 } from '../types/models';
+
+/**
+ * Real: `GET /consultations/doctor`. The doctor's own past consultations,
+ * newest first, on a keyset cursor (`limit` 1–50, default 20). `403
+ * EMAIL_NOT_VERIFIED` until the doctor confirmed their email address.
+ */
+export function listMyConsultations(
+  { cursor, limit = 20 }: { cursor?: string | null; limit?: number },
+  accessToken: string,
+  signal?: AbortSignal,
+): Promise<DoctorConsultationPage> {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (cursor) params.set('cursor', cursor);
+  return apiFetch<DoctorConsultationPage>(`/consultations/doctor?${params}`, { accessToken, signal });
+}
 
 export function getConsultationNote(
   appointmentId: string,

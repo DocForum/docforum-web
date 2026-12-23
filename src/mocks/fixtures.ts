@@ -31,6 +31,9 @@ import type {
   DoctorAvailability,
   DoctorOnboardingStatus,
   MyDoctorProfile,
+  PatientProfile,
+  DoctorAppointment,
+  DoctorConsultationSummary,
   DoctorPracticeInsights,
   DoctorSearchResult,
   FacilityApiKey,
@@ -166,6 +169,57 @@ function inHours(hours: number): string {
   return new Date(Date.now() + hours * HOUR_MS).toISOString();
 }
 
+/** Relative to now, so the upcoming week always has something in it. */
+function createDoctorSchedule(): DoctorAppointment[] {
+  const row = (
+    n: number,
+    fullName: string,
+    startInHours: number | null,
+    status: DoctorAppointment['status'] = 'scheduled',
+  ): DoctorAppointment => ({
+    id: `apt-upcoming-${n}`,
+    status,
+    origin: n % 3 === 0 ? 'referral' : 'direct_booking',
+    patient: { id: `prf-upcoming-${n}`, fullName },
+    slot:
+      startInHours === null
+        ? null
+        : {
+            id: `slot-upcoming-${n}`,
+            startTime: inHours(startInHours),
+            endTime: inHours(startInHours + 0.5),
+          },
+    createdAt: inHours(-72),
+    // Slot-less rows are matched by this, so it must fall inside the week.
+    updatedAt: inHours(0),
+  });
+  return [
+    row(1, 'Avery Example', 24),
+    row(2, 'Blake Sample', 25),
+    row(3, 'Casey Placeholder', 72),
+    row(4, 'Devon Demo', null, 'cancelled'),
+    row(5, 'Ellis Fiction', 24 * 9),
+  ];
+}
+
+/** 25 rows, so the default page size of 20 leaves a second page. */
+function createDoctorConsultations(): DoctorConsultationSummary[] {
+  const names = ['Pat Placeholder', 'Sam Example', 'Deleted patient', 'Quinn Example', 'Robin Sample'];
+  const outcomes = ['resolved', 'follow_up_needed', 'referred', null] as const;
+  return Array.from({ length: 25 }, (_, index) => {
+    const date = new Date(Date.UTC(2026, 9, 18 - index, 9)).toISOString();
+    return {
+      id: `csl-demo-${index + 1}`,
+      // The first two open the seeded consultation notes.
+      appointmentId: `apt-demo-${index + 1}`,
+      date,
+      patientName: names[index % names.length],
+      outcome: outcomes[index % outcomes.length],
+      createdAt: date,
+    };
+  });
+}
+
 // --- Seed database -----------------------------------------------------------
 
 export interface MockDb {
@@ -225,6 +279,12 @@ export interface MockDb {
   disputes: FulfillmentDispute[];
   consultationAddenda: ConsultationAddendum[]; // flattened, noteId-keyed lookups below
   // --- Order issuance (issue #267, real docforum-core contract) ---
+  /** The doctor's dated schedule (`GET /appointments/doctor`, #418). */
+  doctorSchedule: DoctorAppointment[];
+  /** The doctor's past consultations (`GET /consultations/doctor`, #419). */
+  doctorConsultations: DoctorConsultationSummary[];
+  /** The signed-in patient's own profile (`GET`/`PATCH /patients/me`, #416). */
+  patientProfile: PatientProfile;
   doctorProfile: MyDoctorProfile | null;
   consultations: Consultation[];
   prescriptions: IssuedPrescription[];
@@ -2776,6 +2836,28 @@ export function createSeedDb(): MockDb {
     verificationStatus: 'verified',
     timeZone: 'Europe/London',
     version: 1,
+    // One assignment per state the picker shows (issue #417): verified,
+    // rejected, and verified under a specialty since retired from the catalog.
+    specialties: [
+      {
+        specialty: { ...SPECIALTIES[2], isRetired: false },
+        verificationStatus: 'verified',
+        rejectionReason: null,
+        reviewDate: '2026-02-01T09:00:00.000Z',
+      },
+      {
+        specialty: { ...SPECIALTIES[0], isRetired: false },
+        verificationStatus: 'rejected',
+        rejectionReason: 'The certificate names a different specialty (fake).',
+        reviewDate: '2026-02-02T09:00:00.000Z',
+      },
+      {
+        specialty: { id: 'spc-homeopathy', name: 'Homeopathy', slug: 'homeopathy', isRetired: true },
+        verificationStatus: 'verified',
+        rejectionReason: null,
+        reviewDate: '2026-02-01T09:00:00.000Z',
+      },
+    ],
     createdAt: '2026-01-06T09:00:00.000Z',
     updatedAt: '2026-01-06T09:00:00.000Z',
   };
@@ -2863,6 +2945,15 @@ export function createSeedDb(): MockDb {
     loginAttempts,
     disputes,
     consultationAddenda,
+    doctorSchedule: createDoctorSchedule(),
+    doctorConsultations: createDoctorConsultations(),
+    patientProfile: {
+      id: PATIENT_PROFILE_ID,
+      userId: PATIENT_USER.id,
+      fullName: 'Pat Placeholder (fake)',
+      dateOfBirth: '1990-01-01T00:00:00.000Z',
+      version: 1,
+    },
     doctorProfile,
     consultations: [],
     prescriptions: [],

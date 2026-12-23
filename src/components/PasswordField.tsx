@@ -10,6 +10,8 @@ export interface PasswordInputProps
   error?: string;
   /** Persistent guidance (e.g. length rules), announced with the field. */
   hint?: string;
+  /** Show a visible `*` marker next to the label when `required` is set. */
+  requiredMarker?: boolean;
 }
 
 /**
@@ -33,6 +35,8 @@ export function PasswordInput({
   error,
   hint,
   id,
+  required,
+  requiredMarker,
   onKeyDown,
   onKeyUp,
   onFocus,
@@ -70,15 +74,24 @@ export function PasswordInput({
 
   return (
     <div className={styles.field}>
-      <label htmlFor={inputId} className={styles.label}>
-        {label}
-      </label>
+      <div className={styles.labelRow}>
+        <label htmlFor={inputId} className={styles.label}>
+          {label}
+        </label>
+        {required && requiredMarker && (
+          <span className={styles.requiredMark} aria-hidden="true">
+            *
+          </span>
+        )}
+      </div>
       <div className={styles.passwordControl}>
         <input
           ref={inputRef}
           id={inputId}
           type={visible ? 'text' : 'password'}
           className={styles.input}
+          required={required}
+          aria-required={required || undefined}
           aria-invalid={Boolean(error)}
           aria-describedby={describedBy}
           onKeyDown={(event) => {

@@ -1,9 +1,24 @@
 import type { Schemas } from '@docforum/api-client';
 import { api, apiFetch } from './api-client';
-import type { Appointment } from '../types/models';
+import type { Appointment, DoctorAppointment, DoctorAppointmentsQuery } from '../types/models';
 
 export function listTodayAppointments(accessToken: string, signal?: AbortSignal): Promise<Schemas['Appointment'][]> {
   return api.queue.listTodayAppointments({ accessToken, signal });
+}
+
+/**
+ * Real: `GET /appointments/doctor`. The doctor's appointments between two
+ * calendar days, both inclusive and read in the doctor's profile time zone.
+ * Sorted by start time; `400 DATE_RANGE_TOO_LARGE` beyond 31 days.
+ */
+export function listDoctorAppointments(
+  query: DoctorAppointmentsQuery,
+  accessToken: string,
+  signal?: AbortSignal,
+): Promise<DoctorAppointment[]> {
+  const params = new URLSearchParams({ from: query.from, to: query.to });
+  if (query.status) params.set('status', query.status);
+  return apiFetch<DoctorAppointment[]>(`/appointments/doctor?${params}`, { accessToken, signal });
 }
 
 export function listQueue(accessToken: string, signal?: AbortSignal): Promise<Schemas['QueueEntry'][]> {

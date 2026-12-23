@@ -21,6 +21,7 @@ import {
   accountKeys,
   adminUserKeys,
   catalogKeys,
+  consultationKeys,
   appointmentKeys,
   doctorKeys,
   auditKeys,
@@ -39,8 +40,14 @@ import {
 import type { HealthSectionKey } from './types/models';
 
 export const invalidations = {
-  /** Start/complete visit: the dashboard's appointment list and the queue panel both show the new status. */
-  'queue.visit-action': () => [appointmentKeys.today(), queueKeys.today()],
+  /** Start/complete visit: the dashboard's appointment lists and the queue panel all show the new status. */
+  'queue.visit-action': () => [
+    appointmentKeys.today(),
+    appointmentKeys.doctorAll(),
+    queueKeys.today(),
+  ],
+  /** Closing a visit adds a row to the doctor's past consultations. */
+  'consultation.create': () => [consultationKeys.mineAll()],
   /** Manual override of the running delay. */
   'queue.running-delay': () => [queueKeys.runningDelay()],
   /** Add/edit/remove a health entry — one profile, one section. */

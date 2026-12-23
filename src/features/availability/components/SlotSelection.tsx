@@ -206,6 +206,7 @@ export function SlotSelection({
   };
 
   return (
+    // eslint-disable-next-line jsx-a11y/interactive-supports-focus -- composite grid widget: roving focus lives on the gridcell buttons inside (https://github.com/DocForum/docforum-web/issues/458)
     <div
       ref={gridRef}
       role="grid"

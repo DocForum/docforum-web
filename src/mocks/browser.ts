@@ -5,7 +5,10 @@
 // `npm run check:dist` (scripts/check-dist-no-mocks.mjs).
 import { http, HttpResponse, passthrough } from 'msw';
 import { setupWorker } from 'msw/browser';
+import { db } from './db';
 import { handlers } from './handlers';
+import { setProfileSavedListener } from './handlers/account';
+import type { PatientProfile } from '../types/models';
 
 /** Same default as `src/services/api-client.ts`. */
 const API_ORIGIN = new URL(import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:4000').origin;
@@ -44,5 +47,18 @@ export const unmockedApiNotFound = http.all(
       { status: 404 },
     ),
 );
+
+/**
+ * The mock database lives in each tab's memory. Share saved patient profiles
+ * between tabs, so editing the profile in a second tab makes the first tab's
+ * save fail with `412` as it would against docforum-core (issue #416).
+ */
+if (typeof BroadcastChannel !== 'undefined') {
+  const profileChannel = new BroadcastChannel('docforum-mock-patient-profile');
+  profileChannel.onmessage = (event: MessageEvent<PatientProfile>) => {
+    db.patientProfile = event.data;
+  };
+  setProfileSavedListener((profile) => profileChannel.postMessage(profile));
+}
 
 export const worker = setupWorker(appCodePassthrough, ...handlers, unmockedApiNotFound);
