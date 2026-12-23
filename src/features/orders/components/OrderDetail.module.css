@@ -280,3 +280,10 @@
     font-size: 10pt;
   }
 }
+
+.fulfillmentSection { margin-top: 1.5rem; }
+.fulfillmentGroup { border: 1px solid #d7dde3; border-radius: 8px; padding: .85rem; margin-top: .75rem; }
+.fulfillmentFacility { margin: 0 0 .25rem; font-size: 1rem; }
+.fulfillmentDate { margin: 0 0 .5rem; color: #52606d; font-size: .875rem; }
+.fulfillmentItems { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.fulfillmentItem { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }

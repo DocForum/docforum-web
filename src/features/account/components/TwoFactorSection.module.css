@@ -1,0 +1,25 @@
+.warning,
+.warningCritical {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid var(--color-warning);
+  border-radius: var(--radius-sm);
+  background: var(--color-warning-surface);
+  color: var(--color-text);
+}
+
+.warningCritical {
+  border: 2px solid var(--color-warning);
+  border-left-width: 6px;
+}
+
+.warningTitle {
+  margin: 0;
+  font-weight: 700;
+}
+
+.warningBody {
+  margin: 0;
+}

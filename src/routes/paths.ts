@@ -30,6 +30,8 @@ export const patientSections = {
   care: 'care/*',
   appointment: 'appointments/:appointmentId',
   intake: 'appointments/:appointmentId/intake',
+  appointments: 'appointments',
+  doctors: 'doctors',
 } as const;
 
 const patient = (section: string) => `/patient/${section}`;
@@ -72,6 +74,7 @@ export const paths = {
     order: (orderId: string) => patient(`orders/${orderId}`),
     dependents: patient(patientSections.dependents),
     referrals: patient(patientSections.referrals),
+    referral: (referralId: string) => patient(`${patientSections.referrals}/${referralId}`),
     waitlist: patient(patientSections.waitlist),
     health: patient(patientSections.health),
     facilities: patient(patientSections.facilities),
@@ -80,6 +83,10 @@ export const paths = {
     messages: (threadId: string) => patient(`messages/${threadId}`),
     settings: patient(patientSections.settings),
     care: patient('care'),
+    appointments: patient(patientSections.appointments),
+    doctors: patient(patientSections.doctors),
+    book: (slotId: string, doctorId: string) =>
+      `/patient/book?slotId=${encodeURIComponent(slotId)}&doctorId=${encodeURIComponent(doctorId)}`,
     appointment: (appointmentId: string) =>
       patient(`appointments/${appointmentId}`),
     intake: (appointmentId: string) =>
@@ -98,6 +105,11 @@ export const paths = {
     message: (threadId: string) => `/doctor/messages/${threadId}`,
     patientChart: (patientProfileId: string) =>
       `/doctor/patient-chart/${patientProfileId}`,
+    profile: (doctorId: string) => `/doctors/${doctorId}`,
+    verification: '/doctor/verification',
+    referrals: '/doctor/referrals',
+    settings: '/doctor/settings',
+    appointments: (appointmentId: string) => `/doctor/appointments/${appointmentId}`,
   },
 
   // Facility.
@@ -127,5 +139,6 @@ export const paths = {
     system: '/admin/system',
     flags: '/admin/flags',
     catalogs: '/admin/catalogs',
+    metrics: '/admin/metrics',
   },
 } as const;

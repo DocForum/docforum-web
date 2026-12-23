@@ -2,6 +2,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/r
 import * as ordersService from '../../../services/orders-service';
 import { useAuthStore } from '../../../store/auth-store';
 import { useProfileStore } from '../../../store/profile-store';
+import { onlinePollingInterval } from '../../../query-client';
 import type {
   PatientOrder,
   RouteRemainingItemsInput,
@@ -109,7 +110,7 @@ export function useOrderFulfillmentProgress(
     enabled: Boolean(accessToken && order && order.status !== 'superseded'),
     staleTime: 0,
     refetchOnWindowFocus: true,
-    refetchInterval: PROGRESS_REFETCH_MS,
+    refetchInterval: onlinePollingInterval(PROGRESS_REFETCH_MS),
   });
 }
 

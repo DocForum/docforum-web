@@ -10,6 +10,8 @@ import type {
   AccessLog,
   AccountInvite,
   AdminInvite,
+  AdminSpecialty,
+  AdminSymptom,
   AdminUser,
   Appointment,
   BackgroundJob,
@@ -47,6 +49,7 @@ import type {
   IssuedLabOrder,
   IssuedPrescription,
   IntakeForm,
+  IntakeRecord,
   CancellationPolicy,
   LabResultDetail,
   DoctorMessageThread,
@@ -63,6 +66,7 @@ import type {
   RunningDelay,
   ReadinessReport,
   SentReferral,
+  PatientReferral,
   Specialty,
   SpecialtyClaim,
   StuckReferral,
@@ -171,6 +175,8 @@ export interface MockDb {
   careThreads: CareThread[];
   appointments: Appointment[];
   intakeForms: IntakeForm[];
+  /** Structured intake records created through `POST /intake` during booking. */
+  intakeRecords: IntakeRecord[];
   runningDelay: RunningDelay;
   messageThreads: DoctorMessageThread[];
   notifications: Notification[];
@@ -227,9 +233,15 @@ export interface MockDb {
   doctors: DoctorSearchResult[];
   /** Rows behind the doctor's "Referrals I've sent" view (issue #265). */
   sentReferrals: SentReferral[];
+  /** The demo patient's own referrals (issues #4, #527): one of each outcome. */
+  patientReferrals: PatientReferral[];
   symptoms: MockSymptom[];
   verifications: MockVerification[];
   specialtyClaims: SpecialtyClaim[];
+  /** Real admin catalog routes (issue #483): specialties, symptoms, mappings. */
+  adminSpecialties: AdminSpecialty[];
+  adminSymptoms: AdminSymptom[];
+  symptomSpecialtyWeights: Record<string, Array<{ specialtyId: string; weight: number }>>;
   auditEvents: AuditEvent[];
   accessLogs: AccessLog[];
   stuckReferrals: StuckReferral[];
@@ -263,6 +275,7 @@ export interface MockVerification {
   createdAt: string;
   updatedAt: string;
   verificationStatus: VerificationStatus;
+  isDeactivated?: boolean;
   documents: CredentialDocument[];
 }
 
@@ -563,6 +576,8 @@ export function createSeedDb(): MockDb {
       notes: null,
     },
   ];
+
+  const intakeRecords: IntakeRecord[] = [];
 
   const runningDelay: RunningDelay = {
     computedDelayMin: 12,
@@ -2151,6 +2166,68 @@ export function createSeedDb(): MockDb {
     },
   ];
 
+  // Issue #527 — the demo patient's referrals, one per outcome the detail page
+  // explains: waiting, accepted with a booked visit, expired, and withdrawn.
+  const patientReferral = (
+    id: string,
+    overrides: Partial<PatientReferral>,
+  ): PatientReferral => ({
+    id,
+    sourceConsultationId: 'con-demo-1',
+    referringDoctorId: DOCTOR_PROFILE_ID,
+    targetSpecialtyId: SPECIALTIES[0].id,
+    targetDoctorId: doctors[0].id,
+    parentReferralId: null,
+    status: 'pending',
+    resultingAppointmentId: null,
+    createdAt: inHours(-24 * 10),
+    updatedAt: inHours(-24 * 10),
+    targetSpecialty: SPECIALTIES[0],
+    referringDoctor: { id: DOCTOR_PROFILE_ID, fullName: 'Dr. Demo Doctor (fake)' },
+    targetDoctor: { id: doctors[0].id, fullName: doctors[0].fullName },
+    appointment: null,
+    referralNote: 'Recurring rash on both forearms; please assess (fake).',
+    expiredAt: null,
+    expiredReason: null,
+    cancelledReason: null,
+    ...overrides,
+  });
+  const patientReferrals: PatientReferral[] = [
+    patientReferral('ref-pat-pending', { createdAt: inHours(-20), updatedAt: inHours(-20) }),
+    patientReferral('ref-pat-accepted', {
+      status: 'accepted',
+      resultingAppointmentId: 'apt-demo-1',
+      appointment: {
+        id: 'apt-demo-1',
+        startsAt: '2026-10-18T08:00:00.000Z',
+        endsAt: '2026-10-18T08:30:00.000Z',
+        doctorName: doctors[0].fullName,
+        status: 'completed',
+        requiresIntake: false,
+      },
+    }),
+    patientReferral('ref-pat-expired', {
+      status: 'expired',
+      targetSpecialtyId: SPECIALTIES[2].id,
+      targetSpecialty: SPECIALTIES[2],
+      targetDoctorId: null,
+      targetDoctor: null,
+      createdAt: inHours(-24 * 45),
+      updatedAt: inHours(-24 * 15),
+      expiredAt: inHours(-24 * 15),
+      expiredReason: 'No appointment was booked within 30 days of the referral (fake).',
+    }),
+    patientReferral('ref-pat-withdrawn', {
+      status: 'cancelled',
+      targetSpecialtyId: SPECIALTIES[5].id,
+      targetSpecialty: SPECIALTIES[5],
+      targetDoctorId: null,
+      targetDoctor: null,
+      cancelledReason:
+        'Your headaches settled after the medication change, so a neurology visit is no longer needed (fake).',
+    }),
+  ];
+
   // Issue #64 — the verification review queue: two waiting applications
   // (different ages and document counts), one with no documents at all, and
   // one already decided so the detail page has history to show. All fake
@@ -2703,6 +2780,31 @@ export function createSeedDb(): MockDb {
     updatedAt: '2026-01-06T09:00:00.000Z',
   };
 
+  const adminSpecialties: AdminSpecialty[] = SPECIALTIES.map((specialty) => ({
+    id: specialty.id,
+    name: specialty.name,
+    slug: specialty.slug,
+    description: null,
+    active: true,
+    createdAt: '2026-01-01T09:00:00.000Z',
+    updatedAt: '2026-01-01T09:00:00.000Z',
+  }));
+  const adminSymptoms: AdminSymptom[] = SYMPTOM_VOCABULARY.map((symptom) => ({
+    id: `sym-${symptom.slug}`,
+    name: symptom.term,
+    slug: symptom.slug,
+    active: true,
+    createdAt: '2026-01-01T09:00:00.000Z',
+    updatedAt: '2026-01-01T09:00:00.000Z',
+  }));
+  const symptomSpecialtyWeights: Record<string, Array<{ specialtyId: string; weight: number }>> =
+    Object.fromEntries(
+      SYMPTOM_VOCABULARY.map((symptom) => [
+        `sym-${symptom.slug}`,
+        symptom.specialtyIds.map((specialtyId, index) => ({ specialtyId, weight: index === 0 ? 5 : 3 })),
+      ]),
+    );
+
   const adminSeed = createAdminSeed();
   return {
     dependents,
@@ -2711,6 +2813,7 @@ export function createSeedDb(): MockDb {
     careThreads,
     appointments,
     intakeForms,
+    intakeRecords,
     runningDelay,
     messageThreads,
     notifications,
@@ -2767,9 +2870,13 @@ export function createSeedDb(): MockDb {
     specialties: SPECIALTIES.map((specialty) => ({ ...specialty })),
     doctors,
     sentReferrals,
+    patientReferrals,
     symptoms: SYMPTOM_VOCABULARY.map((symptom) => ({ ...symptom })),
     verifications,
     specialtyClaims,
+    adminSpecialties,
+    adminSymptoms,
+    symptomSpecialtyWeights,
     closures,
     notificationPreferences,
     ...adminSeed,

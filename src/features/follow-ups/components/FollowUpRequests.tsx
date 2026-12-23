@@ -1,14 +1,31 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import type { AvailabilitySlot, FollowUpRequest } from '../../../types/models';
+import { useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import type { AvailabilitySlot, FollowUpRequest, FollowUpStatus } from '../../../types/models';
 import { ApiError } from '../../../services/api-client';
-import { useBookFollowUp, useFollowUpSlots, useMyFollowUps } from '../hooks/useFollowUps';
+import { useBookFollowUp, useFollowUpSlots, useFollowUps } from '../hooks/useFollowUps';
 import { InlineError } from '../../../components/states/InlineError';
 import { Skeleton } from '../../../components/states/Skeleton';
 import { SlotPicker } from '../../appointments/components/SlotPicker';
 import { selectableSlots } from '../../appointments/slots';
 import { formatSlotDateTime } from '../../appointments/slots';
 import styles from './FollowUpRequests.module.css';
+import { paths } from '../../../routes/paths';
+
+const TABS: { key: FollowUpStatus; label: string }[] = [
+  { key: 'open', label: 'Open' },
+  { key: 'booked', label: 'Booked' },
+  { key: 'expired', label: 'Expired' },
+];
+
+const EMPTY_COPY: Record<FollowUpStatus, string> = {
+  open: 'Follow-up requests from your doctor will appear here.',
+  booked: 'Follow-ups you have booked will appear here.',
+  expired: 'Expired follow-up requests will appear here.',
+};
+
+function parseTab(raw: string | null): FollowUpStatus {
+  return raw === 'booked' || raw === 'expired' ? raw : 'open';
+}
 
 function formatWindow(request: FollowUpRequest): string {
   const date = (value: string) =>
@@ -29,14 +46,17 @@ function slotsInWindow(slots: AvailabilitySlot[], request: FollowUpRequest): Ava
 }
 
 export function FollowUpRequests() {
-  const { data, isLoading, isError, refetch } = useMyFollowUps();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = parseTab(searchParams.get('tab'));
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  const { data, isLoading, isError, refetch } = useFollowUps(tab);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
   const [bookedMessage, setBookedMessage] = useState<string | null>(null);
   const [bookingError, setBookingError] = useState<string | null>(null);
   const requests = data ?? [];
-  const openRequests = requests.filter((request) => request.status === 'open');
-  const expiredRequests = requests.filter((request) => request.status === 'expired');
+  const openRequests = tab === 'open' ? requests : [];
   const selectedRequest = openRequests.find((request) => request.id === selectedId);
   const slotsQuery = useFollowUpSlots(
     selectedRequest?.id ?? '',
@@ -48,6 +68,31 @@ export function FollowUpRequests() {
     () => (selectedRequest ? slotsInWindow(slotsQuery.data ?? [], selectedRequest) : []),
     [selectedRequest, slotsQuery.data],
   );
+
+  function selectTab(next: FollowUpStatus) {
+    const params = new URLSearchParams(searchParams);
+    params.set('tab', next);
+    setSearchParams(params, { replace: true });
+    setSelectedId(null);
+    setSelectedSlotId(null);
+    setBookedMessage(null);
+    setBookingError(null);
+    mutation.reset();
+  }
+
+  function onTabKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    const index = TABS.findIndex((item) => item.key === tab);
+    let nextIndex: number | null = null;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % TABS.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + TABS.length) % TABS.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = TABS.length - 1;
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const next = TABS[nextIndex];
+    selectTab(next.key);
+    tabRefs.current[nextIndex]?.focus();
+  }
 
   function chooseRequest(requestId: string) {
     setSelectedId((current) => (current === requestId ? null : requestId));
@@ -86,82 +131,135 @@ export function FollowUpRequests() {
   return (
     <section className={styles.section} aria-labelledby="follow-up-heading">
       <h3 id="follow-up-heading">Follow-up requested by your doctor</h3>
+
+      <div className={styles.tabs} role="tablist" aria-label="Follow-up requests" onKeyDown={onTabKeyDown}>
+        {TABS.map((item, index) => (
+          <button
+            key={item.key}
+            ref={(node) => {
+              tabRefs.current[index] = node;
+            }}
+            type="button"
+            role="tab"
+            id={`follow-up-tab-${item.key}`}
+            aria-selected={tab === item.key}
+            aria-controls={`follow-up-panel-${item.key}`}
+            tabIndex={tab === item.key ? 0 : -1}
+            className={tab === item.key ? styles.activeTab : undefined}
+            onClick={() => selectTab(item.key)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
       {bookedMessage && <p className={styles.success} role="status">{bookedMessage}</p>}
       {bookingError && <p className={styles.error} role="alert">{bookingError}</p>}
-      {isLoading && <Skeleton lines={2} label="Loading follow-up requests" />}
-      {isError && (
-        <InlineError
-          title="Follow-up requests could not be loaded"
-          message="Your other care information is still available. Try loading follow-up requests again."
-          onRetry={() => void refetch()}
-        />
-      )}
-      {!isLoading && !isError && openRequests.length === 0 && expiredRequests.length === 0 && (
-        <p className={styles.empty}>Follow-up requests from your doctor will appear here.</p>
-      )}
 
-      {openRequests.map((request) => (
-        <article className={styles.request} key={request.id}>
-          <div className={styles.requestHeading}>
-            <div>
-              <h4>Book a follow-up visit</h4>
-              <p className={styles.window}>Suggested window: {formatWindow(request)}</p>
-            </div>
-            <button type="button" className={styles.action} onClick={() => chooseRequest(request.id)}>
-              {selectedRequest?.id === request.id ? 'Close times' : 'Book follow-up'}
-            </button>
-          </div>
-          {request.notesSnapshot && (
-            <p className={styles.note}>
-              <strong>Doctor’s note:</strong> {request.notesSnapshot}
-            </p>
-          )}
-          {selectedRequest?.id === request.id && (
-            <div className={styles.picker} aria-label="Choose a follow-up time">
-              <p>Your earlier intake will be carried over. No new intake form is needed.</p>
-              {slotsQuery.isError ? (
-                <InlineError
-                  title="Times could not be loaded"
-                  message="Try again to check this doctor's availability."
-                  onRetry={() => void slotsQuery.refetch()}
-                />
-              ) : (
-                <SlotPicker
-                  slots={availableSlots}
-                  selectedSlotId={selectedSlotId}
-                  onSelect={(slotId) => {
-                    setSelectedSlotId(slotId);
-                    mutation.reset();
-                  }}
-                  isLoading={slotsQuery.isLoading || slotsQuery.isFetching}
-                  disabled={mutation.isPending}
-                />
-              )}
-              <button
-                type="button"
-                className={styles.action}
-                disabled={!selectedSlotId || mutation.isPending}
-                onClick={() => void bookSelected()}
-              >
-                {mutation.isPending ? 'Booking…' : 'Confirm follow-up booking'}
+      <div
+        role="tabpanel"
+        id={`follow-up-panel-${tab}`}
+        aria-labelledby={`follow-up-tab-${tab}`}
+        tabIndex={0}
+      >
+        {isLoading && <Skeleton lines={2} label="Loading follow-up requests" />}
+        {isError && (
+          <InlineError
+            title="Follow-up requests could not be loaded"
+            message="Your other care information is still available. Try loading follow-up requests again."
+            onRetry={() => void refetch()}
+          />
+        )}
+        {!isLoading && !isError && requests.length === 0 && (
+          <p className={styles.empty}>{EMPTY_COPY[tab]}</p>
+        )}
+
+        {tab === 'open' && openRequests.map((request) => (
+          <article className={styles.request} key={request.id}>
+            <div className={styles.requestHeading}>
+              <div>
+                <h4>Book a follow-up visit</h4>
+                <p className={styles.window}>Suggested window: {formatWindow(request)}</p>
+              </div>
+              <button type="button" className={styles.action} onClick={() => chooseRequest(request.id)}>
+                {selectedRequest?.id === request.id ? 'Close times' : 'Book follow-up'}
               </button>
             </div>
-          )}
-        </article>
-      ))}
+            {request.notesSnapshot && (
+              <p className={styles.note}>
+                <strong>Doctor’s note:</strong> {request.notesSnapshot}
+              </p>
+            )}
+            {selectedRequest?.id === request.id && (
+              <div className={styles.picker} aria-label="Choose a follow-up time">
+                <p>Your earlier intake will be carried over. No new intake form is needed.</p>
+                {slotsQuery.isError ? (
+                  <InlineError
+                    title="Times could not be loaded"
+                    message="Try again to check this doctor's availability."
+                    onRetry={() => void slotsQuery.refetch()}
+                  />
+                ) : (
+                  <SlotPicker
+                    slots={availableSlots}
+                    selectedSlotId={selectedSlotId}
+                    onSelect={(slotId) => {
+                      setSelectedSlotId(slotId);
+                      mutation.reset();
+                    }}
+                    isLoading={slotsQuery.isLoading || slotsQuery.isFetching}
+                    disabled={mutation.isPending}
+                  />
+                )}
+                <button
+                  type="button"
+                  className={styles.action}
+                  disabled={!selectedSlotId || mutation.isPending}
+                  onClick={() => void bookSelected()}
+                >
+                  {mutation.isPending ? 'Booking…' : 'Confirm follow-up booking'}
+                </button>
+              </div>
+            )}
+          </article>
+        ))}
 
-      {expiredRequests.length > 0 && (
-        <div className={styles.expired} aria-labelledby="expired-follow-ups">
-          <h4 id="expired-follow-ups">Expired follow-ups</h4>
-          {expiredRequests.map((request) => (
-            <article className={styles.request} key={request.id}>
-              <p className={styles.window}>Suggested window ended {formatWindow(request)}.</p>
-              {request.notesSnapshot && <p className={styles.note}>{request.notesSnapshot}</p>}
-              <Link to="/patient/search">Find another appointment</Link>
-            </article>
-          ))}
-        </div>
-      )}
+        {tab === 'booked' && requests.map((request) => (
+          <article className={styles.request} key={request.id}>
+            <div className={styles.requestHeading}>
+              <div>
+                <h4>Follow-up booked</h4>
+                <p className={styles.window}>Window: {formatWindow(request)}</p>
+              </div>
+              {request.bookedAppointmentId && (
+                <Link
+                  className={styles.action}
+                  to={paths.patient.appointment(request.bookedAppointmentId)}
+                >
+                  View appointment
+                </Link>
+              )}
+            </div>
+            {request.notesSnapshot && (
+              <p className={styles.note}>
+                <strong>Doctor’s note:</strong> {request.notesSnapshot}
+              </p>
+            )}
+          </article>
+        ))}
+
+        {tab === 'expired' && requests.map((request) => (
+          <article className={styles.request} key={request.id}>
+            <p className={styles.window}>Suggested window ended {formatWindow(request)}.</p>
+            <p className={styles.note}>
+              The follow-up window passed before a visit was booked. Book the doctor normally to
+              arrange another appointment.
+            </p>
+            {request.notesSnapshot && <p className={styles.note}>{request.notesSnapshot}</p>}
+            <Link to={paths.patient.search}>Find another appointment</Link>
+          </article>
+        ))}
+      </div>
     </section>
   );
 }

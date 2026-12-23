@@ -13,6 +13,7 @@ import { statusLabel } from '../queue';
 import { expiryLabel, formatBytes, formatDateTime, shortActor } from '../format';
 import type { DecisionStatus } from '../decision';
 import type { CredentialDocument, VerificationDecision } from '../../../types/models';
+import { paths } from '../../../routes/paths';
 import styles from './Verifications.module.css';
 
 /**
@@ -143,7 +144,7 @@ export function VerificationDetail({ doctorProfileId }: { doctorProfileId: strin
         {pendingTitle}
         <div className={styles.errorBox} role="alert">
           <p>{describeDetailError(detail.error, t)}</p>
-          <Link to="/admin/verifications">{t('adminVerification.detail.backToQueue', '← Back to the queue')}</Link>
+          <Link to={paths.admin.verifications}>{t('adminVerification.detail.backToQueue', '← Back to the queue')}</Link>
         </div>
       </>
     );
@@ -206,10 +207,19 @@ export function VerificationDetail({ doctorProfileId }: { doctorProfileId: strin
           </dd>
         </dl>
 
+        {data.profile.isDeactivated ? (
+          <p className={styles.noticeWarning} role="note">
+            {t(
+              'adminVerification.detail.deactivated',
+              'This doctor’s account is deactivated. Approving is disabled; reject or leave the application pending.',
+            )}
+          </p>
+        ) : null}
+
         <div className={styles.decisionRow}>
           <Button
             variant="primary"
-            disabled={data.profile.verificationStatus === 'verified'}
+            disabled={data.profile.verificationStatus === 'verified' || Boolean(data.profile.isDeactivated)}
             onClick={() => {
               setNotice(null);
               setDialogStatus('verified');
@@ -259,7 +269,7 @@ export function VerificationDetail({ doctorProfileId }: { doctorProfileId: strin
       <HistorySection doctorProfileId={doctorProfileId} />
 
       <p>
-        <Link to="/admin/verifications">{t('adminVerification.detail.backToQueue', '← Back to the queue')}</Link>
+        <Link to={paths.admin.verifications}>{t('adminVerification.detail.backToQueue', '← Back to the queue')}</Link>
       </p>
 
       {dialogStatus ? (

@@ -9,11 +9,10 @@
 }
 
 .root[data-print-layout='true'] {
-  opacity: 0;
+  opacity: 1;
   position: absolute;
   left: -9999px;
   top: 0;
-  transition: opacity 0.2s;
 }
 
 .root[data-print-layout='true']._visible {

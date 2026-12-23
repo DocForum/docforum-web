@@ -227,7 +227,7 @@ for (const { path, role } of reflowRoutes) {
 }
 
 const rtlScreens = [
-  { path: '/patient/book?doctorId=doc-demo-derm-1&slotId=slot-follow-up-1', role: 'patient', target: 'ol[aria-label="Booking steps"]' },
+  { path: '/patient/book?doctorId=doc-demo-derm-1&slotId=slot-doc-demo-derm-1-open-1', role: 'patient', target: 'ol[aria-label="Booking steps"]' },
   { path: '/patient/messages/mth-demo-1', role: 'patient', target: 'main li time' },
   { path: '/admin/audit', role: 'admin', target: 'main tbody time' },
   { path: '/admin/users', role: 'admin', target: 'main tbody td bdi' },
@@ -265,3 +265,90 @@ for (const { path, role, target } of rtlScreens) {
     }
   });
 }
+
+// Issue #514: shared components use logical CSS properties, so toggling
+// `dir="rtl"` mirrors the drawer, data tables, callout accents, error-summary
+// indentation and combobox without touching the layout.
+test('right-to-left: shared layout and page header mirror', async ({ page, visit }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await visit('/patient', 'patient');
+  await page.evaluate(() => document.documentElement.setAttribute('dir', 'rtl'));
+
+  const drawer = page.locator('#mobile-drawer');
+  // Changing dir starts the closed drawer's slide transition; wait for it to
+  // rest off the right edge before opening so the test does not race it.
+  await expect
+    .poll(async () => (await drawer.boundingBox())?.x ?? -1, { message: 'closed drawer rests off the right edge' })
+    .toBeGreaterThanOrEqual(389);
+  await page.getByRole('button', { name: 'Toggle navigation menu' }).click();
+  await expect(drawer).toBeVisible();
+  await expect
+    .poll(async () => {
+      const box = await drawer.boundingBox();
+      return box ? box.x + box.width : 0;
+    }, { message: 'drawer sits on the inline-start (right) edge' })
+    .toBeGreaterThan(388);
+  await page.keyboard.press('Escape');
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await visit('/patient', 'patient');
+  await page.evaluate(() => document.documentElement.setAttribute('dir', 'rtl'));
+  const header = page.locator('header').first();
+  await expect(header).toBeVisible();
+  expect(await header.evaluate((element) => getComputedStyle(element).direction)).toBe('rtl');
+});
+
+test('right-to-left: data table columns, public callout and error summary mirror', async ({ page, visit }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  await visit('/facility/payments', 'facility');
+  await page.evaluate(() => document.documentElement.setAttribute('dir', 'rtl'));
+  const cells = page.locator('table thead th');
+  await expect(cells.first()).toBeVisible();
+  const firstCell = await cells.nth(0).boundingBox();
+  const secondCell = await cells.nth(1).boundingBox();
+  expect(firstCell, 'first header cell has a box').not.toBeNull();
+  expect(secondCell, 'second header cell has a box').not.toBeNull();
+  expect(firstCell!.x, 'first column starts on the right in RTL').toBeGreaterThan(secondCell!.x);
+
+  await visit('/how-it-works', 'patient');
+  await page.evaluate(() => document.documentElement.setAttribute('dir', 'rtl'));
+  const callout = page.locator('aside').first();
+  await expect(callout).toBeVisible();
+  const calloutBorder = await callout.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { left: style.borderLeftWidth, right: style.borderRightWidth };
+  });
+  expect(calloutBorder.right, 'callout accent border sits on the right in RTL').toBe('4px');
+  expect(calloutBorder.left, 'callout thin border sits on the left in RTL').toBe('1px');
+
+  await visit('/facility/settings', 'facility');
+  await page.evaluate(() => document.documentElement.setAttribute('dir', 'rtl'));
+  await page.locator('#facility-address').fill('');
+  await page.getByRole('button', { name: 'Save location & contact' }).click();
+  const summaryHeading = page.getByRole('heading', { name: /problem with this form/ });
+  await expect(summaryHeading).toBeVisible();
+  const listPadding = await summaryHeading.locator('xpath=following-sibling::ul').evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { left: parseFloat(style.paddingLeft), right: parseFloat(style.paddingRight) };
+  });
+  expect(listPadding.right, 'error-summary list indents from the right in RTL').toBeGreaterThan(0);
+  expect(listPadding.left, 'error-summary list has no left indent in RTL').toBe(0);
+});
+
+test('right-to-left: combobox listbox stays aligned inside its wrapper', async ({ page, visit }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await visit('/patient/search', 'patient');
+  await page.evaluate(() => document.documentElement.setAttribute('dir', 'rtl'));
+  const input = page.getByRole('combobox', { name: /bothering you/i });
+  await expect(input).toBeVisible();
+  await input.fill('chest');
+  const listbox = page.getByRole('listbox');
+  await expect(listbox).toBeVisible();
+  const inputBox = await input.boundingBox();
+  const listboxBox = await listbox.boundingBox();
+  expect(inputBox, 'combobox input has a box').not.toBeNull();
+  expect(listboxBox, 'combobox listbox has a box').not.toBeNull();
+  expect(Math.abs(inputBox!.x - listboxBox!.x), 'listbox starts at the same inline edge as the input').toBeLessThan(24);
+  expect(await input.evaluate((element) => getComputedStyle(element).direction)).toBe('rtl');
+});

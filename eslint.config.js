@@ -166,12 +166,58 @@ export default tseslint.config(
   {
     // Route literals are a warning, not an error: main still has many
     // `to="/..."` links awaiting migration (#300), but new ones should use
-    // the typed table.
+    // the typed table. The fully-migrated files below are excluded so their
+    // own configs can set the rule to error.
     files: ['src/**/*.{ts,tsx}'],
-    ignores: [...NOT_SHIPPED, 'src/routes/paths.ts', 'src/pages/public-routes.ts'],
+    ignores: [
+      ...NOT_SHIPPED,
+      'src/routes/paths.ts',
+      'src/pages/public-routes.ts',
+      // Files migrated to `paths.*` with the rule set to error below.
+      'src/pages/AdminDashboardPage.tsx',
+      'src/pages/AdminPaymentsConsolePage.tsx',
+      'src/pages/OrderVerifyPage.tsx',
+      'src/pages/FacilityTeamPage.tsx',
+      'src/pages/FacilityPaymentsPage.tsx',
+      'src/pages/FacilityDashboardPage.tsx',
+      'src/pages/FacilitySettingsPage.tsx',
+      'src/pages/FacilityIntegrationsPage.tsx',
+      'src/pages/FacilityInsightsPage.tsx',
+      'src/features/**/*.{ts,tsx}',
+      'src/components/**/*.{ts,tsx}',
+    ],
     plugins: { local: { rules: { 'no-route-literals': noRouteLiterals } } },
     rules: {
       'local/no-route-literals': 'warn',
+    },
+  },
+  {
+    // Facility and admin pages are fully migrated to `paths.*` (issue #465):
+    // any remaining literal there is a regression, so it's an error.
+    files: [
+      'src/pages/AdminDashboardPage.tsx',
+      'src/pages/AdminPaymentsConsolePage.tsx',
+      'src/pages/OrderVerifyPage.tsx',
+      'src/pages/FacilityTeamPage.tsx',
+      'src/pages/FacilityPaymentsPage.tsx',
+      'src/pages/FacilityDashboardPage.tsx',
+      'src/pages/FacilitySettingsPage.tsx',
+      'src/pages/FacilityIntegrationsPage.tsx',
+      'src/pages/FacilityInsightsPage.tsx',
+    ],
+    plugins: { local: { rules: { 'no-route-literals': noRouteLiterals } } },
+    rules: {
+      'local/no-route-literals': 'error',
+    },
+  },
+  {
+    // Patient, public and feature components are fully migrated to `paths.*`
+    // (issue #466): any literal route target in features or components is an
+    // error.
+    files: ['src/features/**/*.{ts,tsx}', 'src/components/**/*.{ts,tsx}'],
+    plugins: { local: { rules: { 'no-route-literals': noRouteLiterals } } },
+    rules: {
+      'local/no-route-literals': 'error',
     },
   },
   {

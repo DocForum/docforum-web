@@ -5,6 +5,25 @@ import { visualizer } from 'rollup-plugin-visualizer';
 import { buildProductionCsp } from './src/utils/csp';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+
+// Error-monitoring release (issue #521): the commit SHA this bundle was built
+// from, so an event says which deploy (or which cached old bundle) it came
+// from. `GITHUB_SHA` in CI, `git rev-parse HEAD` locally; an explicit
+// VITE_APP_RELEASE wins. Only a hex SHA is accepted — never a branch name or
+// anything that could carry author data. Unset when none is available.
+function buildRelease(): string {
+  const candidates = [process.env.VITE_APP_RELEASE, process.env.GITHUB_SHA];
+  if (!candidates.some(Boolean)) {
+    try {
+      candidates.push(execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }));
+    } catch {
+      // Not a git checkout (for example a source tarball): no release.
+    }
+  }
+  const sha = candidates.map((value) => value?.trim()).find((value) => value && /^[0-9a-f]{7,40}$/i.test(value));
+  return sha?.toLowerCase() ?? '';
+}
 
 // GitHub Pages serves this as a project site at /docforum-web/, not the
 // domain root — base must match or every asset URL 404s. Only applied for
@@ -132,6 +151,9 @@ function pagesRedirectPlugin(base: string): Plugin {
 export default defineConfig(({ command, isSsrBuild }) => {
   const isProd = command === 'build';
   const base = process.env.VITE_BASE_PATH ?? (process.env.GITHUB_PAGES ? '/docforum-web/' : '/');
+  // Vite reads VITE_* from process.env after this config has run, so this is
+  // what `import.meta.env.VITE_APP_RELEASE` becomes (issue #521).
+  process.env.VITE_APP_RELEASE = buildRelease();
   return {
     // `VITE_BASE_PATH` lets a static host serve the app from a subpath without
     // touching the main Pages build. Everything else keeps the GitHub Pages /
@@ -221,7 +243,7 @@ export default defineConfig(({ command, isSsrBuild }) => {
         },
       },
       globals: true,
-      include: ['src/**/*.{test,spec}.{ts,tsx}'],
+      include: ['src/**/*.{test,spec}.{ts,tsx}', 'scripts/**/*.test.ts'],
       setupFiles: ['./src/test/setup.ts'],
       // Coverage gate (issue #105, widened by issue #292). Measures the
       // folders that hold logic reachable from any screen: `features/`,

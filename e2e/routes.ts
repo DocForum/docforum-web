@@ -53,6 +53,7 @@ export const routes: ReadonlyArray<{
   { path: '/patient/results/lab-res-normal', role: 'patient', heading: 'Full blood count', template: '/patient/results/:resultId' },
   { path: '/patient/dependents', role: 'patient', heading: 'Dependents' },
   { path: '/patient/referrals', role: 'patient', heading: 'Referrals' },
+  { path: '/patient/referrals/ref-pat-withdrawn', role: 'patient', heading: 'Referral', template: '/patient/referrals/:referralId' },
   { path: '/patient/waitlist', role: 'patient', heading: 'Waitlist' },
   { path: '/patient/health', role: 'patient', heading: 'Health' },
   { path: '/patient/facilities', role: 'patient', heading: 'facilities' },
@@ -66,6 +67,7 @@ export const routes: ReadonlyArray<{
   { path: '/doctor/messages', role: 'doctor', heading: 'Messages' },
   { path: '/doctor/messages/mth-demo-1', role: 'doctor', heading: 'Messages', template: '/doctor/messages/:threadId', liveStream: true },
   { path: '/doctor/patient-chart/prf-patient-demo', role: 'doctor', heading: 'Patient', template: '/doctor/patient-chart/:patientProfileId' },
+  { path: '/doctor/settings', role: 'doctor', heading: 'Account settings' },
   { path: '/facility', role: 'facility', heading: 'Facility dashboard' },
   { path: '/facility/verify', role: 'facility', heading: 'Verify' },
   { path: '/facility/payments', role: 'facility', heading: 'Payout' },
@@ -86,5 +88,6 @@ export const routes: ReadonlyArray<{
   { path: '/admin/system', role: 'admin', heading: 'System' },
   { path: '/admin/flags', role: 'admin', heading: 'Feature flags' },
   { path: '/admin/catalogs', role: 'admin', heading: 'Catalogs' },
+  { path: '/admin/metrics', role: 'admin', heading: 'Success metrics' },
   { path: '/missing-route', role: 'patient', heading: 'not found' },
 ];

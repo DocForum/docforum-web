@@ -5,6 +5,7 @@ import { QueuePanel } from './QueuePanel';
 import { useAuthStore } from '../../../store/auth-store';
 import * as queueService from '../../../services/queue-service';
 import type { QueueEntry, Appointment } from '../../../types/models';
+import { TIME_ZONE_STORAGE_KEY } from '../../../i18n/time-zone';
 
 vi.mock('../../../services/queue-service');
 
@@ -150,5 +151,41 @@ describe('QueuePanel', () => {
     vi.mocked(queueService.listQueue).mockResolvedValue([]);
     render(<QueuePanel />);
     expect(await screen.findByText(/no checked-in patients yet/i)).toBeInTheDocument();
+  });
+
+  it('shows a single time when the schedule zone matches the display zone', async () => {
+    window.localStorage.setItem(TIME_ZONE_STORAGE_KEY, 'Europe/London');
+    try {
+      render(<QueuePanel scheduleTimeZone="Europe/London" />);
+      await screen.findByText('Ada Patient');
+      expect(screen.queryByText(/Your time:/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Schedule time/)).not.toBeInTheDocument();
+    } finally {
+      window.localStorage.removeItem(TIME_ZONE_STORAGE_KEY);
+    }
+  });
+
+  it('shows both times for queue and scheduled rows when the zones differ', async () => {
+    const scheduled: Appointment = {
+      id: 'appt-3',
+      doctorProfileId: 'doc-1',
+      patientProfileId: 'pat-3',
+      patientName: 'Robin Sample',
+      startsAt: '2026-01-01T08:30:00Z',
+      endsAt: '2026-01-01T09:00:00Z',
+      status: 'scheduled',
+    };
+    vi.mocked(queueService.listTodayAppointments).mockResolvedValue([...APPOINTMENTS, scheduled]);
+    window.localStorage.setItem(TIME_ZONE_STORAGE_KEY, 'America/New_York');
+    try {
+      render(<QueuePanel scheduleTimeZone="Asia/Tokyo" />);
+      await screen.findByText('Ada Patient');
+      await screen.findByText('Robin Sample');
+      // 2 checked-in queue rows + 1 scheduled row = 3 dual-zone times
+      expect(screen.getAllByText(/Your time:/)).toHaveLength(3);
+      expect(screen.getAllByText(/Schedule time \(GMT\+9\):/)).toHaveLength(3);
+    } finally {
+      window.localStorage.removeItem(TIME_ZONE_STORAGE_KEY);
+    }
   });
 });

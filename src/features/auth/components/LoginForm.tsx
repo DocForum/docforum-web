@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FormProvider } from 'react-hook-form';
+import { useIntl } from 'react-intl';
 import type { FormEvent } from 'react';
 import QRCode from 'qrcode';
 import { Button } from '../../../components/Button';
@@ -10,11 +11,18 @@ import { PasswordField } from '../../../components/PasswordField';
 import { useZodForm } from '../../../hooks/useZodForm';
 import { mapServerErrors } from '../../../utils/form';
 import { useSlowRequestHint } from '../../../hooks/useSlowRequestHint';
-import { useT } from '../../../i18n/useT';
+import { useT, type Translate } from '../../../i18n/useT';
 import { useErrorMessage } from '../../../hooks/useErrorText';
 import { useLogin } from '../hooks/useLogin';
 import { RecoveryCodeActions } from './RecoveryCodeActions';
-import { enableTwoFactor, isAuthSession, setupTwoFactor, verifyTwoFactor } from '../../../services/auth-service';
+import {
+  enableTwoFactor,
+  getTwoFactorStatus,
+  isAuthSession,
+  setupTwoFactor,
+  verifyTwoFactor,
+} from '../../../services/auth-service';
+import { RecoveryCodesWarning } from '../../account/components/TwoFactorSection';
 import { useAuthStore } from '../../../store/auth-store';
 import { z } from 'zod';
 import { Link } from 'react-router-dom';
@@ -24,12 +32,21 @@ import { DEFAULT_RETRY_AFTER_SECONDS } from '../../../services/api-client';
 import { useRetryAfterCountdown } from '../../../hooks/useRetryAfterCountdown';
 import { LockoutNotice } from './LockoutNotice';
 
-const loginSchema = z.object({
-  email: z.string().trim().min(1, 'Email is required.').email('Enter a valid email address.'),
-  password: z.string().min(1, 'Password is required.').min(8, 'Password must be at least 8 characters.'),
-});
+function createLoginSchema(t: Translate) {
+  return z.object({
+    email: z
+      .string()
+      .trim()
+      .min(1, t('auth.validation.emailRequired', 'Email is required.'))
+      .email(t('auth.validation.emailInvalid', 'Enter a valid email address.')),
+    password: z
+      .string()
+      .min(1, t('auth.validation.passwordRequired', 'Password is required.'))
+      .min(8, t('auth.validation.passwordMinLength', 'Password must be at least 8 characters.')),
+  });
+}
 
-type LoginFormData = z.infer<typeof loginSchema>;
+type LoginFormData = z.infer<ReturnType<typeof createLoginSchema>>;
 
 export interface LoginFormProps {
   onSuccess?: () => void;
@@ -39,16 +56,38 @@ type Challenge =
   | { kind: 'enrollment'; token: string };
 
 export function LoginForm({ onSuccess }: LoginFormProps) {
+  const intl = useIntl();
+  const t = useT();
+  const loginSchema = useMemo(
+    () =>
+      createLoginSchema((id, defaultMessage, values) =>
+        intl.formatMessage({ id, defaultMessage }, values),
+      ),
+    [intl],
+  );
   const form = useZodForm(loginSchema, { email: '', password: '' });
   const loginMutation = useLogin();
   const lockout = useRetryAfterCountdown();
   const isSlow = useSlowRequestHint(loginMutation.isPending);
-  const t = useT();
   const errorMessage = useErrorMessage();
   const [serverError, setServerError] = useState<string | null>(null);
   const [challenge, setChallenge] = useState<Challenge | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const prevLocaleRef = useRef(intl.locale);
   const { errors } = form.formState;
+
+  // Re-validate client-side errors when the locale switches so messages
+  // already visible on screen update immediately without clearing server errors.
+  useEffect(() => {
+    if (prevLocaleRef.current === intl.locale) return;
+    prevLocaleRef.current = intl.locale;
+    const clientErrorFields = (Object.entries(form.formState.errors) as Array<[keyof LoginFormData, { type?: string } | undefined]>)
+      .filter(([, err]) => err && err.type !== 'manual')
+      .map(([field]) => field);
+    if (clientErrorFields.length > 0) {
+      void form.trigger(clientErrorFields);
+    }
+  }, [intl.locale, form]);
 
   // Move focus to the first problem after a failed submit so keyboard and
   // screen-reader users do not have to hunt through the form.
@@ -201,6 +240,12 @@ function MfaChallenge({
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // When the verify response says a recovery code was spent, hold the session
+  // for one screen so the warning is shown once, then finish signing in.
+  const [recoverySession, setRecoverySession] = useState<{
+    session: Awaited<ReturnType<typeof verifyTwoFactor>>;
+    remaining: number | null;
+  } | null>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -208,6 +253,16 @@ function MfaChallenge({
     setPending(true);
     try {
       const session = await verifyTwoFactor(token, normalizedCode(code));
+      if (session.recoveryCodeUsed) {
+        let remaining: number | null = null;
+        try {
+          remaining = (await getTwoFactorStatus(session.accessToken)).unusedRecoveryCodes;
+        } catch {
+          // Status is a follow-up nicety; the warning still shows without it.
+        }
+        setRecoverySession({ session, remaining });
+        return;
+      }
       setSession(session.user, session.accessToken, session.csrfToken);
       onSuccess?.();
     } catch (reason) {
@@ -229,6 +284,28 @@ function MfaChallenge({
   }
 
   const t = useT();
+  if (recoverySession) {
+    return (
+      <section>
+        <h2>{t('auth.twoFactor.signInTitle', 'Two-factor sign-in')}</h2>
+        <RecoveryCodesWarning count={recoverySession.remaining} variant="sign-in" />
+        <Button
+          type="button"
+          onClick={() => {
+            setSession(
+              recoverySession.session.user,
+              recoverySession.session.accessToken,
+              recoverySession.session.csrfToken,
+            );
+            setRecoverySession(null);
+            onSuccess?.();
+          }}
+        >
+          {t('accountSecurity.recoveryUsed.continue', 'Continue')}
+        </Button>
+      </section>
+    );
+  }
   return (
     <form onSubmit={submit} noValidate>
       <h2>{t('auth.twoFactor.signInTitle', 'Two-factor sign-in')}</h2>

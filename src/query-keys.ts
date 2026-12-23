@@ -13,7 +13,7 @@
 //   never surface another profile's cached data.
 // - No key may embed a token, expiry, or any other request-scoped value.
 
-import type { HealthSectionKey } from './types/models';
+import type { FollowUpStatus, HealthSectionKey } from './types/models';
 
 /** Query freshness policy (#309). A stale query may refetch on mount; an
  * invalidated query refetches regardless of these times. Sign-out clears the
@@ -29,6 +29,9 @@ export const orderKeys = {
   all: ['orders'] as const,
   mine: () => ['orders', 'mine'] as const,
   detail: (orderId: string) => ['orders', 'detail', orderId] as const,
+  /** Per-order fulfilment records listing each facility segment (#485). */
+  fulfillments: (orderId: string, orderType: string) =>
+    ['orders', 'fulfillments', orderId, orderType] as const,
 };
 
 /**
@@ -78,7 +81,9 @@ export const overviewKeys = {
 
 export const followUpKeys = {
   all: ['follow-ups'] as const,
-  mine: () => ['follow-ups', 'mine'] as const,
+  /** One cache entry per status tab (and acting profile, issue #486/#295). */
+  mine: (status?: FollowUpStatus, patientProfileId?: string | null) =>
+    ['follow-ups', 'mine', status ?? 'all', patientProfileId ?? 'all'] as const,
   slots: (followUpId: string, doctorProfileId: string) =>
     ['follow-ups', followUpId, 'slots', doctorProfileId] as const,
 };
@@ -96,7 +101,8 @@ export const doctorKeys = {
   directory: () => ['doctors', 'directory'] as const,
   profile: (doctorProfileId: string) => ['doctors', 'profile', doctorProfileId] as const,
   slotsRoot: ['doctors', 'slots'] as const,
-  slots: (doctorProfileId: string) => ['doctors', 'slots', doctorProfileId] as const,
+  slots: (doctorProfileId: string, from?: string, to?: string) =>
+    ['doctors', 'slots', doctorProfileId, from ?? null, to ?? null] as const,
   specialties: () => ['specialties'] as const,
 };
 
@@ -219,6 +225,8 @@ export const catalogKeys = {
   page: (catalog: string, search: string, page: number, pageSize: number) =>
     ['admin', 'catalogs', catalog, search, page, pageSize] as const,
   usage: (catalog: string, id: string) => ['admin', 'catalogs', catalog, id, 'usage'] as const,
+  /** Unpaged real lists (specialties, symptoms) from issue #483. */
+  collection: (catalog: string) => ['admin', 'catalogs', catalog, 'collection'] as const,
   mappings: (symptomId: string) => ['admin', 'catalogs', 'symptoms', symptomId, 'specialties'] as const,
 };
 

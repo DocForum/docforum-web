@@ -79,12 +79,10 @@ const NEW_SLOT: AvailabilitySlot = { ...makeSlot('slot-new', isoInDays(8, 14)), 
 const NOW = new Date('2026-10-16T12:00:00Z');
 
 const QUEUE: AppointmentQueue = {
-  appointmentId: 'apt-1',
-  phase: 'waiting',
-  peopleAhead: 2,
+  position: 2,
   estimatedWaitMinutes: 9,
-  checkInOpensAt: null,
   checkedInAt: '2026-10-16T11:40:00Z',
+  startedAt: null,
 };
 
 function appointment(overrides: Partial<PatientAppointment> = {}): PatientAppointment {
@@ -139,6 +137,8 @@ describe('AppointmentDetailPage', () => {
     vi.mocked(appointmentsService.getDoctorProfile).mockReset();
     vi.mocked(appointmentsService.getOpenSlots).mockReset();
     vi.mocked(appointmentsService.rescheduleAppointment).mockReset();
+    vi.mocked(appointmentsService.getCancellationPolicy).mockReset();
+    vi.mocked(appointmentsService.cancelAppointment).mockReset();
     queueHook.mockReset();
     queueHook.mockReturnValue({
       data: QUEUE,
@@ -266,6 +266,58 @@ describe('AppointmentDetailPage', () => {
     expect(queryClient.getQueryData(appointmentsKeys.detail('appt-1'))).toHaveProperty('id', 'appt-1');
   });
 
+  it('returns focus to the Reschedule trigger after the inline panel closes', async () => {
+    vi.mocked(appointmentsService.listMyAppointments).mockResolvedValue([APPOINTMENT]);
+    vi.mocked(appointmentsService.getDoctorProfile).mockResolvedValue(DOCTOR);
+    vi.mocked(appointmentsService.getOpenSlots).mockResolvedValue([NEW_SLOT]);
+    vi.mocked(appointmentsService.rescheduleAppointment).mockResolvedValue(
+      makeAppointment({ ...NEW_SLOT, status: 'booked' }),
+    );
+
+    renderPage();
+
+    const user = userEvent.setup();
+    const trigger = await screen.findByRole('button', { name: 'Reschedule' });
+    await user.click(trigger);
+    await user.click(await screen.findByRole('button', { name: formatSlotDateTime(NEW_SLOT) }));
+    await user.click(screen.getByRole('button', { name: 'Review change' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm reschedule' }));
+    await screen.findByText(`Your appointment is now ${formatSlotDateTime(NEW_SLOT)}.`);
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reschedule' })).toHaveFocus());
+  });
+
+  it('returns focus to the status pill after a cancelled appointment closes the dialog', async () => {
+    vi.mocked(appointmentsService.listMyAppointments)
+      .mockResolvedValueOnce([APPOINTMENT])
+      .mockResolvedValue([{ ...APPOINTMENT, status: 'cancelled' }]);
+    vi.mocked(appointmentsService.getDoctorProfile).mockResolvedValue(DOCTOR);
+    vi.mocked(appointmentsService.getCancellationPolicy).mockResolvedValue({
+      lateCancellationCutoffMinutes: 120,
+      releaseSlotBeforeCutoff: true,
+      releaseSlotAfterCutoff: true,
+      recordLateCancellation: true,
+      referralHandling: 'returns_to_referral_queue',
+    });
+    vi.mocked(appointmentsService.cancelAppointment).mockResolvedValue({
+      ...APPOINTMENT,
+      status: 'cancelled',
+    });
+
+    renderPage();
+
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Cancel appointment' }));
+    await screen.findByTestId('policy-outcome');
+    await user.click(screen.getByRole('radio', { name: /something else came up/i }));
+    await user.click(screen.getByRole('button', { name: /yes, cancel/i }));
+    await screen.findByRole('heading', { name: 'Appointment cancelled' });
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+
+    await waitFor(() => expect(screen.getByText('Cancelled')).toHaveFocus());
+  });
+
   it('shows a loading skeleton while the appointment is loading', () => {
     vi.mocked(appointmentsService.listMyAppointments).mockReturnValue(new Promise(() => {}));
     renderPage();
@@ -376,7 +428,7 @@ describe('AppointmentDetailPage', () => {
 
       renderAt('/patient/appointments/apt-1');
 
-      expect(await screen.findByText(/2 people ahead of you/i)).toBeInTheDocument();
+      expect(await screen.findByText(/about 2 ahead of you/i)).toBeInTheDocument();
       expect(screen.getByText(/about 9 min \(estimate\)/i)).toBeInTheDocument();
     });
 
@@ -390,7 +442,7 @@ describe('AppointmentDetailPage', () => {
 
         renderAt('/patient/appointments/apt-1');
 
-        expect(await screen.findByText(/2 people ahead of you/i)).toBeInTheDocument();
+        expect(await screen.findByText(/about 2 ahead of you/i)).toBeInTheDocument();
         expect(screen.queryByText(/nothing to check in to/i)).not.toBeInTheDocument();
       },
     );

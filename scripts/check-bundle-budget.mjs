@@ -9,9 +9,10 @@
 // statically imports or modulepreloads — what every visitor downloads
 // before any route chunk. Budgets live in performance-budget.json.
 //
-//   node scripts/check-bundle-budget.mjs           # check
-//   node scripts/check-bundle-budget.mjs --report  # also print every chunk
-import { readFileSync, readdirSync, existsSync, appendFileSync } from 'node:fs';
+//   node scripts/check-bundle-budget.mjs                       # check
+//   node scripts/check-bundle-budget.mjs --report              # also print every chunk
+//   node scripts/check-bundle-budget.mjs --json <file>         # also write summary bytes
+import { readFileSync, readdirSync, existsSync, appendFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +20,17 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dist = join(root, 'dist');
 const budgets = JSON.parse(readFileSync(join(root, 'performance-budget.json'), 'utf8')).bundle;
-const report = process.argv.includes('--report');
+const args = process.argv.slice(2);
+const report = args.includes('--report');
+const jsonFlagIndex = args.indexOf('--json');
+let jsonPath = null;
+if (jsonFlagIndex !== -1) {
+  jsonPath = args[jsonFlagIndex + 1];
+  if (!jsonPath || jsonPath.startsWith('--')) {
+    console.error('✗ --json requires a file path.');
+    process.exit(1);
+  }
+}
 
 if (!existsSync(join(dist, 'index.html'))) {
   console.error('✗ dist/index.html not found — run a build first.');
@@ -52,22 +63,39 @@ const allChunks = readdirSync(join(dist, 'assets')).filter((file) => file.endsWi
 const sizes = new Map(allChunks.map((file) => [`assets/${file}`, gz(`assets/${file}`)]));
 const firstLoadBytes = [...firstLoad].reduce((sum, file) => sum + (sizes.get(file) ?? 0), 0);
 const lazy = [...sizes].filter(([file]) => !firstLoad.has(file)).sort((a, b) => b[1] - a[1]);
+const lazyLimit = (file) => Object.entries(budgets.lazyChunkOverrides ?? {})
+  .find(([name]) => file.includes(name))?.[1] ?? budgets.maxLazyChunkGzipKb;
+const largestLazyChunkGzipBytes = lazy[0]?.[1] ?? 0;
+
+// Write the summary even when a budget fails, so PR comments can still show
+// how far over a change is (issue #475).
+if (jsonPath) {
+  writeFileSync(
+    jsonPath,
+    `${JSON.stringify(
+      { firstLoadGzipBytes: firstLoadBytes, largestLazyChunkGzipBytes },
+      null,
+      2,
+    )}\n`,
+  );
+}
 
 const failures = [];
 if (firstLoadBytes > budgets.firstLoadJsGzipKb * 1024) {
   failures.push(`first-load JS ${kb(firstLoadBytes)} gzip exceeds budget ${budgets.firstLoadJsGzipKb} kB`);
 }
 for (const [file, bytes] of lazy) {
-  if (bytes > budgets.maxLazyChunkGzipKb * 1024) {
-    failures.push(`${file} ${kb(bytes)} gzip exceeds lazy-chunk budget ${budgets.maxLazyChunkGzipKb} kB`);
+  const limit = lazyLimit(file);
+  if (bytes > limit * 1024) {
+    failures.push(`${file} ${kb(bytes)} gzip exceeds lazy-chunk budget ${limit} kB`);
   }
 }
 
 const lines = [
   `First-load JS: ${kb(firstLoadBytes)} gzip (budget ${budgets.firstLoadJsGzipKb} kB) across ${firstLoad.size} file(s)`,
   ...[...firstLoad].map((file) => `  ${file.padEnd(48)} ${kb(sizes.get(file) ?? 0)}`),
-  `Lazy chunks: ${lazy.length}; largest ${lazy[0] ? `${lazy[0][0]} ${kb(lazy[0][1])}` : 'none'} (budget ${budgets.maxLazyChunkGzipKb} kB each)`,
-  ...(report ? lazy.map(([file, bytes]) => `  ${file.padEnd(48)} ${kb(bytes)}`) : lazy.slice(0, 8).map(([file, bytes]) => `  ${file.padEnd(48)} ${kb(bytes)}`)),
+  `Lazy chunks: ${lazy.length}; largest ${lazy[0] ? `${lazy[0][0]} ${kb(lazy[0][1])}` : 'none'} (base budget ${budgets.maxLazyChunkGzipKb} kB; named overrides applied)`,
+  ...(report ? lazy.map(([file, bytes]) => `  ${file.padEnd(48)} ${kb(bytes)} (budget ${lazyLimit(file)} kB)`) : lazy.slice(0, 8).map(([file, bytes]) => `  ${file.padEnd(48)} ${kb(bytes)} (budget ${lazyLimit(file)} kB)`)),
 ];
 console.log(lines.join('\n'));
 

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { useAppointmentQueue } from './useAppointmentQueue';
 import * as appointmentsService from '../../../services/appointments-service';
@@ -12,12 +12,10 @@ vi.mock('../../../services/appointments-service');
 const POLL_MS = 20;
 
 const QUEUE: AppointmentQueue = {
-  appointmentId: 'apt-1',
-  phase: 'waiting',
-  peopleAhead: 4,
+  position: 4,
   estimatedWaitMinutes: 18,
-  checkInOpensAt: null,
   checkedInAt: '2026-10-16T09:30:00Z',
+  startedAt: null,
 };
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -41,6 +39,21 @@ describe('useAppointmentQueue', () => {
     await waitFor(() => expect(vi.mocked(appointmentsService.getAppointmentQueue).mock.calls.length).toBeGreaterThan(2));
   });
 
+  it('stops polling once startedAt is set', async () => {
+    const read = vi.mocked(appointmentsService.getAppointmentQueue).mockResolvedValue({
+      ...QUEUE,
+      startedAt: '2026-10-16T10:00:00Z',
+    });
+
+    renderHook(() => useAppointmentQueue('apt-1', true, POLL_MS), { wrapper });
+
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, POLL_MS * 6));
+    });
+    expect(read.mock.calls.length).toBe(1);
+  });
+
   // The review criterion for #32: leaving the page must stop live updates.
   it('stops polling as soon as the queue is no longer mounted', async () => {
     const read = vi.mocked(appointmentsService.getAppointmentQueue).mockResolvedValue(QUEUE);
@@ -55,14 +68,40 @@ describe('useAppointmentQueue', () => {
     expect(read.mock.calls.length).toBe(callsAfterUnmount);
   });
 
+  it('pauses interval refetches while offline and refetches once on reconnect', async () => {
+    vi.useFakeTimers();
+    onlineManager.setOnline(true);
+    const read = vi.mocked(appointmentsService.getAppointmentQueue).mockResolvedValue(QUEUE);
+    try {
+      renderHook(() => useAppointmentQueue('apt-1', true, POLL_MS), { wrapper });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(read).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        onlineManager.setOnline(false);
+        await vi.advanceTimersByTimeAsync(POLL_MS * 5);
+      });
+      expect(read).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        onlineManager.setOnline(true);
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(read).toHaveBeenCalledTimes(2);
+    } finally {
+      onlineManager.setOnline(true);
+      vi.useRealTimers();
+    }
+  });
+
   it('never polls for a visit that is not happening today', async () => {
     const read = vi.mocked(appointmentsService.getAppointmentQueue).mockResolvedValue(QUEUE);
 
     renderHook(() => useAppointmentQueue('apt-1', false, POLL_MS), { wrapper });
 
     await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
-    // act() around the wait: the fetch's final state update lands while the
-    // hook is still mounted, and React must see it inside an act scope.
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, POLL_MS * 6));
     });
@@ -77,8 +116,6 @@ describe('useAppointmentQueue', () => {
 
     await new Promise((resolve) => setTimeout(resolve, POLL_MS * 3));
     expect(read).not.toHaveBeenCalled();
-    // A disabled query is idle, not "loading" — the page must be able to tell
-    // the two apart instead of spinning forever.
     expect(result.current.isFetching).toBe(false);
   });
 });

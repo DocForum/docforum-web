@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
-import { render, screen, waitFor } from '../../../test/render';
+import { render, renderWithProviders, screen, waitFor } from '../../../test/render';
 import { LoginForm } from './LoginForm';
 import { useAuthStore } from '../../../store/auth-store';
 import { ApiError, RateLimitError } from '../../../services/api-client';
@@ -17,6 +17,7 @@ describe('LoginForm', () => {
     useAuthStore.setState({ accessToken: null, user: null });
     vi.mocked(authService.login).mockReset();
     vi.mocked(authService.verifyTwoFactor).mockReset();
+    vi.mocked(authService.getTwoFactorStatus).mockReset();
     vi.mocked(authService.setupTwoFactor).mockReset();
     vi.mocked(authService.enableTwoFactor).mockReset();
     vi.mocked(authService.isAuthSession).mockImplementation(
@@ -144,6 +145,50 @@ describe('LoginForm', () => {
     expect(sessionStorage.getItem('memory-only-mfa-token')).toBeNull();
   });
 
+  it('warns once after signing in with a recovery code', async () => {
+    vi.mocked(authService.login).mockResolvedValue({
+      mfaRequired: true,
+      mfaToken: 'recovery-half-token',
+    });
+    vi.mocked(authService.verifyTwoFactor).mockResolvedValue({
+      user: {
+        id: 'u-3',
+        email: 'a@b.com',
+        role: 'patient',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+      accessToken: 'session-token',
+      recoveryCodeUsed: true,
+    });
+    vi.mocked(authService.getTwoFactorStatus).mockResolvedValue({
+      enabled: true,
+      unusedRecoveryCodes: 1,
+    });
+    const onSuccess = vi.fn();
+    const user = userEvent.setup();
+    render(<LoginForm onSuccess={onSuccess} />);
+
+    await user.type(screen.getByLabelText(/email/i), 'a@b.com');
+    await user.type(screen.getByLabelText(/password/i), 'password123');
+    await user.click(screen.getByRole('button', { name: /log in/i }));
+    await user.type(await screen.findByLabelText(/authenticator or recovery code/i), 'AAAAA-11111');
+    await user.click(screen.getByRole('button', { name: /verify and sign in/i }));
+
+    const warning = await screen.findByTestId('recovery-codes-warning');
+    expect(warning).toHaveTextContent('You signed in with a recovery code');
+    expect(warning).toHaveTextContent(/1 recovery code remains unused/);
+    expect(warning).toHaveTextContent(/turn two-factor authentication off and on again/i);
+    expect(authService.getTwoFactorStatus).toHaveBeenCalledWith('session-token');
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().accessToken).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
+    expect(useAuthStore.getState().accessToken).toBe('session-token');
+  });
+
   it('returns to password sign-in when the MFA half-token expires', async () => {
     vi.mocked(authService.login).mockResolvedValue({
       mfaRequired: true,
@@ -225,5 +270,22 @@ describe('LoginForm', () => {
     expect(await screen.findByText(/two-factor authentication is enabled/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/password/i)).toBeInTheDocument();
     expect(useAuthStore.getState().accessToken).toBeNull();
+  });
+
+  it('shows Spanish validation errors for empty and invalid fields', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<LoginForm />, { route: '/login', locale: 'es' });
+
+    await user.click(screen.getByRole('button', { name: /log in/i }));
+
+    expect(await screen.findByText('El correo electrónico es obligatorio.')).toBeInTheDocument();
+    expect(screen.getByText('La contraseña es obligatoria.')).toBeInTheDocument();
+    expect(authService.login).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText(/email/i), 'invalid-email');
+    await user.type(screen.getByLabelText(/password/i), 'short');
+
+    expect(await screen.findByText('Introduce una dirección de correo electrónico válida.')).toBeInTheDocument();
+    expect(screen.getByText('La contraseña debe tener al menos 8 caracteres.')).toBeInTheDocument();
   });
 });

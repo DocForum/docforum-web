@@ -93,11 +93,18 @@
 
   --color-success: #1f4d3a;
   --color-success-surface: #e7eee9;
+  --color-success-border: #b8dfcb;
   --color-warning: #8a5a1f;
   --color-warning-surface: #f3e9d8;
+  --color-warning-border: #ebd08c;
   --color-danger: #9b3b2b;
   --color-danger-surface: #f7e8e3;
+  --color-danger-border: #f2b8b5;
   --color-danger-contrast: #ffffff;
+  --color-info: #1a4f9c;
+  --color-info-surface: #eaf2fd;
+  --color-info-border: #b7cff2;
+  --color-overlay: rgba(28, 24, 21, 0.45);
 
   --color-focus-ring: #1f4d3a;
 
@@ -135,13 +142,20 @@
   --color-accent-2-contrast: #241a08;
   --color-accent-2-subtle: #2e2517;
 
-  --color-success: #4a9b76;
+  --color-success: #5fae8a;
   --color-success-surface: #1c2e26;
+  --color-success-border: #2f5f49;
   --color-warning: #d4a24e;
   --color-warning-surface: #2e2517;
+  --color-warning-border: #5c4a26;
   --color-danger: #e08469;
   --color-danger-surface: #2e1c15;
+  --color-danger-border: #6b3a2c;
   --color-danger-contrast: #241a08;
+  --color-info: #7fb2f0;
+  --color-info-surface: #152238;
+  --color-info-border: #3b5a85;
+  --color-overlay: rgba(0, 0, 0, 0.6);
 
   --color-focus-ring: #4a9b76;
 
@@ -177,13 +191,20 @@
     --color-accent-2-contrast: #241a08;
     --color-accent-2-subtle: #2e2517;
 
-    --color-success: #4a9b76;
+    --color-success: #5fae8a;
     --color-success-surface: #1c2e26;
+    --color-success-border: #2f5f49;
     --color-warning: #d4a24e;
     --color-warning-surface: #2e2517;
+    --color-warning-border: #5c4a26;
     --color-danger: #e08469;
     --color-danger-surface: #2e1c15;
+    --color-danger-border: #6b3a2c;
     --color-danger-contrast: #241a08;
+    --color-info: #7fb2f0;
+    --color-info-surface: #152238;
+    --color-info-border: #3b5a85;
+    --color-overlay: rgba(0, 0, 0, 0.6);
 
     --color-focus-ring: #4a9b76;
 
@@ -225,11 +246,18 @@
 
   --color-success: #00ff9d;
   --color-success-surface: #003522;
+  --color-success-border: #00ff9d;
   --color-warning: #ffd700;
   --color-warning-surface: #2b2400;
+  --color-warning-border: #ffd700;
   --color-danger: #ff8a7a;
   --color-danger-surface: #3d0500;
+  --color-danger-border: #ff8a7a;
   --color-danger-contrast: #000000;
+  --color-info: #80d4ff;
+  --color-info-surface: #00223a;
+  --color-info-border: #80d4ff;
+  --color-overlay: rgba(0, 0, 0, 0.75);
 
   --color-focus-ring: #ffff00;
 

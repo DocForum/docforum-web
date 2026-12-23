@@ -1,9 +1,7 @@
 // Appointments calls to docforum-core.
 //
-// `GET /appointments/mine` is REAL (its appointments/routes +
-// appointments/repositories, which include the availability slot). The two
-// check-in/queue calls are an assumed contract against docforum-core#129,
-// which has not landed — see ARCHITECTURE_ESSENTIALS.md "Known assumptions".
+// `GET /appointments/mine`, `GET /appointments/:id/queue`, and
+// `POST /appointments/:id/check-in` are REAL endpoints served by docforum-core.
 //
 // Nothing here needs the patient's own `patientProfileId`: core scopes
 // `/appointments/mine` from the session, which is why the patient-facing
@@ -60,20 +58,32 @@ export function bookAppointment(
   });
 }
 
-/** assumed (core#129) */
+/** REAL: `GET /appointments/:id/queue` — returns `{ position, estimatedWaitMinutes, checkedInAt, startedAt }`. */
 export function getAppointmentQueue(appointmentId: string, accessToken: string, signal?: AbortSignal): Promise<AppointmentQueue> {
   return apiFetch<AppointmentQueue>(`/appointments/${appointmentId}/queue`, { accessToken, signal });
 }
 
-/** assumed (core#129) */
+/** REAL: `POST /appointments/:id/check-in` — allowed within the check-in
+ * window either side of the slot start; answers `409` outside it or when
+ * already checked in. */
 export function checkIn(appointmentId: string, accessToken: string): Promise<AppointmentQueue> {
   return apiFetch<AppointmentQueue>(`/appointments/${appointmentId}/check-in`, { method: 'POST', accessToken });
 }
 
 /** The same doctor's open, future slots, ascending. Public by design — the
  * backend deliberately requires no auth for availability. */
-export function getOpenSlots(doctorProfileId: string, signal?: AbortSignal): Promise<AvailabilitySlot[]> {
-  return apiFetch<AvailabilitySlot[]>(`/availability/doctors/${doctorProfileId}/slots`, { signal });
+export function getOpenSlots(
+  doctorProfileId: string,
+  range?: { from: string; to: string },
+  signal?: AbortSignal,
+): Promise<AvailabilitySlot[]> {
+  const query = new URLSearchParams();
+  if (range) {
+    query.set('from', range.from);
+    query.set('to', range.to);
+  }
+  const suffix = query.size > 0 ? `?${query.toString()}` : '';
+  return apiFetch<AvailabilitySlot[]>(`/availability/doctors/${doctorProfileId}/slots${suffix}`, { signal });
 }
 
 /** ASSUMED: docforum-core has no public clinician read yet (its #23), so
@@ -117,6 +127,8 @@ export function getCancellationPolicy(
 }
 
 /** ASSUMED (docforum-core#56). Cancels the patient's own appointment.
+ * Real but different at docforum-core@584634c (issue #525): core serves
+ * `PATCH /appointments/:appointmentId/cancel`; tracked by #499.
  *   200/201 → the cancelled appointment, including what the backend decided
  *   409     → the appointment changed since it was loaded (`expectedUpdatedAt`)
  *   422     → the backend rejected the cancellation under its policy */

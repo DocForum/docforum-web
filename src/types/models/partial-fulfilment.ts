@@ -73,3 +73,26 @@ export interface OrderFulfillmentProgress {
   dispensedItems: number;
   status: OrderFulfillmentProgressStatus;
 }
+
+/** One item inside a patient-facing fulfilment record (issue #485). The
+ * display name is resolved from the order's own items; `name` is a fallback. */
+export interface OrderFulfillmentRecordItem {
+  orderItemId?: string | null;
+  name?: string | null;
+  status: OrderItemFulfillmentStatus;
+}
+
+/** One facility's part of an order, from
+ * `GET /pharmacy-orders/orders/:orderId/fulfillments?orderType=` (issue #485).
+ * ASSUMED field names beyond `records` — see docs.d/485-order-fulfilments.md. */
+export interface OrderFulfillmentRecord {
+  id: string;
+  facilityId: string;
+  facilityName: string;
+  routedAt: string;
+  items: OrderFulfillmentRecordItem[];
+}
+
+export interface OrderFulfillmentRecords {
+  records: OrderFulfillmentRecord[];
+}

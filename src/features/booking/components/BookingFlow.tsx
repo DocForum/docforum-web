@@ -16,6 +16,7 @@ import type {
   IntakeSeverity,
   SymptomInput,
 } from '../../../types/models';
+import { paths } from '../../../routes/paths';
 import styles from './BookingFlow.module.css';
 
 interface Props {
@@ -129,10 +130,10 @@ export function BookingFlow({ slot, doctorId, doctorName }: Props) {
           day of the visit.
         </p>
         <div className={styles.actions}>
-          <Link className={styles.primaryLink} to="/patient/appointments">
+          <Link className={styles.primaryLink} to={paths.patient.appointments}>
             View my appointments
           </Link>
-          <Link to="/patient">Back to your care summary</Link>
+          <Link to={paths.patient.root}>Back to your care summary</Link>
         </div>
       </div>
     );
@@ -261,7 +262,7 @@ export function BookingFlow({ slot, doctorId, doctorName }: Props) {
             <Button type="submit" loading={createIntake.isPending}>
               Continue to confirmation
             </Button>
-            <Link to={`/doctors/${doctorId}`}>Choose another time</Link>
+            <Link to={paths.doctor.profile(doctorId)}>Choose another time</Link>
           </div>
         </form>
       ) : (
@@ -287,7 +288,7 @@ export function BookingFlow({ slot, doctorId, doctorName }: Props) {
                 Someone else booked this slot while you were finishing your intake. Your intake is saved, but the
                 appointment was not confirmed — choose another time to finish booking.
               </p>
-              <Link className={styles.primaryLink} to={`/doctors/${doctorId}`}>
+              <Link className={styles.primaryLink} to={paths.doctor.profile(doctorId)}>
                 Choose another time
               </Link>
             </div>

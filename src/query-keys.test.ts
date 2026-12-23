@@ -5,6 +5,7 @@ import {
   calendarKeys,
   careThreadKeys,
   dependentKeys,
+  doctorKeys,
   facilityKeys,
   facilitySearchKeys,
   flagKeys,
@@ -79,6 +80,11 @@ describe('query key factories', () => {
     for (const [key, root] of roots) {
       expect(hasPrefix(key, root), `${JSON.stringify(key)} under ${JSON.stringify(root)}`).toBe(true);
     }
+  });
+
+  it('keeps each doctor availability window in its own cache entry', () => {
+    expect(doctorKeys.slots('doc-1', '2026-11-16T00:00:00.000Z', '2026-11-23T00:00:00.000Z'))
+      .not.toEqual(doctorKeys.slots('doc-1', '2026-11-23T00:00:00.000Z', '2026-11-30T00:00:00.000Z'));
   });
 
   it('scopes profile-scoped lists by profile so a switch can never hit another profile’s cache', () => {

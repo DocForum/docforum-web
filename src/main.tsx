@@ -1,7 +1,6 @@
-import { StrictMode } from 'react';
+import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
-import { init } from '@sentry/react';
-import { phiScrubber, phiBeforeBreadcrumb } from './utils/phi-scrubber';
+import { loadErrorMonitoring } from './observability/load';
 // Data router (issue #112): browser history by default, hash history when
 // VITE_USE_HASH_ROUTER=true (the GitHub Pages build) — see src/router.ts.
 import { RouterProvider } from 'react-router-dom';
@@ -41,6 +40,18 @@ const mocksEnabled = import.meta.env.DEV
   ? import.meta.env.VITE_ENABLE_MOCKS === 'true'
   : import.meta.env.VITE_PREVIEW_MOCKS === 'true';
 
+// React Query Devtools (issue #476): loaded through a dynamic import only in a
+// Vite dev build (`npm run dev` and `npm run dev:mock`). Production and PR
+// preview builds are production builds, so import.meta.env.DEV is statically
+// false there, this expression is dead code and the devtools chunk is never
+// emitted — CI enforces that with `check:dist` and `check:preview`. Query data
+// can contain fake personal data in mock mode; devtools must never ship.
+const QueryDevtools = import.meta.env.DEV
+  ? lazy(() =>
+      import('./devtools/QueryDevtools').then((mod) => ({ default: mod.QueryDevtools })),
+    )
+  : null;
+
 // Boot is async (but not a top-level await): a preview/production build
 // targets browsers without top-level await support, so the dynamic import
 // lives inside an async function. The first render still waits for the mock
@@ -70,16 +81,14 @@ async function boot(): Promise<void> {
   // The Pages preview ships without one, so monitoring is off by default.
   // Session replay is deliberately never integrated. All events pass through
   // phiScrubber before leaving the browser — see src/utils/phi-scrubber.ts.
-  const sentryDsn = import.meta.env.VITE_SENTRY_DSN;
-  if (sentryDsn) {
-    init({
-      dsn: sentryDsn,
-      beforeSend: phiScrubber,
-      beforeBreadcrumb: phiBeforeBreadcrumb,
-      // Error monitoring only — no performance tracing.
-      tracesSampleRate: 0,
-    });
-  }
+  // Every event carries the build's commit SHA as `release` and the deploy
+  // environment (issue #521); see src/utils/monitoring.ts.
+  // CSP violations are recorded too (issue #526): the CSP is a <meta> tag,
+  // which cannot report them itself, so a blocked origin would otherwise fail
+  // silently. Only the directive, disposition and blocked scheme+host are sent.
+  // The SDK is its own chunk, fetched only when a DSN is set (issue #468), and
+  // not awaited: errors thrown before it arrives are not captured.
+  void loadErrorMonitoring(import.meta.env);
 
   // Silent re-auth on reload (issue #9). Deliberately NOT awaited before
   // render: a cold-started Render instance can take ~40s, and the route
@@ -117,6 +126,11 @@ async function boot(): Promise<void> {
   createRoot(rootElement).render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>
+        {QueryDevtools ? (
+          <Suspense fallback={null}>
+            <QueryDevtools />
+          </Suspense>
+        ) : null}
         <SessionSyncBridge />
         <TimeZoneProvider>
           <RouterProvider router={router} />

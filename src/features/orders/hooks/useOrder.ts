@@ -3,7 +3,7 @@ import * as ordersService from '../../../services/orders-service';
 import { orderKeys } from '../../../query-keys';
 import { useAuthStore } from '../../../store/auth-store';
 import { invalidateFor } from '../../../invalidations';
-import type { ConfirmReceiptInput, ReportProblemInput } from '../../../types/models';
+import type { ConfirmReceiptInput, Order, ReportProblemInput } from '../../../types/models';
 
 /** Fetches a single order by id. Disabled when accessToken or id is absent. */
 export function useOrder(id: string | null) {
@@ -13,6 +13,23 @@ export function useOrder(id: string | null) {
     queryKey: orderKeys.detail(id ?? ''),
     queryFn: () => ordersService.getOrder(id!, accessToken!),
     enabled: Boolean(accessToken && id),
+  });
+}
+
+/** Every facility segment of an order (#485). Disabled for dependents because
+ * the real endpoint is session-owned and has no acting-profile parameter yet. */
+export function useOrderFulfillments(
+  orderId: string,
+  orderType: Order['type'],
+  enabled: boolean,
+) {
+  const accessToken = useAuthStore((state) => state.accessToken);
+
+  return useQuery({
+    queryKey: orderKeys.fulfillments(orderId, orderType),
+    queryFn: ({ signal }) =>
+      ordersService.listOrderFulfillments(orderId, orderType, accessToken!, signal),
+    enabled: Boolean(enabled && accessToken && orderId),
   });
 }
 
