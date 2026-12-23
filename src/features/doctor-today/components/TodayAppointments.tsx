@@ -3,32 +3,14 @@ import { EmptyState } from '../../../components/states/EmptyState';
 import { InlineError } from '../../../components/states/InlineError';
 import { queryErrorMessage } from '../../../components/states/QueryState';
 import { Skeleton } from '../../../components/states/Skeleton';
-import { useT, type Translate } from '../../../i18n/useT';
+import { useT } from '../../../i18n/useT';
 import { ApiError } from '../../../services/api-client';
 import type { Appointment, IntakeForm } from '../../../types/models';
 import { useAppointmentIntake, useTodayAppointments } from '../hooks/useDoctorToday';
+import { statusLabel } from '../status';
 import styles from './TodayAppointments.module.css';
 import { formatInstant } from '../../../i18n/format';
 import { DualZoneTime } from '../../../i18n/components/ZonedTime';
-
-/** The queue has its own no-show wording ("No show"), deliberately different
- * from referrals ("Did not attend") and availability ("marked as a no-show"). */
-function statusLabel(status: Appointment['status'], t: Translate): string {
-  switch (status) {
-    case 'scheduled':
-      return t('doctorToday.status.scheduled', 'Scheduled');
-    case 'checked_in':
-      return t('doctorToday.status.checked_in', 'Checked in');
-    case 'in_progress':
-      return t('doctorToday.status.in_progress', 'In progress');
-    case 'completed':
-      return t('doctorToday.status.completed', 'Completed');
-    case 'cancelled':
-      return t('doctorToday.status.cancelled', 'Cancelled');
-    case 'no_show':
-      return t('doctorToday.status.no_show', 'No show');
-  }
-}
 
 function IntakeSummary({ intake }: { intake: IntakeForm }) {
   const t = useT();

@@ -62,6 +62,7 @@ export const routes: ReadonlyArray<{
   { path: '/patient/care', role: 'patient', heading: 'Care' },
   { path: '/doctor', role: 'doctor', heading: 'Doctor dashboard' },
   { path: '/doctor/insights', role: 'doctor', heading: 'insights' },
+  { path: '/doctor/consultations', role: 'doctor', heading: 'Past consultations' },
   { path: '/doctor/verification', role: 'doctor', heading: 'Doctor verification application' },
   { path: '/doctor/consultation/apt-demo-2', role: 'doctor', heading: 'Consultation', template: '/doctor/consultation/:appointmentId' },
   { path: '/doctor/messages', role: 'doctor', heading: 'Messages' },

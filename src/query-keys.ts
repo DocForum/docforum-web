@@ -43,6 +43,10 @@ export const orderKeys = {
 export const appointmentKeys = {
   all: ['appointments'] as const,
   today: () => ['appointments', 'today'] as const,
+  /** Every range of the doctor's own schedule (#418). */
+  doctorAll: () => ['appointments', 'doctor'] as const,
+  /** `GET /appointments/doctor` for `from`–`to`, days in the doctor's zone. */
+  doctorRange: (from: string, to: string) => ['appointments', 'doctor', from, to] as const,
   /** The patient's own list: real `GET /appointments/mine`, scoped by the
    *  server from the session — deliberately not profile-scoped here, because
    *  this frontend has no patientProfileId to scope by (documented gap in
@@ -298,6 +302,9 @@ export const patientChartKeys = {
 export const consultationKeys = {
   all: ['consultation'] as const,
   note: (appointmentId: string) => ['consultation', 'note', appointmentId] as const,
+  /** Every page of the doctor's past consultations (#419). */
+  mineAll: () => ['consultation', 'mine'] as const,
+  mine: (cursor: string | null) => ['consultation', 'mine', cursor] as const,
 };
 
 export const insightKeys = {

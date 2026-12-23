@@ -1,5 +1,6 @@
 import { useCallback, useMemo, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useOptionalT } from '../i18n/useOptionalT';
 import { Spinner } from './Spinner';
 import styles from './DataTable.module.css';
 
@@ -83,6 +84,7 @@ export function DataTable<T>({
   onNext,
   totalLoaded,
 }: DataTableProps<T>) {
+  const { t } = useOptionalT();
   const handleSort = useCallback(
     (col: ColumnDefinition<T>) => {
       if (!col.sortable) return;
@@ -103,11 +105,15 @@ export function DataTable<T>({
   const colCount = columns.length;
   const count = totalLoaded ?? rows.length;
   const sortableColumns = columns.filter((col) => col.sortable);
+  const sortLabel = (header: string, descendingNext: boolean) =>
+    descendingNext
+      ? t('dataTable.sortDescending', '{header}. Activate to sort descending', { header })
+      : t('dataTable.sortAscending', '{header}. Activate to sort ascending', { header });
 
   return (
     <div className={styles.root}>
       {filters && filters.length > 0 ? (
-        <div className={styles.toolbar} role="search" aria-label={`${caption} filters`}>
+        <div className={styles.toolbar} role="search" aria-label={t('dataTable.filters', '{caption} filters', { caption })}>
           {filters.map((f) => (
             <div key={f.key} className={styles.filterGroup}>
               <label className={styles.filterLabel} htmlFor={`${id}-filter-${f.key}`}>
@@ -120,7 +126,7 @@ export function DataTable<T>({
                   value={filterValues[f.key] ?? ''}
                   onChange={(e) => onFilterChange(f.key, e.target.value)}
                 >
-                  <option value="">All</option>
+                  <option value="">{t('dataTable.all', 'All')}</option>
                   {f.options?.map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}
@@ -132,7 +138,7 @@ export function DataTable<T>({
                   id={`${id}-filter-${f.key}`}
                   type={f.type === 'date' ? 'date' : 'text'}
                   className={styles.filterInput}
-                  placeholder={f.placeholder ?? `Filter by ${f.label.toLowerCase()}`}
+                  placeholder={f.placeholder ?? t('dataTable.filterBy', 'Filter by {label}', { label: f.label.toLowerCase() })}
                   value={filterValues[f.key] ?? ''}
                   onChange={(e) => onFilterChange(f.key, e.target.value)}
                   autoComplete="off"
@@ -147,13 +153,19 @@ export function DataTable<T>({
       <div className={styles.statusBar} aria-live="polite">
         <span className={styles.statusCount}>
           {isLoading
-            ? 'Loading\u2026'
+            ? t('dataTable.loading', 'Loading…')
             : error
-              ? 'Error'
-              : `${count} ${count === 1 ? 'entry' : 'entries'} loaded`}
+              ? t('dataTable.error', 'Error')
+              : t('dataTable.loaded', '{count, plural, one {# entry} other {# entries}} loaded', { count })}
         </span>
         <span className={styles.sortHint}>
-          {sort ? `Sorted by ${sort.key} ${sort.direction === 'asc' ? 'ascending' : 'descending'}` : 'Not sorted'}
+          {sort
+            ? sort.direction === 'asc'
+              ? t('dataTable.sortedAscending', 'Sorted by {key} ascending', { key: sort.key })
+              : t('dataTable.sortedDescending', 'Sorted by {key} descending', { key: sort.key })
+            : sortableColumns.length > 0
+              ? t('dataTable.notSorted', 'Not sorted')
+              : ''}
         </span>
       </div>
 
@@ -164,8 +176,8 @@ export function DataTable<T>({
        * exposed to assistive tech at a given breakpoint.
        */}
       {sortableColumns.length > 0 && (
-        <div className={styles.stackedSortBar} role="group" aria-label={`${caption} sort options`}>
-          <span className={styles.stackedSortLabel}>Sort by</span>
+        <div className={styles.stackedSortBar} role="group" aria-label={t('dataTable.sortOptions', '{caption} sort options', { caption })}>
+          <span className={styles.stackedSortLabel}>{t('dataTable.sortBy', 'Sort by')}</span>
           {sortableColumns.map((col) => {
             const sortKey = col.sortKey ?? col.key;
             const isSorted = sort?.key === sortKey;
@@ -175,9 +187,7 @@ export function DataTable<T>({
                 type="button"
                 className={`${styles.sortButton} ${isSorted ? styles.stackedSortActive : ''}`}
                 onClick={() => handleSort(col)}
-                aria-label={`${col.header}. Activate to sort ${
-                  isSorted ? (sort.direction === 'asc' ? 'descending' : 'ascending') : 'ascending'
-                }`}
+                aria-label={sortLabel(col.header, isSorted && sort.direction === 'asc')}
               >
                 {col.header}
                 <span className={styles.sortIcon} aria-hidden="true">
@@ -191,7 +201,7 @@ export function DataTable<T>({
 
       <div className={styles.tableWrapper} aria-busy={isLoading}>
         <table className={styles.table}>
-          <caption className="visually-hidden">{caption}</caption>
+          <caption className={styles.caption}>{caption}</caption>
           <thead>
             <tr>
               {columns.map((col) => {
@@ -214,9 +224,7 @@ export function DataTable<T>({
                         type="button"
                         className={styles.sortButton}
                         onClick={() => handleSort(col)}
-                        aria-label={`${col.header}. Activate to sort ${
-                          isSorted ? (sort.direction === 'asc' ? 'descending' : 'ascending') : 'ascending'
-                        }`}
+                        aria-label={sortLabel(col.header, isSorted && sort.direction === 'asc')}
                       >
                         {col.header}
                         <span className={styles.sortIcon} aria-hidden="true">
@@ -236,7 +244,7 @@ export function DataTable<T>({
               <tr>
                 <td colSpan={colCount} className={styles.spinnerCell}>
                   <Spinner size={20} />
-                  <span>Loading\u2026</span>
+                  <span>{t('dataTable.loading', 'Loading…')}</span>
                 </td>
               </tr>
             ) : error ? (
@@ -248,7 +256,7 @@ export function DataTable<T>({
             ) : rows.length === 0 ? (
               <tr>
                 <td colSpan={colCount} className={styles.emptyCell}>
-                  No entries found.
+                  {t('dataTable.empty', 'No entries found.')}
                 </td>
               </tr>
             ) : (
@@ -266,34 +274,34 @@ export function DataTable<T>({
         </table>
       </div>
 
-      <nav className={styles.pagination} aria-label={`${caption} pages`}>
+      <nav className={styles.pagination} aria-label={t('dataTable.pages', '{caption} pages', { caption })}>
         <div className={styles.pagerButtons}>
           <button
             type="button"
             className={styles.sortButton}
             disabled={!hasPrev}
             onClick={onPrev}
-            aria-label="Newer entries"
+            aria-label={t('dataTable.newerEntries', 'Newer entries')}
           >
-            {'\u2190 Newer'}
+            <span aria-hidden="true">←</span> {t('dataTable.newer', 'Newer')}
           </button>
           <button
             type="button"
             className={styles.sortButton}
             disabled={!hasNext}
             onClick={onNext}
-            aria-label="Older entries"
+            aria-label={t('dataTable.olderEntries', 'Older entries')}
           >
-            {'Older \u2192'}
+            {t('dataTable.older', 'Older')} <span aria-hidden="true">→</span>
           </button>
         </div>
         <span className={styles.pageInfo}>
           {hasPrev && hasNext
-            ? 'Mid-page'
+            ? t('dataTable.midPage', 'Mid-page')
             : hasPrev
-              ? 'Oldest page'
+              ? t('dataTable.oldestPage', 'Oldest page')
               : hasNext
-                ? 'Newest page'
+                ? t('dataTable.newestPage', 'Newest page')
                 : ''}
         </span>
       </nav>

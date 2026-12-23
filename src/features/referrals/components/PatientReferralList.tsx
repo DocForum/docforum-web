@@ -322,10 +322,9 @@ export function PatientReferralList() {
   function renderGroups(groupsToRender: PatientReferralConsultationGroup[]) {
     return groupsToRender.map((group) => {
       const date = groupDate(group);
-      const headingId = `referral-visit-${group.sourceConsultationId}`;
       return (
-        <section key={group.sourceConsultationId} className={styles.visit} aria-labelledby={headingId}>
-          <h3 id={headingId} className={styles.visitHeading}>
+        <div key={group.sourceConsultationId} className={styles.visit}>
+          <h3 className={styles.visitHeading}>
             {date ? `From your visit on ${date}` : 'From one of your visits'}
           </h3>
           <ul className={styles.list}>
@@ -338,7 +337,7 @@ export function PatientReferralList() {
               />
             ))}
           </ul>
-        </section>
+        </div>
       );
     });
   }

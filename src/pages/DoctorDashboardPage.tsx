@@ -8,6 +8,7 @@ import { ShortcutsHelp } from '../components/ShortcutsHelp';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { QueuePanel } from '../features/queue/components/QueuePanel';
 import { TodayAppointments } from '../features/doctor-today/components/TodayAppointments';
+import { UpcomingAppointments } from '../features/doctor-today/components/UpcomingAppointments';
 import { DoctorInbox } from '../features/messaging/components/DoctorInbox';
 import { useMyDoctorProfile } from '../features/consultation/hooks/useConsultationOrders';
 import { useT } from '../i18n/useT';
@@ -165,6 +166,10 @@ export function DoctorDashboardPage() {
 
       <ErrorBoundary level="section">
         <TodayAppointments scheduleTimeZone={scheduleTimeZone} />
+      </ErrorBoundary>
+
+      <ErrorBoundary level="section">
+        <UpcomingAppointments />
       </ErrorBoundary>
 
       <div className={styles.dashboardGrid}>
