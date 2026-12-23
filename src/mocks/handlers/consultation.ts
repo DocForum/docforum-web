@@ -1,10 +1,18 @@
 // Consultation note sign-off and addenda endpoints.
 import { http, HttpResponse } from 'msw';
 import { db } from '../db';
-import type { SentReferral } from '../../types/models';
-import { conflict, notFound, paramId, respond } from '../helpers';
-import { PATIENT_PROFILE_ID } from '../fixtures';
+import type {
+  PatientAppointment,
+  PatientReferral,
+  PatientReferralConsultationGroup,
+  PatientReferralList,
+  ReferralAppointment,
+  SentReferral,
+} from '../../types/models';
+import { badRequest, conflict, notFound, paramId, respond } from '../helpers';
+import { DEPENDENT_PROFILE_ID, PATIENT_PROFILE_ID } from '../fixtures';
 import { GUARDIANSHIP_INACTIVE } from '../../services/error-catalogue';
+import { openSlots } from './follow-ups';
 import type {
   ConsultationAddendum,
   ConsultationIssuedOrder,
@@ -15,13 +23,199 @@ import type {
   RecordConsultationInput,
 } from '../../types/models';
 
+type MockErrorResponse = ReturnType<typeof notFound>;
+
+const DEPENDENT_REFERRAL_PREFIX = 'ref-dep-';
+
+function isDependentReferral(referral: PatientReferral): boolean {
+  return referral.id.startsWith(DEPENDENT_REFERRAL_PREFIX);
+}
+
+/** Resolve the acting-for profile a request names. The demo's self profile is
+ * PATIENT_PROFILE_ID; DEPENDENT_PROFILE_ID is the guardian's dependent. Any
+ * other id is not this caller's (404). A dependent whose handover is claimed
+ * is no longer the guardian's to act for (403 GUARDIANSHIP_INACTIVE). */
+function resolveActingProfile(
+  requestedProfileId: string | null,
+): { ok: true; profileId: string } | { ok: false; response: MockErrorResponse } {
+  if (!requestedProfileId || requestedProfileId === PATIENT_PROFILE_ID) {
+    return { ok: true, profileId: PATIENT_PROFILE_ID };
+  }
+  if (requestedProfileId === DEPENDENT_PROFILE_ID) {
+    const dependent = db.dependents.find((entry) => entry.guardianProfileId === PATIENT_PROFILE_ID);
+    if (dependent?.handoverStatus === 'claimed') {
+      return {
+        ok: false,
+        response: HttpResponse.json(
+          { message: 'Mock API: guardianship inactive', code: GUARDIANSHIP_INACTIVE },
+          { status: 403 },
+        ),
+      };
+    }
+    return { ok: true, profileId: DEPENDENT_PROFILE_ID };
+  }
+  return { ok: false, response: notFound('patient profile') };
+}
+
+function referralBelongsTo(referral: PatientReferral, profileId: string): boolean {
+  return profileId === DEPENDENT_PROFILE_ID ? isDependentReferral(referral) : !isDependentReferral(referral);
+}
+
+function groupByConsultation(referrals: PatientReferral[]): PatientReferralConsultationGroup[] {
+  const groups: PatientReferralConsultationGroup[] = [];
+  const byId = new Map<string, PatientReferralConsultationGroup>();
+  for (const referral of referrals) {
+    const existing = byId.get(referral.sourceConsultationId);
+    if (existing) {
+      existing.referrals.push(referral);
+      continue;
+    }
+    const group: PatientReferralConsultationGroup = {
+      sourceConsultationId: referral.sourceConsultationId,
+      referrals: [referral],
+    };
+    byId.set(referral.sourceConsultationId, group);
+    groups.push(group);
+  }
+  return groups;
+}
+
+function slotTakenConflict(): MockErrorResponse {
+  return HttpResponse.json(
+    { message: 'Mock API: that time is no longer available', code: 'SLOT_TAKEN' },
+    { status: 409 },
+  );
+}
+
+function referralAppointmentFor(
+  referral: PatientReferral,
+  appointment: PatientAppointment,
+): ReferralAppointment {
+  const doctorName =
+    referral.targetDoctor?.fullName ??
+    db.doctors.find((doctor) => doctor.id === referral.targetDoctorId)?.fullName ??
+    'Selected doctor (fake)';
+  return {
+    id: appointment.id,
+    startsAt: appointment.availabilitySlot.startTime,
+    endsAt: appointment.availabilitySlot.endTime,
+    doctorName,
+    status: appointment.status,
+    requiresIntake: false,
+  };
+}
+
 export const consultationHandlers = [
-  // The patient's own referrals (issue #4) and one referral with its outcome
-  // (issue #527, core#307). Seeded rows belong to the demo patient; asking
-  // for another profile's referral is a 404, as it is not this caller's.
+  // The doctor's own past consultations (issue #419): newest first, keyset
+  // paging. The mock cursor is the id of the last row served.
   http.get(
-    '*/patients/me/referrals',
-    respond('json', () => ({ items: db.patientReferrals })),
+    '*/consultations/doctor',
+    respond('json', ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      const limit = Number(query.get('limit') ?? 20);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
+        return badRequest('limit must be between 1 and 50.', 'VALIDATION_FAILED');
+      }
+      const rows = [...db.doctorConsultations].sort((a, b) => b.date.localeCompare(a.date));
+      const cursor = query.get('cursor');
+      const last = cursor ? rows.findIndex((row) => row.id === cursor) : -1;
+      if (cursor && last === -1) return badRequest('Invalid cursor.', 'INVALID_CURSOR');
+      const items = rows.slice(last + 1, last + 1 + limit);
+      const more = last + 1 + limit < rows.length;
+      return { items, nextCursor: more ? items[items.length - 1].id : null };
+    }),
+  ),
+
+  // The patient's own referrals (issue #4, real route since #498) and one
+  // referral with its outcome (issue #527, core#307). Seeded rows belong to
+  // the demo patient or the demo dependent; asking for another profile's
+  // referral is a 404, as it is not this caller's.
+  http.get(
+    '*/referrals/mine',
+    respond('json', ({ request }) => {
+      const profileId = new URL(request.url).searchParams.get('patientProfileId');
+      const access = resolveActingProfile(profileId);
+      if (!access.ok) return access.response;
+      const referrals = db.patientReferrals.filter((referral) =>
+        referralBelongsTo(referral, access.profileId),
+      );
+      const payload: PatientReferralList = {
+        referrals,
+        groupedByConsultation: groupByConsultation(referrals),
+      };
+      return payload;
+    }),
+  ),
+
+  // Accepting books the chosen open slot with the target doctor in the same
+  // transaction (real route since #498; PRD OQ-3 — never auto-booked).
+  http.post(
+    '*/referrals/:referralId/accept',
+    respond('json', async ({ params, request }) => {
+      const body = (await request.json().catch(() => ({}))) as {
+        availabilitySlotId?: string;
+        patientProfileId?: string;
+      };
+      const access = resolveActingProfile(body.patientProfileId ?? null);
+      if (!access.ok) return access.response;
+      const referralId = paramId(params, 'referralId');
+      const referral = db.patientReferrals.find(
+        (item) => item.id === referralId && referralBelongsTo(item, access.profileId),
+      );
+      if (!referral) return notFound('referral');
+      if (referral.status !== 'pending') return conflict('referral was already answered');
+      if (!referral.targetDoctorId) return conflict('this referral has no target doctor yet');
+      if (!body.availabilitySlotId) return badRequest('availabilitySlotId is required');
+      const slot = openSlots(referral.targetDoctorId).find(
+        (item) => item.id === body.availabilitySlotId,
+      );
+      if (!slot) return notFound('availability slot');
+      const taken = db.patientAppointments.some(
+        (row) => row.availabilitySlotId === slot.id && row.status === 'scheduled',
+      );
+      if (taken || Date.parse(slot.startTime) <= Date.now()) return slotTakenConflict();
+
+      const timestamp = new Date().toISOString();
+      const appointment: PatientAppointment = {
+        id: `apt-referral-${db.patientAppointments.length + 1}-${Date.now()}`,
+        patientProfileId: access.profileId,
+        doctorProfileId: referral.targetDoctorId,
+        availabilitySlotId: slot.id,
+        status: 'scheduled',
+        origin: 'referral',
+        availabilitySlot: { ...slot, status: 'booked' },
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      };
+      db.patientAppointments.push(appointment);
+      const referralAppointment = referralAppointmentFor(referral, appointment);
+      referral.status = 'accepted';
+      referral.resultingAppointmentId = appointment.id;
+      referral.appointment = referralAppointment;
+      referral.updatedAt = timestamp;
+      return { referral, appointment: referralAppointment };
+    }),
+  ),
+
+  // Declining closes the referral without booking anything (real route).
+  http.post(
+    '*/referrals/:referralId/decline',
+    respond('json', async ({ params, request }) => {
+      const body = (await request.json().catch(() => ({}))) as {
+        patientProfileId?: string;
+      };
+      const access = resolveActingProfile(body.patientProfileId ?? null);
+      if (!access.ok) return access.response;
+      const referralId = paramId(params, 'referralId');
+      const referral = db.patientReferrals.find(
+        (item) => item.id === referralId && referralBelongsTo(item, access.profileId),
+      );
+      if (!referral) return notFound('referral');
+      if (referral.status !== 'pending') return conflict('referral was already answered');
+      referral.status = 'declined';
+      referral.updatedAt = new Date().toISOString();
+      return { referral };
+    }),
   ),
   // The received-referral inbox (issue #41) has no seeded rows, but the
   // Sent/Received tabs expose it in mock mode — answer with an empty cursor
@@ -205,23 +399,18 @@ export const consultationHandlers = [
       return order;
     }),
   ),
-  // Registered after `*/referrals/created`, so that literal path still wins.
+  // Registered after the literal `*/referrals/created` and `*/referrals/mine`
+  // routes, so those still win.
   http.get(
     '*/referrals/:referralId',
     respond('json', ({ params, request }) => {
       const profileId = new URL(request.url).searchParams.get('patientProfileId');
-      if (profileId && profileId !== PATIENT_PROFILE_ID) {
-        const dependent = db.dependents.find((d) => d.id === profileId);
-        // A claimed account is no longer the guardian's to act for.
-        if (dependent?.handoverStatus === 'claimed') {
-          return HttpResponse.json(
-            { message: 'Mock API: guardianship inactive', code: GUARDIANSHIP_INACTIVE },
-            { status: 403 },
-          );
-        }
-        return notFound('referral');
-      }
-      const referral = db.patientReferrals.find((item) => item.id === paramId(params, 'referralId'));
+      const access = resolveActingProfile(profileId);
+      if (!access.ok) return access.response;
+      const referralId = paramId(params, 'referralId');
+      const referral = db.patientReferrals.find(
+        (item) => item.id === referralId && referralBelongsTo(item, access.profileId),
+      );
       return referral ?? notFound('referral');
     }),
   ),

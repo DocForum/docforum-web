@@ -9,6 +9,7 @@ import {
   apiFetch,
   apiFetchBlob,
   apiFetchForm,
+  apiFetchVersioned,
   computeBackoffMs,
   createIdempotencyKey,
   isAbortError,
@@ -397,6 +398,37 @@ describe('error mapping (regression)', () => {
 
     const blob = await apiFetchBlob('/file', { accessToken: 'token' });
     expect(await blob.text()).toBe('file-bytes');
+  });
+});
+
+describe('optimistic concurrency (#416)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('sends If-Match only when a version is given', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => jsonResponse(200, { ok: true }));
+
+    await apiFetch('/record', { method: 'PATCH', body: {}, ifMatch: '"4"' });
+    await apiFetch('/record', { method: 'PATCH', body: {} });
+
+    const headers = fetchSpy.mock.calls.map(([, init]) => new Headers(init?.headers));
+    expect(headers[0].get('If-Match')).toBe('"4"');
+    expect(headers[1].has('If-Match')).toBe(false);
+  });
+
+  it('returns the body with its ETag, or null when the header is missing', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    fetchSpy.mockResolvedValueOnce(
+      new Response('{"id":"1"}', {
+        status: 200,
+        headers: { 'content-type': 'application/json', ETag: '"4"' },
+      }),
+    );
+    await expect(apiFetchVersioned('/record')).resolves.toEqual({ data: { id: '1' }, etag: '"4"' });
+
+    fetchSpy.mockResolvedValueOnce(jsonResponse(200, { id: '1' }));
+    await expect(apiFetchVersioned('/record')).resolves.toEqual({ data: { id: '1' }, etag: null });
   });
 });
 

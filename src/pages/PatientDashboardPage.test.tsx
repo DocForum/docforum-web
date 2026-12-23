@@ -8,11 +8,13 @@ import * as dependentsService from '../services/dependents-service';
 import * as healthService from '../services/health-profile-service';
 import * as appointmentsService from '../services/appointments-service';
 import * as onboardingService from '../services/onboarding-service';
+import * as patientsService from '../services/patients-service';
 
 vi.mock('../services/dependents-service');
 vi.mock('../services/health-profile-service');
 vi.mock('../services/appointments-service');
 vi.mock('../services/onboarding-service');
+vi.mock('../services/patients-service');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -84,6 +86,8 @@ function appointment(start: Date, status: PatientAppointment['status'] = 'schedu
 
 describe('PatientDashboardPage care hub', () => {
   beforeEach(() => {
+  // Each test picks its own acting-for profile; the bootstrap must not replace it.
+  vi.mocked(patientsService.getMyPatientProfile).mockReturnValue(new Promise(() => {}));
     useAuthStore.setState({ accessToken: 'test-token', user: null });
     useProfileStore.setState({ profiles: [{ id: 'pp-1', fullName: 'Self', isSelf: true }], selectedProfileId: 'pp-1' });
     vi.mocked(dependentsService.listDependents).mockReset();
