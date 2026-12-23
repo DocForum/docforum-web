@@ -57,7 +57,9 @@ CI fails if it ever leaks (`npm run check:dist`).
 **When you add a service call to a new endpoint**, add a handler and
 fixtures in `src/mocks/` in the same PR, and cover it in
 `src/mocks/handlers.test.ts` — that's what keeps `dev:mock` honest as the
-API grows.
+API grows. See [`src/mocks/README.md`](src/mocks/README.md) for the module
+layout, helpers, scenarios, roles and a walkthrough for GET and mutating
+endpoints.
 
 ### Public demo mode
 
@@ -213,6 +215,14 @@ real `src/services/` layer hit the same handlers as `npm run dev:mock`.
 `src/services/` (configured in `vite.config.ts`) and runs in CI. Thresholds
 are a floor at the level measured when they were set: raise them when you add
 coverage, never lower them to make a PR pass.
+
+## 6b. Translating UI copy
+
+Read [`docs/i18n.md`](docs/i18n.md) before adding or changing a translatable
+string: message id naming, ICU plurals/selects/dates, the shared formatters
+(`useFormat`, `ZonedTime`), what never gets translated, what
+`npm run check:i18n` enforces, and how to add a locale or review a
+translation.
 
 ## 7. Loading, empty and error states
 
