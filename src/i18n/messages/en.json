@@ -674,6 +674,7 @@
   "claim.successTitle": "Account claimed",
   "claim.title": "Claim your account",
   "common.cancel": "Cancel",
+  "common.requiredFieldsNote": "Fields marked * are required.",
   "common.dismiss": "Dismiss",
   "common.edit": "Edit",
   "common.tryAgain": "Try again",
