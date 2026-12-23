@@ -30,20 +30,24 @@ export function listMyConsultations(
   signal?: AbortSignal,
 ): Promise<PatientConsultationSummary[]>;
 export function listMyConsultations(
+  accessToken: string,
+  signal: AbortSignal,
+): Promise<PatientConsultationSummary[]>;
+export function listMyConsultations(
   first: string | { cursor?: string | null; limit?: number },
-  second?: string,
+  second?: string | AbortSignal,
   third?: AbortSignal,
 ): Promise<DoctorConsultationPage | PatientConsultationSummary[]> {
   if (typeof first === 'string') {
     const accessToken = first;
-    const patientProfileId = second;
-    const signal = third;
+    const patientProfileId = second instanceof AbortSignal ? undefined : (second as string | undefined);
+    const signal = (second instanceof AbortSignal ? second : third) as AbortSignal | undefined;
     const query = patientProfileId ? `?patientProfileId=${encodeURIComponent(patientProfileId)}` : '';
     return apiFetch<PatientConsultationSummary[]>(`/consultations/mine${query}`, { accessToken, signal });
   }
   const { cursor, limit = 20 } = first ?? {};
-  const accessToken = second!;
-  const signal = third;
+  const accessToken = second as string;
+  const signal = third as AbortSignal | undefined;
   const params = new URLSearchParams({ limit: String(limit) });
   if (cursor) params.set('cursor', cursor);
   return apiFetch<DoctorConsultationPage>(`/consultations/doctor?${params}`, { accessToken, signal });
@@ -52,9 +56,22 @@ export function listMyConsultations(
 export function getConsultation(
   consultationId: string,
   accessToken: string,
+  signal?: AbortSignal,
+): Promise<PatientConsultation>;
+export function getConsultation(
+  consultationId: string,
+  accessToken: string,
   patientProfileId?: string,
   signal?: AbortSignal,
+): Promise<PatientConsultation>;
+export function getConsultation(
+  consultationId: string,
+  accessToken: string,
+  third?: string | AbortSignal,
+  fourth?: AbortSignal,
 ): Promise<PatientConsultation> {
+  const patientProfileId = third instanceof AbortSignal ? undefined : (third as string | undefined);
+  const signal = (third instanceof AbortSignal ? third : fourth) as AbortSignal | undefined;
   const query = patientProfileId ? `?patientProfileId=${encodeURIComponent(patientProfileId)}` : '';
   return apiFetch<PatientConsultation>(`/consultations/${encodeURIComponent(consultationId)}${query}`, {
     accessToken,
