@@ -13,7 +13,7 @@
 //   never surface another profile's cached data.
 // - No key may embed a token, expiry, or any other request-scoped value.
 
-import type { FollowUpStatus, HealthSectionKey } from './types/models';
+import type { AdminInviteStatus, FollowUpStatus, HealthSectionKey } from './types/models';
 
 /** Query freshness policy (#309). A stale query may refetch on mount; an
  * invalidated query refetches regardless of these times. Sign-out clears the
@@ -78,7 +78,9 @@ export const adminUserKeys = {
   all: ['admin', 'users'] as const,
   page: (query: unknown) => ['admin', 'users', 'page', query] as const,
   detail: (userId: string) => ['admin', 'users', 'detail', userId] as const,
+  /** Root over every status: a revoke moves a row from one list to another. */
   invites: () => ['admin', 'users', 'invites'] as const,
+  inviteList: (status: AdminInviteStatus) => ['admin', 'users', 'invites', status] as const,
 };
 
 /** Admin operations overview (issue #68) — one aggregated board. */
@@ -225,6 +227,12 @@ export const flagKeys = {
   all: ['admin', 'flags'] as const,
   list: () => ['admin', 'flags', 'list'] as const,
   history: () => ['admin', 'flags', 'history'] as const,
+};
+
+/** Controlled medication vocabulary searched from the prescription form (#426). */
+export const medicationKeys = {
+  all: ['medications'] as const,
+  search: (query: string) => ['medications', 'search', query] as const,
 };
 
 export const catalogKeys = {
