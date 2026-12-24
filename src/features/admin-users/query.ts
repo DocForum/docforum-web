@@ -1,50 +1,70 @@
-// URL/filter helpers for admin user management (issue #70) — pure so the URL
-// contract and the last-admin rule are testable without a DOM.
+// Filter helpers for admin user management (issues #70, #424) — pure so the
+// mapping to core's query and the last-admin rule are testable without a DOM.
+import type { FilterDefinition } from '../../components/DataTable';
 import { ApiError } from '../../services/api-client';
-import type {
-  AdminUserQuery,
-  AdminUserRoleFilter,
-  AdminUserStatusFilter,
-} from '../../types/models';
+import type { AdminUser, AdminUserQuery, AdminUserState, Role } from '../../types/models';
 
 export const ADMIN_USERS_PAGE_SIZE = 10;
 
-const ROLES: AdminUserRoleFilter[] = ['all', 'patient', 'doctor', 'facility', 'admin'];
-const STATUSES: AdminUserStatusFilter[] = ['all', 'active', 'deactivated'];
+/** Namespaces the directory's URL parameters (`users-f-role`, `users-cursor`). */
+export const ADMIN_USERS_TABLE_ID = 'users';
 
-/** Invalid values are dropped (the screen shows a notice), never sent on. */
-export function parseAdminUserQuery(search: URLSearchParams): {
-  query: AdminUserQuery;
-  droppedInvalid: boolean;
-} {
-  const searchText = search.get('q') ?? '';
-  const rawRole = search.get('role');
-  const rawStatus = search.get('status');
-  const rawPage = search.get('page');
+export const ADMIN_USER_FILTERS: FilterDefinition[] = [
+  { key: 'emailPrefix', label: 'Email starts with', type: 'text' },
+  {
+    key: 'role',
+    label: 'Role',
+    type: 'select',
+    options: [
+      { value: 'patient', label: 'Patients' },
+      { value: 'doctor', label: 'Doctors' },
+      { value: 'facility', label: 'Facility staff' },
+      { value: 'admin', label: 'Admins' },
+    ],
+  },
+  {
+    key: 'state',
+    label: 'Status',
+    type: 'select',
+    options: [
+      { value: 'active', label: 'Active' },
+      { value: 'deactivated', label: 'Deactivated' },
+      { value: 'deleted', label: 'Deleted' },
+    ],
+  },
+];
 
-  const role = ROLES.includes(rawRole as AdminUserRoleFilter) ? (rawRole as AdminUserRoleFilter) : 'all';
-  const status = STATUSES.includes(rawStatus as AdminUserStatusFilter)
-    ? (rawStatus as AdminUserStatusFilter)
-    : 'all';
-  const pageNumber = Number(rawPage);
-  const page = rawPage && Number.isInteger(pageNumber) && pageNumber > 0 ? pageNumber : 1;
-
+/** `filterValues` comes from `useTableUrlState`, which has already dropped any
+ * select value outside the lists above. */
+export function toAdminUserQuery(
+  filterValues: Record<string, string>,
+  cursor: string | null,
+): AdminUserQuery {
   return {
-    query: { search: searchText, role, status, page, pageSize: ADMIN_USERS_PAGE_SIZE },
-    droppedInvalid:
-      (rawRole !== null && role === 'all' && rawRole !== 'all') ||
-      (rawStatus !== null && status === 'all' && rawStatus !== 'all') ||
-      (rawPage !== null && (page !== pageNumber || !Number.isInteger(pageNumber))),
+    emailPrefix: filterValues.emailPrefix?.trim() || undefined,
+    role: filterValues.role as Role | undefined,
+    state: filterValues.state as AdminUserState | undefined,
+    cursor,
+    limit: ADMIN_USERS_PAGE_SIZE,
   };
 }
 
-export function toAdminUserSearch(query: AdminUserQuery): URLSearchParams {
-  const params = new URLSearchParams();
-  if (query.search.trim()) params.set('q', query.search.trim());
-  if (query.role !== 'all') params.set('role', query.role);
-  if (query.status !== 'all') params.set('status', query.status);
-  if (query.page > 1) params.set('page', String(query.page));
-  return params;
+/** True when the link carried a filter that was ignored, so the screen can say
+ * so instead of quietly showing a wider list. */
+export function hasDroppedFilters(
+  search: URLSearchParams,
+  filterValues: Record<string, string>,
+): boolean {
+  return ADMIN_USER_FILTERS.some(({ key }) => {
+    const raw = search.get(`${ADMIN_USERS_TABLE_ID}-f-${key}`) ?? search.get(key);
+    return Boolean(raw) && filterValues[key] === undefined;
+  });
+}
+
+/** Deleted wins over deactivated, matching core's `state` buckets. */
+export function accountState(user: Pick<AdminUser, 'deleted' | 'deactivatedAt'>): AdminUserState {
+  if (user.deleted) return 'deleted';
+  return user.deactivatedAt ? 'deactivated' : 'active';
 }
 
 /** 10–500 characters, whitespace collapsed; returns the reason or an error. */
@@ -68,8 +88,4 @@ export function isLastAdminError(error: unknown): boolean {
   if (!(error instanceof ApiError) || error.status !== 409) return false;
   if (error.code === 'LAST_ADMIN') return true;
   return /last\s+active\s+admin|last\s+admin/i.test(error.message);
-}
-
-export function isDeactivated(user: { status: string }): boolean {
-  return user.status === 'deactivated';
 }

@@ -10,6 +10,7 @@
 //  - new route literals go through `src/routes/paths.ts` (issue #300).
 import js from '@eslint/js';
 import globals from 'globals';
+import jsxA11y from 'eslint-plugin-jsx-a11y';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
@@ -120,6 +121,11 @@ export default tseslint.config(
     },
   },
   {
+    ...jsxA11y.flatConfigs.recommended,
+    files: ['src/**/*.tsx'],
+    ignores: ['**/*.test.tsx', '**/*.stories.tsx'],
+  },
+  {
     // Architecture guards. Tests, mocks and the vendored client's generated
     // types legitimately need these patterns, so they are out of scope.
     files: GUARDED,
@@ -166,12 +172,58 @@ export default tseslint.config(
   {
     // Route literals are a warning, not an error: main still has many
     // `to="/..."` links awaiting migration (#300), but new ones should use
-    // the typed table.
+    // the typed table. The fully-migrated files below are excluded so their
+    // own configs can set the rule to error.
     files: ['src/**/*.{ts,tsx}'],
-    ignores: [...NOT_SHIPPED, 'src/routes/paths.ts', 'src/pages/public-routes.ts'],
+    ignores: [
+      ...NOT_SHIPPED,
+      'src/routes/paths.ts',
+      'src/pages/public-routes.ts',
+      // Files migrated to `paths.*` with the rule set to error below.
+      'src/pages/AdminDashboardPage.tsx',
+      'src/pages/AdminPaymentsConsolePage.tsx',
+      'src/pages/OrderVerifyPage.tsx',
+      'src/pages/FacilityTeamPage.tsx',
+      'src/pages/FacilityPaymentsPage.tsx',
+      'src/pages/FacilityDashboardPage.tsx',
+      'src/pages/FacilitySettingsPage.tsx',
+      'src/pages/FacilityIntegrationsPage.tsx',
+      'src/pages/FacilityInsightsPage.tsx',
+      'src/features/**/*.{ts,tsx}',
+      'src/components/**/*.{ts,tsx}',
+    ],
     plugins: { local: { rules: { 'no-route-literals': noRouteLiterals } } },
     rules: {
       'local/no-route-literals': 'warn',
+    },
+  },
+  {
+    // Facility and admin pages are fully migrated to `paths.*` (issue #465):
+    // any remaining literal there is a regression, so it's an error.
+    files: [
+      'src/pages/AdminDashboardPage.tsx',
+      'src/pages/AdminPaymentsConsolePage.tsx',
+      'src/pages/OrderVerifyPage.tsx',
+      'src/pages/FacilityTeamPage.tsx',
+      'src/pages/FacilityPaymentsPage.tsx',
+      'src/pages/FacilityDashboardPage.tsx',
+      'src/pages/FacilitySettingsPage.tsx',
+      'src/pages/FacilityIntegrationsPage.tsx',
+      'src/pages/FacilityInsightsPage.tsx',
+    ],
+    plugins: { local: { rules: { 'no-route-literals': noRouteLiterals } } },
+    rules: {
+      'local/no-route-literals': 'error',
+    },
+  },
+  {
+    // Patient, public and feature components are fully migrated to `paths.*`
+    // (issue #466): any literal route target in features or components is an
+    // error.
+    files: ['src/features/**/*.{ts,tsx}', 'src/components/**/*.{ts,tsx}'],
+    plugins: { local: { rules: { 'no-route-literals': noRouteLiterals } } },
+    rules: {
+      'local/no-route-literals': 'error',
     },
   },
   {

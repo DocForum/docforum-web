@@ -19,6 +19,10 @@ export function doctorRoutes({ queryClient }: RouteContext): RouteObject[] {
         lazy: lazyPage(() => import('../pages/DoctorPracticeInsightsPage'), 'DoctorPracticeInsightsPage'),
       },
       {
+        path: 'doctor/consultations',
+        lazy: lazyPage(() => import('../pages/DoctorConsultationsPage'), 'DoctorConsultationsPage'),
+      },
+      {
         path: 'doctor/consultation/:appointmentId',
         // The note plus the outcome/order-issuance panel (issue #267).
         lazy: lazyPage(() => import('../pages/DoctorConsultationPage'), 'DoctorConsultationPage'),
@@ -38,6 +42,10 @@ export function doctorRoutes({ queryClient }: RouteContext): RouteObject[] {
       {
         path: 'doctor/patient-chart/:patientProfileId',
         lazy: lazyPage(() => import('../pages/PatientChartPage'), 'PatientChartPage'),
+      },
+      {
+        path: 'doctor/settings',
+        lazy: lazyPage(() => import('../pages/DoctorSettingsPage'), 'DoctorSettingsPage'),
       },
     ]),
   ];

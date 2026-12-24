@@ -1,8 +1,12 @@
 import { readdir, readFile } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const sourceRoot = fileURLToPath(new URL('../src/', import.meta.url));
+// Source root defaults to this repo's src/; pass a directory as the first
+// argument to check another tree (used by scripts/check-stellar-boundary.test.ts).
+const sourceRoot = process.argv[2]
+  ? resolve(process.argv[2])
+  : fileURLToPath(new URL('../src/', import.meta.url));
 const sourceFilePattern = /\.(?:css|mjs|ts|tsx)$/;
 const prohibitedPatterns = [
   { pattern: /(?:from\s+|import\s*\(\s*)['"](?:@stellar\/|stellar-sdk)/, reason: 'a direct Stellar SDK import' },
@@ -36,5 +40,5 @@ if (violations.length > 0) {
   console.error(violations.join('\n'));
   process.exitCode = 1;
 } else {
-  console.log('Stellar boundary check passed: no direct Stellar SDK, Horizon client, or network URL in src/.');
+  console.log(`Stellar boundary check passed: no direct Stellar SDK, Horizon client, or network URL in ${relative(process.cwd(), sourceRoot) || '.'}.`);
 }

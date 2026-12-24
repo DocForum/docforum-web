@@ -57,7 +57,9 @@ CI fails if it ever leaks (`npm run check:dist`).
 **When you add a service call to a new endpoint**, add a handler and
 fixtures in `src/mocks/` in the same PR, and cover it in
 `src/mocks/handlers.test.ts` — that's what keeps `dev:mock` honest as the
-API grows.
+API grows. See [`src/mocks/README.md`](src/mocks/README.md) for the module
+layout, helpers, scenarios, roles and a walkthrough for GET and mutating
+endpoints.
 
 ### Public demo mode
 
@@ -79,6 +81,8 @@ When you add or change a shared component in `src/components/`, add or
 update a Storybook story alongside it so its loading, error, disabled and
 interactive states can be reviewed in isolation. Run `npm run storybook`
 to view stories locally; the deployment includes them at `/storybook/`.
+Every PR also builds Storybook in CI (`npm run build-storybook`), so a broken
+story fails the PR before it can block the Pages deploy.
 
 Every PR also runs every story as a test with `npm run test:storybook`
 (Storybook's Vitest addon in Chromium): the story renders, its play function
@@ -131,14 +135,34 @@ scoped (and why).
   rewrite other people's paragraphs. See `AGENTS.md` → "Shared docs".
 - Run `npm run typecheck && npm run test && npm run build` locally —
   this is exactly what CI checks.
+- Run `npm run check:css-tokens` if you add or change styles. It fails when a
+  stylesheet or inline style uses a `var(--name)` that no stylesheet defines.
+  Colour and spacing tokens live in `src/styles/global.css` (define a colour
+  token in all three themes: light, dark and high-contrast). Do not add new
+  names to `scripts/css-tokens-baseline.json`: that file records only legacy
+  unknown names waiting for the token-name cleanup issue.
 
 ## 4. Opening the PR
 
 - Branch off `main`.
 - Reference the issue you're closing (`Closes #N`).
 - State what changed, why, and which `ROADMAP.md` item it maps to.
+- For a UI change, add screenshots at desktop and mobile widths.
+- Paste the relevant output of `npm run typecheck`, `npm test` and
+  `npm run build`.
+- The [pull request template](.github/PULL_REQUEST_TEMPLATE.md) has a
+  section for each of these.
 - CI (typecheck, tests, build) must pass before merge — it runs
-  automatically on your PR.
+  automatically on your PR. CI also runs the repository checks:
+  `npm run check:no-backups`, `npm run check:api-client`, `npm run check:i18n`,
+  `npm run check:stellar-boundary`, `npm run lint` (which includes
+  `eslint-plugin-jsx-a11y` recommended rules on `src/**/*.tsx`), `npm run test:coverage`,
+  `npm run check:dist`, `npm run check:csp`, `npm run check:bundle` and the
+  warn-only `npm run check:contract-drift`. `check:stellar-boundary` fails if
+  anything in `src/` imports the Stellar SDK, builds a Horizon client or
+  hard-codes a Horizon/Soroban/RPC URL (ARCHITECTURE_ESSENTIALS.md hard rule
+  1); block-explorer links such as `src/features/payments/explorer.ts` remain
+  allowed.
 
 ## 5. Preview builds for every pull request
 
@@ -151,6 +175,12 @@ can walk through a change without checking it out:
 - `pr-preview-comment.yml` runs on `workflow_run` and comments a link to the
   artifact. It resolves the PR from the build run itself, so it also works for
   fork PRs (GitHub leaves `workflow_run.pull_requests` empty for those).
+- The comment also includes a small **bundle size** table: first-load JavaScript
+  and the largest lazy chunk, gzip, for the PR's production build next to the
+  latest `main` baseline from `ci.yml`. `scripts/check-bundle-budget.mjs --json
+  <file>` writes the two byte counts; the preview build includes that file in
+  the artifact, and the comment job reads only those two finite numbers from
+  it. If the baseline is missing, the table shows the PR's numbers alone.
 - The artifact is **never published** to GitHub Pages or any other shared
   origin. A PR controls its own build, so serving it from `docforum.github.io`
   would put contributor JavaScript on the real app's origin. Artifacts are
@@ -194,6 +224,14 @@ real `src/services/` layer hit the same handlers as `npm run dev:mock`.
 `src/services/` (configured in `vite.config.ts`) and runs in CI. Thresholds
 are a floor at the level measured when they were set: raise them when you add
 coverage, never lower them to make a PR pass.
+
+## 6b. Translating UI copy
+
+Read [`docs/i18n.md`](docs/i18n.md) before adding or changing a translatable
+string: message id naming, ICU plurals/selects/dates, the shared formatters
+(`useFormat`, `ZonedTime`), what never gets translated, what
+`npm run check:i18n` enforces, and how to add a locale or review a
+translation.
 
 ## 7. Loading, empty and error states
 

@@ -13,5 +13,6 @@ export const adminNavItems: NavItem[] = [
   { to: paths.admin.audit, label: 'Audit trail', roles: ['admin'], messageId: 'admin.nav.audit' },
   { to: paths.admin.flags, label: 'Flags', roles: ['admin'], messageId: 'admin.nav.flags' },
   { to: paths.admin.catalogs, label: 'Catalogs', roles: ['admin'] },
+  { to: paths.admin.metrics, label: 'Success metrics', roles: ['admin'] },
   { to: paths.admin.system, label: 'System', roles: ['admin'] },
 ];

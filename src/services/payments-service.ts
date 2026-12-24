@@ -18,19 +18,28 @@ import {
 import type {
   FacilityLedgerPage,
   PaymentIntent,
+  PendingWalletLink,
   PreparedTransaction,
+  WalletLink,
 } from '../types/models';
 
-export function linkWallet(stellarPublicKey: string, accessToken: string): Promise<Schemas['WalletLink']> {
+export function linkWallet(stellarPublicKey: string, accessToken: string): Promise<WalletLink> {
   return api.payments.linkWallet(
     { stellarPublicKey },
     // One key per user action; api-client reuses it across network retries.
     { accessToken, idempotencyKey: createIdempotencyKey() },
-  );
+  ) as Promise<WalletLink>;
 }
 
-export function getOwnWalletLink(accessToken: string, signal?: AbortSignal): Promise<Schemas['WalletLink']> {
-  return api.payments.getOwnWalletLink({ accessToken, signal });
+export function getOwnWalletLink(accessToken: string, signal?: AbortSignal): Promise<WalletLink> {
+  return api.payments.getOwnWalletLink({ accessToken, signal }) as Promise<WalletLink>;
+}
+
+export function listPendingWalletLinks(
+  accessToken: string,
+  signal?: AbortSignal,
+): Promise<PendingWalletLink[]> {
+  return apiFetch<PendingWalletLink[]>(`/admin/payments/wallet-links/pending`, { accessToken, signal });
 }
 
 export type CreatePaymentIntentInput = Schemas['CreatePaymentIntentInput'];

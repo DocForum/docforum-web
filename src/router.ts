@@ -7,6 +7,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { createBrowserRouter, createHashRouter, matchRoutes, type RouteObject } from 'react-router-dom';
 import { createAppRoutes } from './routes';
+import { registerPreloadRoutes } from './routes/lazy';
 
 const useHashRouter = import.meta.env.VITE_USE_HASH_ROUTER === 'true';
 
@@ -42,5 +43,7 @@ export async function createAppRouter(queryClient: QueryClient) {
   await resolveInitialLazyRoutes(routes, initialRouterPath(window.location, useHashRouter)).catch(
     (error: unknown) => console.error('Preloading the first route failed', error),
   );
+  // Nav links preload their page's code on hover/focus (issue #469).
+  registerPreloadRoutes(routes);
   return useHashRouter ? createHashRouter(routes) : createBrowserRouter(routes);
 }

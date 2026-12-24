@@ -134,6 +134,7 @@ export function CreateWebhookDialog({ facilityId, onClose }: CreateWebhookDialog
                     "Must use HTTPS. Plain HTTP sends order and patient event data unencrypted, so only http://localhost is allowed during local development. We'll send a test event after creation.",
                   )}
                   autoComplete="url"
+                  // eslint-disable-next-line jsx-a11y/no-autofocus -- create dialog focuses the endpoint URL input on open (https://github.com/DocForum/docforum-web/issues/458)
                   autoFocus
                 />
 

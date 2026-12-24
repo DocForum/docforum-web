@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { PublicCallout, PublicPage } from '../components/PublicPage';
+import { paths } from '../routes/paths';
 
 export function FaqPage() {
   return (
@@ -17,7 +18,7 @@ export function FaqPage() {
         availability, book with a structured intake, get referred with the context already
         attached, receive structured prescriptions and lab orders, and fulfil them at a chosen lab
         or pharmacy whose payment releases only on confirmed fulfillment.{' '}
-        <Link to="/how-it-works">The full flow is described step by step here</Link>.
+        <Link to={paths.howItWorks}>The full flow is described step by step here</Link>.
       </p>
 
       <h2>Is this production?</h2>
@@ -77,7 +78,7 @@ export function FaqPage() {
         and the fulfilling facility for that specific order — not the whole platform. Sessions stay
         in memory, location never leaves the browser, and there are no advertising or analytics
         scripts. The details, including the draft status of this notice, are on the{' '}
-        <Link to="/privacy">privacy page</Link>.
+        <Link to={paths.privacy}>privacy page</Link>.
       </p>
 
       <h2>Can I get my data out or delete my account?</h2>
@@ -105,9 +106,9 @@ export function FaqPage() {
       </p>
 
       <p>
-        <Link to="/for-doctors">For doctors</Link> · <Link to="/for-facilities">For facilities</Link>{' '}
-        · <Link to="/accessibility">Accessibility statement</Link> ·{' '}
-        <Link to="/signup">Sign up</Link>
+        <Link to={paths.forDoctors}>For doctors</Link> · <Link to={paths.forFacilities}>For facilities</Link>{' '}
+        · <Link to={paths.accessibility}>Accessibility statement</Link> ·{' '}
+        <Link to={paths.signup}>Sign up</Link>
       </p>
     </PublicPage>
   );

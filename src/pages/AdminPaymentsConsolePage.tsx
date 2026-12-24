@@ -3,10 +3,12 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '../store/auth-store';
 import { CreatePaymentIntentForm } from '../features/payments/components/CreatePaymentIntentForm';
 import { PaymentIntentPanel } from '../features/payments/components/PaymentIntentPanel';
+import { PendingWalletLinks } from '../features/payments/components/PendingWalletLinks';
 import { TextField } from '../components/TextField';
 import { Button } from '../components/Button';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { useT } from '../i18n/useT';
+import { paths } from '../routes/paths';
 
 // v1: admin accounts are invited/seeded directly, not self-serve — there's
 // no admin signup flow anywhere in this repo or docforum-core, by design
@@ -25,7 +27,7 @@ export function AdminPaymentsConsolePage() {
   return (
     <div className="container">
       <p>
-        <Link to="/admin">← Back to the operations overview</Link>
+        <Link to={paths.admin.root}>← Back to the operations overview</Link>
       </p>
       <div className="card">
         <h1>{t('admin.paymentsConsole', 'Payments console')}</h1>
@@ -38,30 +40,30 @@ export function AdminPaymentsConsolePage() {
           {t('admin.consoleOutro', "on Stellar testnet, entirely through docforum-core's API.")}
         </p>
         <p>
-          <Link to="/admin/verifications">Review doctor verifications</Link> to approve or reject doctors waiting
+          <Link to={paths.admin.verifications}>Review doctor verifications</Link> to approve or reject doctors waiting
           for credential review — unverified doctors never appear in search.
         </p>
         <p>
-          <Link to="/admin/verification">Review specialty claims</Link> to approve or reject each doctor's claimed
+          <Link to={paths.admin.verification}>Review specialty claims</Link> to approve or reject each doctor's claimed
           specialties one at a time, with the supporting credential beside each claim.
         </p>
         <p>
-          <Link to="/admin/referrals">Review stuck referrals</Link> to reassign or cancel referrals that have sat
+          <Link to={paths.admin.referrals}>Review stuck referrals</Link> to reassign or cancel referrals that have sat
           pending too long.
         </p>
         <p>
-          <Link to="/admin/disputes">Resolve fulfilment disputes</Link> to release or refund escrow that is blocked
+          <Link to={paths.admin.disputes}>Resolve fulfilment disputes</Link> to release or refund escrow that is blocked
           while a patient disputes a fulfilled order.
         </p>
         <p>
-          <Link to="/admin/audit">Open the audit trail</Link> to see who changed or viewed any record.
+          <Link to={paths.admin.audit}>Open the audit trail</Link> to see who changed or viewed any record.
         </p>
         <p>
-          <Link to="/admin/flags">Manage feature flags</Link> to stage rollouts like wallet payments or 2FA enforcement.
+          <Link to={paths.admin.flags}>Manage feature flags</Link> to stage rollouts like wallet payments or 2FA enforcement.
         </p>
-        <p><Link to="/admin/catalogs">Manage catalogs</Link> to curate specialties, symptom routing, medications and lab tests.</p>
+        <p><Link to={paths.admin.catalogs}>Manage catalogs</Link> to curate specialties, symptom routing, medications and lab tests.</p>
         <p>
-          <Link to="/admin/system">Check system health</Link> for readiness, background jobs and outbox dead letters.
+          <Link to={paths.admin.system}>Check system health</Link> for readiness, background jobs and outbox dead letters.
         </p>
       </div>
 
@@ -95,6 +97,10 @@ export function AdminPaymentsConsolePage() {
           <PaymentIntentPanel intentId={selectedIntentId} />
         </ErrorBoundary>
       )}
+
+      <ErrorBoundary level="section">
+        <PendingWalletLinks />
+      </ErrorBoundary>
     </div>
   );
 }

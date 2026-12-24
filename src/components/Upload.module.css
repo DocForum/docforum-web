@@ -87,7 +87,7 @@
 }
 
 .itemStatus {
-  margin-left: auto;
+  margin-inline-start: auto;
   font-weight: 600;
   font-size: var(--text-xs);
   color: var(--color-text-muted);

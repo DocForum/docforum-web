@@ -72,6 +72,89 @@ jobs:
           echo "number=$number" >> "$GITHUB_OUTPUT"
           echo "artifact=$artifact" >> "$GITHUB_OUTPUT"
 
+      - name: Read bundle size numbers
+        if: steps.preview.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ARTIFACT: ${{ steps.preview.outputs.artifact }}
+        run: |
+          set -euo pipefail
+          pr_json=$(mktemp)
+          main_json=$(mktemp)
+          pr_zip=$(mktemp)
+          main_zip=$(mktemp)
+
+          # Only read bundle-size.json from the archives; never execute anything
+          # from the PR artifact. Cap the read so a large file cannot be parsed.
+          extract_bundle_size() {
+            local archive="$1" out="$2"
+            : > "$out"
+            unzip -p "$archive" bundle-size.json 2>/dev/null | head -c 4097 > "$out" || true
+            if [ ! -s "$out" ]; then
+              unzip -p "$archive" dist/bundle-size.json 2>/dev/null | head -c 4097 > "$out" || true
+            fi
+          }
+
+          if gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT}/zip" > "$pr_zip" 2>/dev/null; then
+            extract_bundle_size "$pr_zip" "$pr_json"
+          fi
+
+          baseline_run=$(gh api \
+            "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" \
+            --jq '.workflow_runs[0].id // empty' 2>/dev/null || true)
+          if [ -n "$baseline_run" ]; then
+            baseline_artifact=$(gh api \
+              "repos/${GITHUB_REPOSITORY}/actions/runs/${baseline_run}/artifacts" \
+              --jq '[.artifacts[] | select(.name == "bundle-size-main") | .id] | first // empty' 2>/dev/null || true)
+            if [ -n "$baseline_artifact" ]; then
+              if gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/${baseline_artifact}/zip" > "$main_zip" 2>/dev/null; then
+                extract_bundle_size "$main_zip" "$main_json"
+              fi
+            fi
+          fi
+
+          PR_BUNDLE_SIZE="$pr_json" MAIN_BUNDLE_SIZE="$main_json" node - <<'NODE' > /tmp/bundle-table.md
+          const fs = require('node:fs');
+
+          function readSize(path) {
+            try {
+              const stat = fs.statSync(path);
+              if (!stat.isFile() || stat.size > 4096) return null;
+              const parsed = JSON.parse(fs.readFileSync(path, 'utf8'));
+              if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+              const first = parsed.firstLoadGzipBytes;
+              const lazy = parsed.largestLazyChunkGzipBytes;
+              if (!Number.isFinite(first) || !Number.isFinite(lazy)) return null;
+              if (first < 0 || lazy < 0) return null;
+              return { first, lazy };
+            } catch {
+              return null;
+            }
+          }
+
+          const pr = readSize(process.env.PR_BUNDLE_SIZE);
+          const main = readSize(process.env.MAIN_BUNDLE_SIZE);
+          const kb = (bytes) => `${(bytes / 1024).toFixed(1)} kB`;
+
+          console.log('### Bundle size (gzip)');
+          console.log('');
+          if (!pr) {
+            console.log('Bundle size data is not available for this build.');
+          } else if (main) {
+            console.log('| Metric | This PR | main |');
+            console.log('| --- | ---: | ---: |');
+            console.log(`| First-load JS | ${kb(pr.first)} | ${kb(main.first)} |`);
+            console.log(`| Largest lazy chunk | ${kb(pr.lazy)} | ${kb(main.lazy)} |`);
+          } else {
+            console.log('| Metric | This PR |');
+            console.log('| --- | ---: |');
+            console.log(`| First-load JS | ${kb(pr.first)} |`);
+            console.log(`| Largest lazy chunk | ${kb(pr.lazy)} |`);
+            console.log('');
+            console.log('_main baseline is not available yet._');
+          }
+          NODE
+
       - name: Upsert the preview comment
         if: steps.preview.outputs.number != ''
         env:
@@ -86,6 +169,7 @@ jobs:
           marker='<!-- docforum-pr-preview -->'
           artifact_url="https://github.com/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/artifacts/${ARTIFACT}"
           short_sha="${HEAD_SHA:0:7}"
+          bundle_table=$(cat /tmp/bundle-table.md)
 
           body=$(cat <<EOF
           $marker
@@ -99,6 +183,8 @@ jobs:
           - To view it locally: unzip the artifact, then serve the folder (for example
             \`npx serve <folder>\`) and open the URL it prints.
           - The artifact expires after 14 days and is replaced on every push to this PR.
+
+          ${bundle_table}
           EOF
           )
 

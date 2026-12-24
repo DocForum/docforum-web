@@ -1,0 +1,1 @@
+Phase W5: show a facility's pending payout wallet change and its 24-hour cool-down (issue #422): WalletLinkForm displays the pending change, the cool-down deadline and a success message after re-linking. Mock wallet-link handler returns a future `effectiveAt` on re-link.
