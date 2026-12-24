@@ -477,6 +477,20 @@ const CATALOGUE: Record<string, Entry> = {
     defaultMessage: 'A wallet is already linked to this facility.',
     action: 'none',
   },
+
+  // New codes (issue #500)
+  REQUEST_BODY: {
+    messageId: 'errors.requestBody',
+    defaultMessage: 'The request body is invalid or missing required fields.',
+    action: 'fix_input',
+    actionMessageId: 'errors.actions.reviewFields',
+    defaultActionMessage: 'Review fields',
+  },
+  FOLLOW_UP: {
+    messageId: 'errors.followUp',
+    defaultMessage: 'A follow‑up is required to complete this action.',
+    action: 'none',
+  },
   WALLET_NOT_LINKED: {
     messageId: 'errors.walletNotLinked',
     defaultMessage: 'You must link a wallet before you can fund payments.',
@@ -506,6 +520,13 @@ const CATALOGUE: Record<string, Entry> = {
     actionMessageId: 'errors.actions.contactSupport',
     defaultActionMessage: 'Contact support',
   },
+  ATTACHMENT_LINK: {
+    messageId: 'errors.attachmentLink',
+    defaultMessage: 'Could not generate an attachment link. Try again.',
+    action: 'retry',
+    actionMessageId: 'errors.actions.retry',
+    defaultActionMessage: 'Try again',
+  },
   PRICE_ON_REQUEST: {
     messageId: 'errors.priceOnRequest',
     defaultMessage: 'This service requires price on request. Contact the facility before creating an order.',
@@ -519,6 +540,11 @@ const CATALOGUE: Record<string, Entry> = {
     action: 'retry',
     actionMessageId: 'errors.actions.retry',
     defaultActionMessage: 'Try again',
+  },
+  DUPLICATE_RECORD: {
+    messageId: 'errors.duplicateRecord',
+    defaultMessage: 'A record with that identifier already exists.',
+    action: 'none',
   },
 
   // Pagination / Keyset cursors
