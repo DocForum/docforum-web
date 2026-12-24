@@ -604,10 +604,25 @@ export function describeError(error: unknown): ErrorDescriptor {
   return { code: UNKNOWN_ERROR_CODE, ...FALLBACK };
 }
 
+/** True for failures where a support reference helps: server errors (5xx)
+ * and network-shaped failures. Validation errors the user can fix are not
+ * server failures and get no reference (issue #472). */
+export function isServerOrNetworkFailure(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false;
+  return error.code === NETWORK_ERROR_CODE || error.status === 0 || error.status >= 500;
+}
+
 /** Support reference to show with unknown errors — the backend request id. */
 export function supportReference(error: unknown): string | null {
   if (error instanceof ApiError && error.requestId) return error.requestId;
   return null;
+}
+
+/** Support reference for error screens: only 5xx and network-shaped failures
+ * with a request id (issue #472). */
+export function errorReference(error: unknown): string | null {
+  if (!isServerOrNetworkFailure(error)) return null;
+  return supportReference(error);
 }
 
 /** Codes the UI knows how to explain — used by tests and docs. */

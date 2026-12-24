@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'react-intl';
 import { ErrorBoundary } from './ErrorBoundary';
+import { ApiError } from '../services/api-client';
 
 let shouldThrow = true;
 let throwOnRender = true;
@@ -105,6 +106,22 @@ describe('ErrorBoundary', () => {
     );
 
     expect(screen.getByText('This page could not be shown')).toBeInTheDocument();
+  });
+
+  it('shows a copyable reference for a 5xx ApiError (#472)', () => {
+    function ApiBoom(): React.ReactElement {
+      throw new ApiError('server down', 503, undefined, {
+        requestId: 'abcd1234-5678-90ef-1122-334455667788',
+      });
+    }
+    renderWithIntl(
+      <ErrorBoundary level="route">
+        <ApiBoom />
+      </ErrorBoundary>,
+    );
+
+    expect(screen.getByText('Reference: abcd1234')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy support reference' })).toBeInTheDocument();
   });
 
   it('calls onReset after a retry so callers can refetch', () => {

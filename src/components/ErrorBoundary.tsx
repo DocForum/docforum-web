@@ -1,6 +1,7 @@
 import { Component, useContext, type ErrorInfo, type ReactNode } from 'react';
 import { IntlContext } from 'react-intl';
-import { describeError, supportReference } from '../services/error-catalogue';
+import { describeError, errorReference } from '../services/error-catalogue';
+import { SupportReference } from './states/SupportReference';
 import { shortRelease } from '../utils/monitoring';
 import { Button } from './Button';
 import styles from './ErrorBoundary.module.css';
@@ -91,7 +92,7 @@ export function ErrorFallback({
   // that case while still using the active locale in the normal app tree.
   const intl = useContext(IntlContext);
   const descriptor = describeError(error);
-  const reference = supportReference(error);
+  const reference = errorReference(error);
   // The build's short commit SHA (issue #521), so support can tell an error
   // from the current deploy from one in a cached old bundle.
   const build = shortRelease(import.meta.env.VITE_APP_RELEASE);
@@ -125,9 +126,12 @@ export function ErrorFallback({
       <Heading className={styles.title}>{title ?? defaultTitle}</Heading>
       <p className={styles.message}>{message}</p>
       {reference && (
-        <p className={styles.reference}>
-          {format('errors.reference', 'Reference: {reference}', { reference })}
-        </p>
+        <SupportReference
+          reference={reference}
+          formatLabel={(short) =>
+            format('errors.reference', 'Reference: {reference}', { reference: short })
+          }
+        />
       )}
       {build && (
         <p className={styles.reference}>{format('errors.build', 'Build: {build}', { build })}</p>
