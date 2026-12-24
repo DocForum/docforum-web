@@ -388,13 +388,6 @@ const CATALOGUE: Record<string, Entry> = {
     defaultMessage: 'Your account cannot be deleted while orders or funded payments are still active.',
     action: 'none',
   },
-  GUARDIANSHIP_INACTIVE: {
-    messageId: 'errors.guardianshipInactive',
-    defaultMessage: 'Your guardianship period is inactive. Contact support to reactivate.',
-    action: 'contact_support',
-    actionMessageId: 'errors.actions.contactSupport',
-    defaultActionMessage: 'Contact support',
-  },
 
   // Consultation & Referrals
   CONSULTATION_NOTE_SIGNED: {
@@ -496,6 +489,8 @@ const CATALOGUE: Record<string, Entry> = {
   FOLLOW_UP: {
     messageId: 'errors.followUp',
     defaultMessage: 'A follow‑up is required to complete this action.',
+    action: 'none',
+  },
   WALLET_NOT_LINKED: {
     messageId: 'errors.walletNotLinked',
     defaultMessage: 'You must link a wallet before you can fund payments.',
@@ -520,6 +515,10 @@ const CATALOGUE: Record<string, Entry> = {
   ATTACHMENT_LINK: {
     messageId: 'errors.attachmentLink',
     defaultMessage: 'Could not generate an attachment link. Try again.',
+    action: 'retry',
+    actionMessageId: 'errors.actions.retry',
+    defaultActionMessage: 'Try again',
+  },
   PRICE_ON_REQUEST: {
     messageId: 'errors.priceOnRequest',
     defaultMessage: 'This service requires price on request. Contact the facility before creating an order.',
@@ -538,7 +537,7 @@ const CATALOGUE: Record<string, Entry> = {
     messageId: 'errors.duplicateRecord',
     defaultMessage: 'A record with that identifier already exists.',
     action: 'none',
-    defaultActionMessage: 'Dismiss',
+  },
 
   // Pagination / Keyset cursors
   INVALID_CURSOR: {

@@ -1,6 +1,5 @@
 import '@testing-library/jest-dom/vitest';
 import { afterAll, afterEach, beforeAll, expect } from 'vitest';
-import 'vitest-dom/extend-expect';
 import { cleanup } from '@testing-library/react';
 import { toHaveNoViolations } from 'jest-axe';
 import { server } from './server';

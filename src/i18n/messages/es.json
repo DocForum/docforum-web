@@ -908,8 +908,6 @@
   "errors.followUp": "Se requiere una seguimiento para completar esta acción.",
   "errors.attachmentLink": "No se pudo generar un vínculo de anexo. Inténtalo de nuevo.",
   "errors.duplicateRecord": "Ya existe un registro con ese identificador.",
-  "errors.wrongPassword": "Esa contraseña no está correcta. Inténtalo de nuevo.",
-  "errors.guardianshipInactive": "Tu período de tutela está inactivo. Contacta al soporte para reactivarlo.",
   "errors.walletNotLinked": "Debe vincular una billetera antes de poder realizar pagos.",
   "errors.wrongPassword": "That password is not right. Try again.",
   "facility.payoutBlocked.setupLink": "Abrir configuración de cartera",

@@ -14,11 +14,7 @@ import { useAuthStore } from '../../../store/auth-store';
 import { useProfileStore } from '../../../store/profile-store';
 import { appointmentKeys } from '../../../query-keys';
 
-const useProfileId = () => useProfileStore((selectedProfile) => selectedProfile?.id);
-
-export const APPOINTMENTS_KEY = appointmentKeys.mine(
-  useProfileStore.getState().selectedProfileId,
-);
+export const APPOINTMENTS_KEY = appointmentKeys.mine();
 
 export const appointmentsKeys = {
   all: ['appointments'] as const,
@@ -35,46 +31,41 @@ export const appointmentsKeys = {
  * always keeps seeing the appointments they already had while a fresh read is
  * in flight (the "never zero appointments mid-reschedule" constraint). */
 /** Shared by `useMyAppointments` and the route loaders that prefetch it (#112). */
-export function myAppointmentsQueryOptions(accessToken: string | null) {
+export function myAppointmentsQueryOptions(accessToken: string | null, profileId?: string | null) {
+  const profile = profileId ?? undefined;
   return queryOptions({
-    queryKey: APPOINTMENTS_KEY,
-    queryFn: ({ signal }) => appointmentsService.listMyAppointments(accessToken!, signal),
+    queryKey: appointmentKeys.mine(profile),
+    queryFn: ({ signal }) =>
+      profile
+        ? appointmentsService.listMyAppointments(accessToken!, signal, profile)
+        : appointmentsService.listMyAppointments(accessToken!, signal),
     enabled: Boolean(accessToken),
   });
 }
 
 export function useMyAppointments() {
   const accessToken = useAuthStore((state) => state.accessToken);
-  const profileId = useProfileStore((state) => state.selectedProfileId ?? null);
+  const profileId = useProfileStore((state) => state.selectedProfileId);
 
   return useQuery({
-    queryKey: appointmentKeys.mine(profileId),
-    queryFn: () => {
-      if (profileId) {
-        return appointmentsService.listMyAppointments(accessToken!, profileId);
-      }
-      return appointmentsService.listMyAppointments(accessToken!);
-    },
-    enabled: Boolean(accessToken),
-    ...myAppointmentsQueryOptions(accessToken),
+    ...myAppointmentsQueryOptions(accessToken, profileId),
     placeholderData: keepPreviousData,
   });
 }
 
 /** Resolves `:id` against the patient's own `/appointments/mine` before
- * anything else runs: `docforum-core` has no `GET /appointments/:id`, and
- * matching locally means a forwarded or guessed id can never surface another
- * patient's appointment — it resolves to `null` and the page says not found.
- * `null` is "not yours / not found", never "you have no appointments". */
+ * anything else runs. When a guardian is acting for a dependent, the read is
+ * scoped to that profile. `null` is "not yours / not found", never "you have
+ * no appointments". */
 export function useAppointmentDetail(appointmentId?: string) {
   const accessToken = useAuthStore((state) => state.accessToken);
-  const profileId = useProfileStore((state) => state.selectedProfileId ?? null);
+  const profileId = useProfileStore((state) => state.selectedProfileId);
 
   return useQuery({
     queryKey: appointmentsKeys.detail(appointmentId ?? 'unknown'),
     queryFn: async () => {
       const appointments = profileId
-        ? await appointmentsService.listMyAppointments(accessToken!, profileId)
+        ? await appointmentsService.listMyAppointments(accessToken!, undefined, profileId)
         : await appointmentsService.listMyAppointments(accessToken!);
       return appointments.find((appointment) => appointment.id === appointmentId) ?? null;
     },

@@ -908,8 +908,6 @@
   "errors.followUp": "A follow‑up is required to complete this action.",
   "errors.attachmentLink": "Could not generate an attachment link. Try again.",
   "errors.duplicateRecord": "A record with that identifier already exists.",
-  "errors.wrongPassword": "That password is not right. Try again.",
-  "errors.guardianshipInactive": "Your guardianship period is inactive. Contact support to reactivate.",
   "errors.walletNotLinked": "You must link a wallet before you can fund payments.",
   "errors.wrongPassword": "That password is not right. Try again.",
   "facility.payoutBlocked.setupLink": "Open wallet setup",

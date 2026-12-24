@@ -27,9 +27,13 @@ import type {
   PatientAppointment,
 } from '../types/models';
 
-export function listMyAppointments(accessToken: string, profileId?: string, signal?: AbortSignal): Promise<PatientAppointment[]> {
-  const path = profileId ? `/appointments/mine?profileId=${profileId}` : '/appointments/mine';
-  return apiFetch<PatientAppointment[]>(path, { accessToken, signal });
+export function listMyAppointments(
+  accessToken: string,
+  signal?: AbortSignal,
+  patientProfileId?: string,
+): Promise<PatientAppointment[]> {
+  const query = patientProfileId ? `?patientProfileId=${encodeURIComponent(patientProfileId)}` : '';
+  return apiFetch<PatientAppointment[]>(`/appointments/mine${query}`, { accessToken, signal });
 }
 
 /** REAL (Phase 1 intake module): creates a structured intake record for the
@@ -113,17 +117,6 @@ export function rescheduleAppointment(
   });
 }
 
-/** Cancel an appointment.
- *  PATCH /appointments/{appointmentId}/cancel with no body.
- *   200 → appointment cancelled
- *   404 → appointment not found (silently succeed)
- *   409 → conflict (e.g. already cancelled, silently succeed) */
-export function cancelAppointment(
-  appointmentId: string,
-  accessToken: string,
-): Promise<void> {
-  return apiFetch<void>(`/appointments/${appointmentId}/cancel`, {
-    method: 'PATCH',
 /** ASSUMED (docforum-core#56 — cancellation policy). The policy is per
  * appointment, so the cutoff and slot-release values the dialog quotes are the
  * ones the backend will enforce, not a hard-coded constant here. */
@@ -144,14 +137,26 @@ export function getCancellationPolicy(
  *   200/201 → the cancelled appointment, including what the backend decided
  *   409     → the appointment changed since it was loaded (`expectedUpdatedAt`)
  *   422     → the backend rejected the cancellation under its policy */
+export function cancelAppointment(appointmentId: string, accessToken: string): Promise<CancelledAppointment>;
 export function cancelAppointment(
   appointmentId: string,
   input: CancelAppointmentInput,
   accessToken: string,
+): Promise<CancelledAppointment>;
+export function cancelAppointment(
+  appointmentId: string,
+  inputOrToken: CancelAppointmentInput | string,
+  maybeToken?: string,
 ): Promise<CancelledAppointment> {
+  if (typeof inputOrToken === 'string') {
+    return apiFetch<CancelledAppointment>(`/appointments/${appointmentId}/cancel`, {
+      method: 'PATCH',
+      accessToken: inputOrToken,
+    });
+  }
   return apiFetch<CancelledAppointment>(`/appointments/${appointmentId}/cancel`, {
     method: 'POST',
-    body: input,
-    accessToken,
+    body: inputOrToken,
+    accessToken: maybeToken!,
   });
 }

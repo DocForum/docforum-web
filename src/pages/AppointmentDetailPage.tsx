@@ -72,9 +72,9 @@ export function AppointmentDetailPage() {
   const clinician = useClinician(appointment?.doctorProfileId);
   const accessToken = useAuthStore((state) => state.accessToken);
   const [showReschedule, setShowReschedule] = useState(false);
+  const [showCancel, setShowCancel] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
-  const [showCancel, setShowCancel] = useState(false);
   const rescheduleTriggerRef = useRef<HTMLButtonElement>(null);
   const cancelTriggerRef = useRef<HTMLButtonElement>(null);
   const statusRef = useRef<HTMLSpanElement>(null);
@@ -104,6 +104,7 @@ export function AppointmentDetailPage() {
       setIsCancelling(false);
     }
   };
+
   // The reschedule panel is inline (not a modal), so focus does not return on
   // its own when it closes. Put focus back on the Reschedule trigger.
   useEffect(() => {
@@ -247,6 +248,8 @@ export function AppointmentDetailPage() {
         {cancelError && (
           <p className="error" role="alert">
             {cancelError}
+          </p>
+        )}
         {appointment.status === 'scheduled' && !appointment.intake && (
           <p className={styles.detail}>
             <Link to={paths.patient.intake(appointment.id)}>Complete your intake</Link>
@@ -255,14 +258,14 @@ export function AppointmentDetailPage() {
         )}
         {window.allowed ? (
           <div className={styles.actions}>
-            <Button onClick={() => setShowReschedule(true)}>Reschedule</Button>
-            <Button onClick={handleCancel} loading={isCancelling} disabled={appointment.status !== 'scheduled'}>
-              Cancel
             <Button ref={rescheduleTriggerRef} onClick={() => setShowReschedule(true)}>
               Reschedule
             </Button>
             <Button ref={cancelTriggerRef} variant="secondary" onClick={() => setShowCancel(true)}>
               Cancel appointment
+            </Button>
+            <Button onClick={handleCancel} loading={isCancelling} disabled={appointment.status !== 'scheduled'}>
+              Cancel
             </Button>
           </div>
         ) : (
