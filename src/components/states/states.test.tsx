@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { render, screen } from '../../test/render';
+import { fireEvent, render, screen } from '../../test/render';
 import { ApiError, ApiTimeoutError } from '../../services/api-client';
 import { EmptyState } from './EmptyState';
 import { InlineError } from './InlineError';
@@ -182,5 +182,93 @@ describe('queryErrorMessage', () => {
     expect(queryErrorMessage(new ApiError('Bad request detail', 422))).toBe('Bad request detail');
     expect(queryErrorMessage(new Error('plain failure'))).toBe('plain failure');
     expect(queryErrorMessage(undefined)).toBe('Something went wrong.');
+  });
+});
+
+describe('SupportReference (#472)', () => {
+  afterEach(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+    vi.restoreAllMocks();
+  });
+
+  it('shows the first 8 characters and copies the full request id', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+
+    render(
+      <PageError
+        title="Orders couldn't be loaded"
+        message="The server had a problem."
+        reference="abcd1234-5678-90ef"
+      />,
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Reference: abcd1234');
+    fireEvent.click(screen.getByRole('button', { name: 'Copy support reference' }));
+
+    expect(writeText).toHaveBeenCalledWith('abcd1234-5678-90ef');
+    expect(await screen.findByText('Copied')).toBeInTheDocument();
+  });
+
+  it('selects the reference text when the Clipboard API is unavailable', () => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+
+    render(<InlineError message="The server had a problem." reference="abcd1234-5678-90ef" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy support reference' }));
+
+    const selected = screen.getByLabelText('Full support reference') as HTMLInputElement;
+    expect(selected.value).toBe('abcd1234-5678-90ef');
+    expect(selected.selectionStart).toBe(0);
+    expect(selected.selectionEnd).toBe(selected.value.length);
+    expect(screen.getByRole('status')).toHaveTextContent('Reference selected. Press Ctrl+C to copy.');
+  });
+
+  it('omits the reference when no request id is given', () => {
+    render(<InlineError message="The server had a problem." />);
+    expect(screen.queryByText(/Reference:/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Copy support reference' })).not.toBeInTheDocument();
+  });
+});
+
+describe('QueryState support reference (#472)', () => {
+  it('shows a reference for 5xx and network errors, not for validation errors', () => {
+    const { rerender } = render(
+      <QueryState
+        result={result({
+          isError: true,
+          error: new ApiError('boom', 500, undefined, { requestId: 'abcd1234-5678-90ef' }),
+        })}
+      >
+        <p>never</p>
+      </QueryState>,
+    );
+    expect(screen.getByText(/Reference: abcd1234/)).toBeInTheDocument();
+
+    rerender(
+      <QueryState
+        result={result({
+          isError: true,
+          error: new ApiError('offline', 0, undefined, {
+            code: 'NETWORK_ERROR',
+            requestId: 'abcd1234-5678-90ef',
+          }),
+        })}
+      >
+        <p>never</p>
+      </QueryState>,
+    );
+    expect(screen.getByText(/Reference: abcd1234/)).toBeInTheDocument();
+
+    rerender(
+      <QueryState
+        result={result({
+          isError: true,
+          error: new ApiError('fix input', 400, undefined, { requestId: 'abcd1234-5678-90ef' }),
+        })}
+      >
+        <p>never</p>
+      </QueryState>,
+    );
+    expect(screen.queryByText(/Reference:/)).not.toBeInTheDocument();
   });
 });
