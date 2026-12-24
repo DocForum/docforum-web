@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { phiScrubber, phiBeforeBreadcrumb } from './phi-scrubber';
+import { ApiError } from '../services/api-client';
 
 const baseEvent = {
   message: 'Something broke',
@@ -152,5 +153,30 @@ describe('phiBeforeBreadcrumb', () => {
 
   it('returns a breadcrumb unchanged when nothing is sensitive', () => {
     expect(phiBeforeBreadcrumb({ type: 'navigation', message: 'nav' } as any, {})).not.toBeNull();
+  });
+});
+
+describe('phiScrubber request id tag (#471)', () => {
+  it('adds request_id after scrubbing when the original error is an ApiError', () => {
+    const error = new ApiError('boom', 500, undefined, {
+      code: 'INTERNAL_ERROR',
+      requestId: 'req-abc-123456',
+    });
+
+    const scrubbed = phiScrubber(freshEvent() as any, { originalException: error } as any) as any;
+
+    expect(scrubbed.tags.request_id).toBe('req-abc-123456');
+    // The rest of the event was still scrubbed.
+    expect(scrubbed.tags.email).toBe('[redacted]');
+    expect(scrubbed.request.headers).toBeUndefined();
+  });
+
+  it('does not add request_id for non-API errors or an error without an id', () => {
+    const plain = phiScrubber(freshEvent() as any, { originalException: new Error('plain') } as any) as any;
+    expect(plain.tags.request_id).toBeUndefined();
+
+    const noId = new ApiError('boom', 500);
+    const scrubbed = phiScrubber(freshEvent() as any, { originalException: noId } as any) as any;
+    expect(scrubbed.tags.request_id).toBeUndefined();
   });
 });

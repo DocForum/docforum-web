@@ -6,6 +6,7 @@ import { PageError } from '../components/states/PageError';
 import { Skeleton } from '../components/states/Skeleton';
 import { CancelAppointmentDialog } from '../features/appointments/components/CancelAppointmentDialog';
 import { QueuePanel } from '../features/appointments/components/QueuePanel';
+import { VisitSummary } from '../features/appointments/components/VisitSummary';
 import { RescheduleDialog } from '../features/appointments/components/RescheduleDialog';
 import { rescheduleWindow } from '../features/appointments/cutoff';
 import { useAppointmentDetail, useClinician } from '../features/appointments/hooks/useAppointments';
@@ -235,7 +236,12 @@ export function AppointmentDetailPage() {
         <IntakeSummary intake={appointment.intake} />
 
         {isClosedVisit(appointment.status) ? (
-          <p className={styles.notice}>{CLOSED_COPY[appointment.status]}</p>
+          <>
+            <p className={styles.notice}>{CLOSED_COPY[appointment.status]}</p>
+            {appointment.status === 'completed' && (
+              <VisitSummary appointment={appointment} />
+            )}
+          </>
         ) : appointment.status === 'scheduled' && !isOnSlotDay(appointment, now) ? (
           <p className={styles.notice}>
             Check-in opens on the day of your visit ({formatSlotDate(slot.startTime, now)}).

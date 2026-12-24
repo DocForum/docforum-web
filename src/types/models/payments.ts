@@ -8,8 +8,20 @@ export interface WalletLink {
   id: string;
   facilityId: string;
   stellarPublicKey: string;
+  /** When this link becomes the active payee (cool-down end). Immediate links
+   * are now or in the past. */
+  effectiveAt: string;
   createdAt: string;
   updatedAt: string;
+}
+
+/** A facility payout wallet change still inside its cool-down window (issue #423). */
+export interface PendingWalletLink {
+  facilityName: string;
+  newStellarPublicKey: string;
+  previousStellarPublicKey: string;
+  linkedAt: string;
+  effectiveAt: string;
 }
 
 export type OrderTypeForPayment = 'prescription' | 'lab_order';

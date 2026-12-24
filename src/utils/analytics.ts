@@ -7,6 +7,13 @@
 // - Strip ids and tokens from tracked URLs.
 // - Respect Do Not Track / Global Privacy Control.
 // - CSP must allow only the configured analytics origin.
+import { matchPath } from 'react-router-dom';
+import { ApiError } from '../services/api-client';
+import {
+  describeError,
+  isKnownErrorCode,
+  UNKNOWN_ERROR_CODE,
+} from '../services/error-catalogue';
 
 // ─── Lazy env getters (so tests can stub envs after module load) ────────
 
@@ -80,6 +87,7 @@ export const ALLOWED_EVENTS = [
   'data_export_requested',
   'consultation_signed',
   'order_created',
+  'api_error',
 ] as const;
 
 export type AnalyticsEvent = (typeof ALLOWED_EVENTS)[number];
@@ -93,12 +101,123 @@ export interface AnalyticsEventProperties {
   data_export_requested?: Record<string, never>;
   consultation_signed?: Record<string, never>;
   order_created?: { orderType: 'prescription' | 'lab_order' };
+  api_error?: { code: string; status: number; route: string };
   pageview?: Record<string, never>;
+}
+
+// ─── Route patterns (issue #473) ──────────────────────────────────────────
+// `api_error.route` is the matched route pattern, never the concrete path.
+// Parametric routes come first; every static app route follows so a known
+// screen keeps its name without carrying an id. Anything else is `/unknown`.
+const ROUTE_PATTERNS = [
+  '/patient/appointments/:appointmentId/intake',
+  '/patient/appointments/:appointmentId',
+  '/patient/orders/:orderId',
+  '/patient/referrals/:referralId',
+  '/patient/messages/:threadId',
+  '/patient/results/:resultId',
+  '/admin/verifications/:doctorProfileId',
+  '/admin/disputes/:disputeId',
+  '/doctor/consultation/:appointmentId',
+  '/doctor/messages/:threadId',
+  '/doctor/patient-chart/:patientProfileId',
+  '/doctor/referrals/:referralId',
+  '/payments/:intentId',
+  '/appointments/:id',
+  '/doctors/:doctorId',
+  '/care/threads/:threadId',
+  '/care/:threadId',
+  '/',
+  '/login',
+  '/signup',
+  '/forgot-password',
+  '/reset-password',
+  '/verify-email',
+  '/claim-account',
+  '/invite',
+  '/account-deleted',
+  '/account/security',
+  '/account/access-log',
+  '/notifications',
+  '/settings/notifications',
+  '/privacy',
+  '/privacy/analytics',
+  '/accessibility',
+  '/faq',
+  '/how-it-works',
+  '/for-doctors',
+  '/for-facilities',
+  '/payments',
+  '/care',
+  '/patient',
+  '/patient/search',
+  '/patient/doctors',
+  '/patient/book',
+  '/patient/appointments',
+  '/patient/dependents',
+  '/patient/referrals',
+  '/patient/waitlist',
+  '/patient/health',
+  '/patient/facilities',
+  '/patient/orders',
+  '/patient/messages',
+  '/patient/settings',
+  '/patient/care',
+  '/patient/results',
+  '/doctor',
+  '/doctor/insights',
+  '/doctor/consultations',
+  '/doctor/messages',
+  '/doctor/verification',
+  '/doctor/settings',
+  '/doctor/referrals',
+  '/doctor/referrals/sent',
+  '/facility',
+  '/facility/verify',
+  '/facility/payments',
+  '/facility/team',
+  '/facility/integrations',
+  '/facility/insights',
+  '/facility/settings',
+  '/admin',
+  '/admin/audit',
+  '/admin/referrals',
+  '/admin/verifications',
+  '/admin/verification',
+  '/admin/disputes',
+  '/admin/system',
+  '/admin/flags',
+  '/admin/catalogs',
+  '/admin/metrics',
+  '/admin/users',
+  '/admin/payments/console',
+] as const;
+
+function currentAppPathname(): string {
+  if (typeof window === 'undefined') return '/';
+  const hash = window.location.hash;
+  if (hash.startsWith('#/')) {
+    const hashPath = hash.slice(1);
+    const queryIndex = hashPath.indexOf('?');
+    const path = queryIndex >= 0 ? hashPath.slice(0, queryIndex) : hashPath;
+    return path || '/';
+  }
+  return window.location.pathname || '/';
+}
+
+/** Reduce a path or URL to a route pattern. Never keeps a concrete id. */
+export function routePattern(pathOrUrl: string): string {
+  const path = (pathOrUrl.startsWith('http') ? scrubUrl(pathOrUrl) : pathOrUrl.split(/[?#]/)[0]) || '/';
+  for (const pattern of ROUTE_PATTERNS) {
+    if (matchPath({ path: pattern, end: true }, path)) return pattern;
+  }
+  return '/unknown';
 }
 
 // ─── Tracking ───────────────────────────────────────────────────────────
 
 let lastPageviewPath: string | null = null;
+let seenApiErrors = new Set<string>();
 
 function isEnabled(): boolean {
   if (isTrackingBlocked()) return false;
@@ -139,6 +258,8 @@ export function trackPageview(url: string): void {
   // Deduplicate: don't send the same scrubbed path twice in a row.
   if (lastPageviewPath === scrubbedPath) return;
   lastPageviewPath = scrubbedPath;
+  // A new page view starts a new de-duplication window for api_error.
+  seenApiErrors = new Set<string>();
   send({ event: 'pageview', path: scrubbedPath });
 }
 
@@ -149,7 +270,30 @@ export function trackEvent<E extends AnalyticsEvent>(
   send({ event, path: scrubUrl(window.location.href), props: props as Record<string, unknown> | undefined });
 }
 
+/**
+ * Record one failed API request (issue #473): code, HTTP status and route
+ * pattern only. The code is limited to the error catalogue; anything else is
+ * sent as `UNKNOWN`. Repeated failures for the same code and route within one
+ * page view are sent once. Disabled by the same endpoint/DNT/GPC gate as every
+ * other event.
+ */
+export function trackApiError(error: unknown, route?: string): void {
+  if (!(error instanceof ApiError)) return;
+  const status = Number.isFinite(error.status) ? Math.trunc(error.status) : 0;
+  const descriptor = describeError(error);
+  const code =
+    descriptor.code !== UNKNOWN_ERROR_CODE && isKnownErrorCode(descriptor.code)
+      ? descriptor.code
+      : 'UNKNOWN';
+  const pattern = routePattern(route ?? currentAppPathname());
+  const key = `${code}|${pattern}`;
+  if (seenApiErrors.has(key)) return;
+  seenApiErrors.add(key);
+  trackEvent('api_error', { code, status, route: pattern });
+}
+
 // Reset dedup state (for tests).
 export function _resetAnalytics(): void {
   lastPageviewPath = null;
+  seenApiErrors = new Set<string>();
 }
