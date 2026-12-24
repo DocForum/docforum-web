@@ -41,6 +41,8 @@ export const handlers = [
   ...adminUserHandlers,
   ...adminVerificationHandlers,
   ...adminMetricsHandlers,
+  // `/appointments/doctor` must win over `/appointments/:id`.
+  ...doctorTodayHandlers,
   ...appointmentHandlers,
   ...labResultHandlers,
   ...dependentHandlers,
@@ -49,7 +51,6 @@ export const handlers = [
   ...consultationHandlers,
   ...consultationOrderHandlers,
   ...followUpHandlers,
-  ...doctorTodayHandlers,
   ...queueHandlers,
   ...messagingHandlers,
   ...notificationHandlers,

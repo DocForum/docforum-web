@@ -17,6 +17,7 @@ import {
 } from '../hooks/useWaitlist';
 import { WINDOW_LABEL } from '../window-label';
 import styles from './Waitlist.module.css';
+import { paths } from '../../../routes/paths';
 
 const STATUS_LABEL: Record<WaitlistStatus, string> = {
   waiting: 'Waiting',
@@ -148,7 +149,7 @@ function WaitlistRow({ entry }: { entry: WaitlistEntry }) {
       ) : (
         <p className={styles.entryDetail}>
           {entry.status === 'booked' ? (
-            <Link to="/patient">See this appointment on your care summary</Link>
+            <Link to={paths.patient.root}>See this appointment on your care summary</Link>
           ) : (
             'This entry is no longer active.'
           )}
@@ -184,7 +185,7 @@ export function WaitlistManager() {
       <EmptyState
         title="You’re not on a waitlist"
         description="When the doctor or specialty you need has no openings, join the waitlist and we’ll offer you a held slot when one frees up."
-        action={{ label: 'Find a doctor', to: '/patient/search' }}
+        action={{ label: 'Find a doctor', to: paths.patient.search }}
       />
     );
   }

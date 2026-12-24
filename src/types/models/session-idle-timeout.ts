@@ -38,8 +38,17 @@ export type VerificationStatus = 'pending' | 'verified' | 'rejected';
 export interface PatientProfile {
   id: string;
   userId: string;
-  fullName: string; // assumed — not yet in schema.prisma
-  dateOfBirth?: string; // assumed — not yet in schema.prisma
+  fullName: string;
+  /** ISO timestamp at UTC midnight, or null when none was recorded. */
+  dateOfBirth?: string | null;
+  /** Optimistic-concurrency version; the same number the `ETag` carries. */
+  version?: number;
+}
+
+/** `PATCH /patients/me`: at least one field, `dateOfBirth` as `YYYY-MM-DD`. */
+export interface UpdatePatientProfileInput {
+  fullName?: string;
+  dateOfBirth?: string;
 }
 
 export interface DoctorProfile {

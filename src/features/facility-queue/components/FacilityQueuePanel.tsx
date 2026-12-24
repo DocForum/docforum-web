@@ -19,9 +19,10 @@ import {
 } from '../hooks/useFacilityQueue';
 import styles from './FacilityQueuePanel.module.css';
 import { ZonedTime } from '../../../i18n/components/ZonedTime';
+import { Upload } from '../../../components/Upload';
+import type { UploadContext } from '../../../components/Upload';
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
-const ALLOWED_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
 
 type QueueFilter = 'all' | 'active' | 'done';
 
@@ -126,86 +127,25 @@ interface LabResultUploaderProps {
     itemId: string,
     file: File,
     onProgress?: (percent: number) => void,
+    signal?: AbortSignal,
   ) => Promise<unknown>;
 }
 
 function LabResultUploader({ itemId, result, isUploading, onUpload }: LabResultUploaderProps) {
-  const [file, setFile] = useState<File | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [progress, setProgress] = useState(0);
-
-  const matchesMagicBytes = async (selected: File) => {
-    const bytes = new Uint8Array(await selected.slice(0, 16).arrayBuffer());
-    if (selected.type === 'application/pdf') {
-      return String.fromCharCode(...bytes.slice(0, 5)) === '%PDF-';
-    }
-    if (selected.type === 'image/png') {
-      return bytes.length >= 8
-        && bytes[0] === 0x89
-        && String.fromCharCode(...bytes.slice(1, 4)) === 'PNG'
-        && bytes[4] === 0x0d
-        && bytes[5] === 0x0a
-        && bytes[6] === 0x1a
-        && bytes[7] === 0x0a;
-    }
-    if (selected.type === 'image/jpeg') {
-      return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-    }
-    return false;
-  };
-
-  const selectFile = async (selected: File | null) => {
-    setError(null);
-    setProgress(0);
-    if (!selected) {
-      setFile(null);
-      return;
-    }
-    if (!ALLOWED_TYPES.includes(selected.type)) {
-      setError('Upload a PDF, JPEG, or PNG file.');
-      setFile(null);
-      return;
-    }
-    if (selected.size > MAX_FILE_BYTES) {
-      setError('The file must be 10 MB or smaller.');
-      setFile(null);
-      return;
-    }
-    if (!(await matchesMagicBytes(selected))) {
-      setError('The file contents do not match the selected PDF, JPEG, or PNG type.');
-      setFile(null);
-      return;
-    }
-    setFile(selected);
-  };
-
-  const upload = async () => {
-    if (!file) return;
+  const uploadFile = async (file: File, context: UploadContext) => {
     try {
-      await onUpload(itemId, file, setProgress);
-      setFile(null);
-    } catch (uploadError) {
-      if (uploadError instanceof ApiError) {
-        if (uploadError.code === 'LAB_RESULT_UNSUPPORTED_TYPE') {
-          setError('This file type is not supported. Upload a PDF, JPEG, or PNG.');
-        } else if (uploadError.code === 'LAB_RESULT_CONTENT_MISMATCH') {
-          setError('The file contents do not match its declared PDF, JPEG, or PNG type.');
-        } else if (uploadError.code === 'LAB_RESULT_TOO_LARGE') {
-          setError('The file must be 10 MB or smaller.');
-        } else if (uploadError.code === 'LAB_RESULT_ALREADY_ATTACHED') {
-          setError('A lab result is already attached to this order item.');
-        } else if (uploadError.code === 'LAB_ORDER_SUPERSEDED') {
-          setError('This lab order was superseded. Open the correction before uploading.');
-        } else if (uploadError.code === 'OBJECT_STORAGE_NOT_CONFIGURED') {
-          setError('Lab result storage is temporarily unavailable. Try again later.');
-        } else if (uploadError.status === 409) {
-          setError('This lab result cannot be attached because the order changed. Refresh and try again.');
-        } else {
-          setError(uploadError.message);
-        }
-      } else {
-        setError(uploadError instanceof Error ? uploadError.message : 'Could not upload the file.');
+      return await onUpload(itemId, file, context.onProgress, context.signal);
+    } catch (error) {
+      if (error instanceof ApiError) {
+        if (error.code === 'LAB_RESULT_UNSUPPORTED_TYPE' || error.status === 415) throw new Error('This file type is not supported. Upload a PDF, JPEG, or PNG.', { cause: error });
+        if (error.code === 'LAB_RESULT_CONTENT_MISMATCH') throw new Error('The file contents do not match its declared PDF, JPEG, or PNG type.', { cause: error });
+        if (error.code === 'LAB_RESULT_TOO_LARGE' || error.status === 413) throw new Error('The file must be 10 MB or smaller.', { cause: error });
+        if (error.code === 'LAB_RESULT_ALREADY_ATTACHED') throw new Error('A lab result is already attached to this order item.', { cause: error });
+        if (error.code === 'LAB_ORDER_SUPERSEDED') throw new Error('This lab order was superseded. Open the correction before uploading.', { cause: error });
+        if (error.code === 'OBJECT_STORAGE_NOT_CONFIGURED') throw new Error('Lab result storage is temporarily unavailable. Try again later.', { cause: error });
+        if (error.status === 409) throw new Error('This lab result cannot be attached because the order changed. Refresh and try again.', { cause: error });
       }
+      throw error;
     }
   };
 
@@ -230,36 +170,10 @@ function LabResultUploader({ itemId, result, isUploading, onUpload }: LabResultU
         </div>
       ) : null}
 
-      <label className={styles.fileLabel}>
-        <span>{result ? 'Replace lab result file' : 'Attach lab result file'}</span>
-        <input
-          type="file"
-          accept=".pdf,image/jpeg,image/png"
-          onChange={(event) => selectFile(event.target.files?.[0] ?? null)}
-        />
-      </label>
-      <p className={styles.hint}>PDF, JPEG, or PNG · up to 10 MB.</p>
-
-      {error ? (
-        <p className={styles.error} role="alert">
-          {error}
-        </p>
-      ) : null}
-
-      {isUploading ? (
-        <p className={styles.hint} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
-          Uploading lab result… {progress}%
-        </p>
-      ) : null}
-
-      <Button
-        variant="secondary"
-        onClick={upload}
-        disabled={!file || isUploading}
-        loading={isUploading}
-      >
-        {result ? 'Upload replacement' : 'Upload lab result'}
-      </Button>
+      <Upload uploadFile={uploadFile} accept=".pdf,image/jpeg,image/png" maxSizeBytes={MAX_FILE_BYTES}
+        imageMaxDimension={0} disabled={isUploading} requireMimeMatch
+        label={result ? 'Replace lab result file' : 'Attach lab result file'}
+        hint="PDF, JPEG, or PNG · up to 10 MB." />
     </div>
   );
 }
@@ -378,11 +292,6 @@ export function FacilityQueuePanel({ facilityId }: { facilityId: string }) {
       {itemMutation.isError ? (
         <p className={styles.error} role="alert">
           {mutationErrorText(itemMutation.error)}
-        </p>
-      ) : null}
-      {uploadMutation.isError ? (
-        <p className={styles.error} role="alert">
-          Could not upload the lab result: {uploadMutation.error.message}
         </p>
       ) : null}
       {recordMutation.isSuccess && recordMutation.data ? (
@@ -532,8 +441,8 @@ export function FacilityQueuePanel({ facilityId }: { facilityId: string }) {
                     isUploading={
                       uploadMutation.isPending && uploadMutation.variables?.itemId === item.id
                     }
-                    onUpload={(itemId, file, onProgress) =>
-                      uploadMutation.mutateAsync({ itemId, file, onProgress })
+                    onUpload={(itemId, file, onProgress, signal) =>
+                      uploadMutation.mutateAsync({ itemId, file, onProgress, signal })
                     }
                   />
                 ) : null}

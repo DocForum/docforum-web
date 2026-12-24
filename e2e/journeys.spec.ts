@@ -263,21 +263,23 @@ test('doctor closes a visit, issues a prescription and a lab order, and the pati
   await page.getByRole('button', { name: 'Close consultation' }).click();
   await expect(page.getByText('Consultation closed')).toBeVisible();
 
-  // Prescription: two medications with a manual price.
+  // Prescription: one vocabulary medication, one unlisted, with a manual price.
   await page.getByLabel('Dispensing pharmacy').selectOption('fac-main');
-  await page.getByLabel('Medication', { exact: true }).nth(0).fill('Amoxicillin (fake)');
+  await page.getByRole('combobox', { name: 'Medication 1' }).fill('amox');
+  await page.getByRole('option', { name: /Amoxicillin \(fake\) 500 mg capsule/ }).click();
   await page.getByLabel('Dose', { exact: true }).nth(0).fill('500 mg');
   await page.getByLabel('Frequency', { exact: true }).nth(0).fill('every 8 hours');
   await page.getByLabel('Duration', { exact: true }).nth(0).fill('5 days');
   await page.getByRole('button', { name: 'Add another medication' }).click();
-  await page.getByLabel('Medication', { exact: true }).nth(1).fill('Ibuprofen (fake)');
+  await page.getByRole('combobox', { name: 'Medication 2' }).fill('Ibuprofen (fake)');
+  await page.getByRole('option', { name: /Use an unlisted medication/ }).click();
   await page.getByLabel('Dose', { exact: true }).nth(1).fill('200 mg');
   await page.getByLabel('Frequency', { exact: true }).nth(1).fill('twice daily');
   await page.getByLabel('Duration', { exact: true }).nth(1).fill('3 days');
   await page.getByLabel('Price (XLM)').fill('2.5');
   await page.getByRole('button', { name: 'Issue prescription' }).click();
   await expect(
-    page.getByText('Prescription · Amoxicillin (fake), Ibuprofen (fake)'),
+    page.getByText('Prescription · Amoxicillin (fake) 500 mg capsule, Ibuprofen (fake)'),
   ).toBeVisible();
 
   // Lab order: one test priced from the facility catalog.
@@ -285,7 +287,7 @@ test('doctor closes a visit, issues a prescription and a lab order, and the pati
   await page.getByLabel('Fulfilling lab').selectOption('fac-demo-lab');
   await page.getByLabel('Test 1').fill('Full blood count (fake)');
   await page.getByRole('radio', { name: 'Facility price list' }).check();
-  await page.getByLabel('Catalog item code').fill('cbc-panel');
+  await page.getByLabel('Price list item').selectOption('LAB-FBC');
   await page.getByRole('button', { name: 'Issue lab order' }).click();
   await expect(page.getByText('Lab order · Full blood count (fake)')).toBeVisible();
 
@@ -304,15 +306,15 @@ test('doctor closes a visit, issues a prescription and a lab order, and the pati
   expect(labPosts).toHaveLength(1);
 
   const prescriptionBody = JSON.parse(prescriptionPosts[0].body ?? '{}');
-  expect(prescriptionBody.items.map((item: { drugName: string }) => item.drugName)).toEqual([
-    'Amoxicillin (fake)',
-    'Ibuprofen (fake)',
-  ]);
+  expect(prescriptionBody.items[0].medicationId).toBeTruthy();
+  expect(prescriptionBody.items[0]).not.toHaveProperty('drugName');
+  expect(prescriptionBody.items[1].drugName).toBe('Ibuprofen (fake)');
+  expect(prescriptionBody.items[1]).not.toHaveProperty('medicationId');
   expect(prescriptionBody.amountStroops).toBe('25000000');
   expect(prescriptionBody).not.toHaveProperty('catalogItemCode');
   const labBody = JSON.parse(labPosts[0].body ?? '{}');
   expect(labBody.testType).toBe('Full blood count (fake)');
-  expect(labBody.catalogItemCode).toBe('cbc-panel');
+  expect(labBody.catalogItemCode).toBe('LAB-FBC');
   expect(labBody).not.toHaveProperty('amountStroops');
   for (const body of [prescriptionBody, labBody]) {
     expect(Boolean(body.catalogItemCode) !== Boolean(body.amountStroops)).toBe(true);
@@ -329,7 +331,7 @@ test('doctor closes a visit, issues a prescription and a lab order, and the pati
   await ordersLink.click();
   await expect(page.getByRole('heading', { name: 'Your orders' })).toBeVisible();
   await expect(
-    page.getByRole('heading', { name: 'Amoxicillin (fake), Ibuprofen (fake)' }),
+    page.getByRole('heading', { name: 'Amoxicillin (fake) 500 mg capsule, Ibuprofen (fake)' }),
   ).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Full blood count (fake)', exact: true })).toBeVisible();
 });

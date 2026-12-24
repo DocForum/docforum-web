@@ -2,12 +2,14 @@
 import { http } from 'msw';
 import { db } from '../db';
 import { badRequest, notFound, paramId, respond } from '../helpers';
+import { useMockStore } from '../mock-store';
 import type {
   CatalogItem,
   FacilityPrice,
   FacilitySettings,
   FacilitySettingsInput,
   PayoutAsset,
+  RetireFacilityPriceInput,
 } from '../../types/models';
 
 const ASSETS: PayoutAsset[] = ['XLM', 'USDC'];
@@ -83,7 +85,25 @@ export const facilitySettingsHandlers = [
 
   http.get(
     '*/facilities/me/prices',
-    respond('list', () => db.facilityPrices),
+    respond('list', () => db.facilityPrices.filter((price) => price.facilityId === 'fac-main')),
+  ),
+
+  // Any facility's public price history (issue #427), in core's envelope and
+  // order. Declared after `/facilities/me/prices`, which it would also match.
+  http.get(
+    '*/facilities/:facilityId/prices',
+    respond('json', ({ params }) => {
+      const facilityId = paramId(params, 'facilityId');
+      if (!db.facilities.some((facility) => facility.id === facilityId)) return notFound('facility');
+      const prices = db.facilityPrices
+        .filter((price) => price.facilityId === facilityId)
+        .sort(
+          (a, b) =>
+            a.catalogItemCode.localeCompare(b.catalogItemCode) ||
+            Date.parse(b.effectiveFrom) - Date.parse(a.effectiveFrom),
+        );
+      return { prices: useMockStore.getState().scenario === 'empty' ? [] : prices };
+    }),
   ),
 
   http.post(
@@ -117,6 +137,29 @@ export const facilitySettingsHandlers = [
       };
       db.facilityPrices.unshift(created);
       return created;
+    }),
+  ),
+
+  http.post(
+    '*/facilities/me/prices/retire',
+    respond('json', async ({ request }) => {
+      const body = (await request.json().catch(() => ({}))) as Partial<RetireFacilityPriceInput>;
+      if (!body.catalogItemCode) return badRequest('catalogItemCode is required');
+      const retired: FacilityPrice = {
+        id: `prc-retired-${Date.now()}`,
+        facilityId: 'fac-main',
+        catalogItemCode: body.catalogItemCode,
+        catalogItemName: body.catalogItemCode,
+        asset: body.asset ?? 'XLM',
+        amountStroops: '0',
+        effectiveFrom: body.effectiveFrom
+          ? new Date(body.effectiveFrom).toISOString()
+          : new Date().toISOString(),
+        retired: true,
+        createdAt: new Date().toISOString(),
+      };
+      db.facilityPrices.unshift(retired);
+      return retired;
     }),
   ),
 ];

@@ -12,6 +12,7 @@ import { groupBySection } from '../features/care-hub/ranking';
 import { WaitlistOfferBanner } from '../features/waitlist/components/WaitlistOfferBanner';
 import { useProfileBootstrap } from '../features/patients/hooks/useProfileBootstrap';
 import { useT } from '../i18n/useT';
+import { paths, patientSections } from '../routes/paths';
 import styles from './PatientDashboardPage.module.css';
 
 const AppointmentDetailPage = lazy(() =>
@@ -123,19 +124,19 @@ function PatientHome() {
         )}
 
         <nav className={styles.links} aria-label="Your record">
-          <Link to="appointments">My appointments</Link>
-          <Link to="doctors">Browse doctors by specialty</Link>
-          <Link to="search">{t('patient.nav.findDoctor', 'Find a doctor by symptom')}</Link>
-          <Link to="dependents">{t('patient.nav.dependents', 'Manage dependents')}</Link>
-          <Link to="health">{t('patient.nav.health', 'Health profile')}</Link>
-          <Link to="referrals">Referrals</Link>
-          <Link to="waitlist">My waitlists</Link>
-          <Link to="/care">{t('patient.nav.care', 'Care journey timeline')}</Link>
-          <Link to="orders">My prescriptions & lab orders</Link>
-          <Link to="facilities">{t('patient.nav.facilities', 'Find pharmacies & labs')}</Link>
-          <Link to="settings">{t('patient.nav.settings', 'Account settings & privacy')}</Link>
-          <Link to="/payments">Payments</Link>
-          <Link to="/account/access-log">Who viewed my records</Link>
+          <Link to={patientSections.appointments}>My appointments</Link>
+          <Link to={patientSections.doctors}>Browse doctors by specialty</Link>
+          <Link to={patientSections.search}>{t('patient.nav.findDoctor', 'Find a doctor by symptom')}</Link>
+          <Link to={patientSections.dependents}>{t('patient.nav.dependents', 'Manage dependents')}</Link>
+          <Link to={patientSections.health}>{t('patient.nav.health', 'Health profile')}</Link>
+          <Link to={patientSections.referrals}>Referrals</Link>
+          <Link to={patientSections.waitlist}>My waitlists</Link>
+          <Link to={paths.care}>{t('patient.nav.care', 'Care journey timeline')}</Link>
+          <Link to={patientSections.orders}>My prescriptions & lab orders</Link>
+          <Link to={patientSections.facilities}>{t('patient.nav.facilities', 'Find pharmacies & labs')}</Link>
+          <Link to={patientSections.settings}>{t('patient.nav.settings', 'Account settings & privacy')}</Link>
+          <Link to={paths.payments}>Payments</Link>
+          <Link to={paths.accessLog}>Who viewed my records</Link>
         </nav>
       </div>
     </div>

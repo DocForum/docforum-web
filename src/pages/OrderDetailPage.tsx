@@ -14,6 +14,7 @@ import { OrderPaymentPanel } from '../features/payments/components/OrderPaymentP
 import { OrderDetail } from '../features/orders/components/OrderDetail';
 import { useT } from '../i18n/useT';
 import { OrderFulfillment } from '../features/orders/components/OrderFulfillment';
+import { paths } from '../routes/paths';
 import styles from './OrderDetailPage.module.css';
 
 export function OrderDetailPage() {
@@ -30,7 +31,7 @@ export function OrderDetailPage() {
     return (
       <div className="container">
         <p>
-          {t('orders.detail.notFound', 'Order not found.')} <Link to="/patient">{t('orders.detail.backDashboard', 'Back to dashboard')}</Link>
+          {t('orders.detail.notFound', 'Order not found.')} <Link to={paths.patient.root}>{t('orders.detail.backDashboard', 'Back to dashboard')}</Link>
         </p>
       </div>
     );
@@ -66,7 +67,7 @@ export function OrderDetailPage() {
             title={t('orders.detail.errorTitle', "Your order couldn't be loaded")}
             message={message}
             onRetry={() => void orderQuery.refetch()}
-            fallback={{ label: t('orders.detail.back', 'Back to your orders'), to: '/patient/orders' }}
+            fallback={{ label: t('orders.detail.back', 'Back to your orders'), to: paths.patient.orders }}
           />
         )}
       </div>
@@ -79,7 +80,7 @@ export function OrderDetailPage() {
     <div className="container">
       <nav className="no-print" aria-label={t('orders.detail.breadcrumb', 'Breadcrumb')}>
         <p className={styles.back}>
-          <Link to="/patient/orders">{t('orders.detail.backArrow', '← Back to my orders')}</Link>
+          <Link to={paths.patient.orders}>{t('orders.detail.backArrow', '← Back to my orders')}</Link>
         </p>
       </nav>
 

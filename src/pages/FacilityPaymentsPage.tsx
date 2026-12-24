@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { FacilityPayoutLedger } from '../features/payments/components/FacilityPayoutLedger';
 import { PayoutBlockedBanner } from '../features/payments/components/PayoutBlockedBanner';
-import { useT } from '../i18n/useT';
+import { paths } from '../routes/paths';
 import styles from '../features/facility-team/components/FacilityTeam.module.css';
 
 export function FacilityPaymentsPage() {
@@ -9,30 +9,27 @@ export function FacilityPaymentsPage() {
 
   return (
     <div className="container" style={{ paddingBottom: 'var(--space-12)' }}>
-      <nav
-        className={styles.tabsNav}
-        aria-label={t('facilityPayments.navigationAria', 'Facility navigation')}
-      >
-        <Link to="/facility" className={styles.tabLink}>
-          {t('facilityPayments.tabs.queue', 'Fulfillment Queue')}
+      <nav className={styles.tabsNav} aria-label="Facility navigation">
+        <Link to={paths.facility.root} className={styles.tabLink}>
+          Fulfillment Queue
         </Link>
-        <Link to="/facility/verify" className={styles.tabLink}>
-          {t('facilityPayments.tabs.verify', 'Verify Order')}
+        <Link to={paths.facility.verify} className={styles.tabLink}>
+          Verify Order
         </Link>
-        <Link to="/facility/team" className={styles.tabLink}>
-          {t('facilityPayments.tabs.team', 'Team & Staff Accounts')}
+        <Link to={paths.facility.team} className={styles.tabLink}>
+          Team &amp; Staff Accounts
         </Link>
-        <Link to="/facility/payments" className={`${styles.tabLink} ${styles.tabLinkActive}`}>
-          {t('facilityPayments.tabs.payments', 'Payouts & Escrow')}
+        <Link to={paths.facility.payments} className={`${styles.tabLink} ${styles.tabLinkActive}`}>
+          Payouts &amp; Escrow
         </Link>
-        <Link to="/facility/integrations" className={styles.tabLink}>
-          {t('facilityPayments.tabs.integrations', 'Integrations')}
+        <Link to={paths.facility.integrations} className={styles.tabLink}>
+          Integrations
         </Link>
-        <Link to="/facility/insights" className={styles.tabLink}>
-          {t('facilityPayments.tabs.performance', 'Performance')}
+        <Link to={paths.facility.insights} className={styles.tabLink}>
+          Performance
         </Link>
-        <Link to="/facility/settings" className={styles.tabLink}>
-          {t('facilityPayments.tabs.settings', 'Settings')}
+        <Link to={paths.facility.settings} className={styles.tabLink}>
+          Settings
         </Link>
       </nav>
 

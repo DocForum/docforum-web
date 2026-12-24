@@ -46,6 +46,7 @@ export function DemoBanner() {
   return (
     <>
       {pickerOpen && (
+        // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- backdrop click to close; keyboard users dismiss via Escape (https://github.com/DocForum/docforum-web/issues/458)
         <div
           className={styles.backdrop}
           onClick={(event) => {

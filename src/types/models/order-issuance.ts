@@ -1,5 +1,6 @@
 import type { ConsultationOutcome } from './doctor-core-flow';
-import type { DoctorProfile } from './session-idle-timeout';
+import type { DoctorProfile, VerificationStatus } from './session-idle-timeout';
+import type { Specialty } from './stuck-referrals';
 import type { PaymentIntent } from './payments';
 
 // --- Consultation order issuance (issue #267) -------------------------------
@@ -32,16 +33,37 @@ export type ConsultationOrderStatus =
   | 'expired'
   | 'superseded';
 
-export interface PrescriptionItemInput {
-  drugName: string;
+/** One entry of the controlled vocabulary, `GET /medications?q=` (#426). */
+export interface MedicationSuggestion {
+  id: string;
+  displayName: string;
+  genericName: string;
+  strength: string;
+  form: string;
+  route: string;
+}
+
+interface PrescriptionRegimen {
   dosage: string;
   frequency: string;
   duration: string;
 }
 
-export interface ConsultationPrescriptionItem extends PrescriptionItemInput {
+/** Exactly one of these per item: a vocabulary id (core snapshots its name) or
+ * free text, which core flags for pharmacist review. */
+export type PrescriptionItemInput = PrescriptionRegimen &
+  (
+    | { medicationId: string; drugName?: never }
+    | { drugName: string; medicationId?: never }
+  );
+
+export interface ConsultationPrescriptionItem extends PrescriptionRegimen {
   id: string;
   prescriptionId: string;
+  /** The name as snapshotted when the order was issued. */
+  drugName: string;
+  medicationId?: string | null;
+  flaggedForPharmacistReview?: boolean;
 }
 
 /** A core prescription row. Append-only: corrections are new rows carrying
@@ -108,8 +130,20 @@ export interface IssuedLabOrder extends ConsultationLabOrder {
   paymentIntent: PaymentIntent;
 }
 
+/** One of the doctor's own specialty assignments, named after core's
+ * `DoctorSpecialty` columns. */
+export interface MyDoctorSpecialty {
+  specialty: Specialty;
+  verificationStatus: VerificationStatus;
+  rejectionReason: string | null;
+  reviewDate: string | null;
+}
+
 /** `GET /doctors/me` — the signed-in doctor's own profile. */
 export interface MyDoctorProfile extends DoctorProfile {
+  /** ASSUMED: core stores these rows but doesn't return them here yet
+   * (issue #417). Absent means "unknown", never "none". */
+  specialties?: MyDoctorSpecialty[];
   timeZone: string;
   version: number;
   createdAt: string;

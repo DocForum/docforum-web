@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FormProvider } from 'react-hook-form';
 import { Button } from '../../../components/Button';
 import { FormError } from '../../../components/FormError';
@@ -11,6 +11,7 @@ import { useLinkWallet, useOwnWalletLink } from '../hooks/useWalletLink';
 import { z } from 'zod';
 import { ApiError } from '../../../services/api-client';
 import { isValidStellarPublicKey } from '../strkey';
+import { formatInstant } from '../../../i18n/format';
 
 const STELLAR_PUBLIC_KEY_PATTERN = /^G[A-Z2-7]{55}$/;
 
@@ -65,11 +66,19 @@ export function WalletLinkForm() {
   const linkMutation = useLinkWallet();
   const errorMessage = useErrorMessage();
   const [serverError, setServerError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   async function onSubmit(data: WalletFormData) {
     setServerError(null);
+    setSuccessMessage(null);
     try {
-      await linkMutation.mutateAsync(data.publicKey);
+      const result = await linkMutation.mutateAsync(data.publicKey);
+      const pending = Date.parse(result.effectiveAt) > Date.now();
+      setSuccessMessage(
+        pending
+          ? `Wallet change pending until ${formatInstant(result.effectiveAt)}.`
+          : 'Wallet linked.',
+      );
     } catch (error) {
       if (error instanceof ApiError) {
         const fieldErrors = mapServerErrors(error.body);
@@ -86,19 +95,37 @@ export function WalletLinkForm() {
 
   const currentWallet = walletQuery.data;
   const hasNoWalletYet = walletQuery.error instanceof ApiError && walletQuery.error.status === 404;
+  const isPendingChange =
+    Boolean(currentWallet) && Date.parse(currentWallet!.effectiveAt) > Date.now();
+  const truncateMiddle = (value: string) =>
+    value.length <= 12 ? value : `${value.slice(0, 6)}…${value.slice(-6)}`;
+
+  // Refetch once the cool-down elapses so the pending note does not go stale.
+  useEffect(() => {
+    if (!currentWallet || !isPendingChange) return;
+    const delay = Date.parse(currentWallet.effectiveAt) - Date.now();
+    if (delay <= 0) return;
+    const id = window.setTimeout(() => void walletQuery.refetch(), delay);
+    return () => window.clearTimeout(id);
+  }, [currentWallet, isPendingChange, walletQuery]);
 
   return (
     <div className="card">
       <h2>{t('walletLink.title', 'Payout wallet')}</h2>
       {currentWallet ? (
-        <p>
-          {t('walletLink.currentPrefix', 'Payments are released to')}{' '}
-          <code>{currentWallet.stellarPublicKey}</code>
-          {t(
-            'walletLink.currentSuffix',
-            '. Submitting a new key below replaces it.',
-          )}
-        </p>
+        isPendingChange ? (
+          <p>
+            Payout wallet change pending until{' '}
+            <strong>{formatInstant(currentWallet.effectiveAt)}</strong>. The new address{' '}
+            <code title={currentWallet.stellarPublicKey}>{truncateMiddle(currentWallet.stellarPublicKey)}</code>{' '}
+            will become the payee after the cool-down; payments keep going to the current address until then.
+          </p>
+        ) : (
+          <p>
+            Payments are released to <code title={currentWallet.stellarPublicKey}>{truncateMiddle(currentWallet.stellarPublicKey)}</code>. Submitting a new
+            key below replaces it.
+          </p>
+        )
       ) : hasNoWalletYet ? (
         <p>
           {t(
@@ -113,11 +140,8 @@ export function WalletLinkForm() {
       <FormProvider {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
           <FormError message={serverError} />
-          <FormField
-            name="publicKey"
-            label={t('walletLink.publicKeyLabel', 'Stellar public key')}
-            placeholder={t('walletLink.publicKeyPlaceholder', 'G...')}
-          />
+          {successMessage && <p role="status">{successMessage}</p>}
+          <FormField name="publicKey" label="Stellar public key" placeholder="G..." />
           <Button type="submit" loading={linkMutation.isPending}>
             {linkMutation.isPending
               ? t('walletLink.linking', 'Linking…')
