@@ -120,7 +120,7 @@
 
 .unlocatedList {
   margin: 0;
-  padding-inline-start: var(--space-5);
+  padding-inline-start: var(--space-6);
   color: var(--color-text);
   font-size: var(--text-sm);
   line-height: var(--leading-normal);
