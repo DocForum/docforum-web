@@ -122,8 +122,12 @@ export function WalletLinkForm() {
           </p>
         ) : (
           <p>
-            Payments are released to <code title={currentWallet.stellarPublicKey}>{truncateMiddle(currentWallet.stellarPublicKey)}</code>. Submitting a new
-            key below replaces it.
+            {t('walletLink.currentPrefix', 'Payments are released to')}{' '}
+            <code title={currentWallet.stellarPublicKey}>{truncateMiddle(currentWallet.stellarPublicKey)}</code>
+            {t(
+              'walletLink.currentSuffix',
+              '. Submitting a new key below replaces it.',
+            )}
           </p>
         )
       ) : hasNoWalletYet ? (
@@ -141,7 +145,11 @@ export function WalletLinkForm() {
         <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
           <FormError message={serverError} />
           {successMessage && <p role="status">{successMessage}</p>}
-          <FormField name="publicKey" label="Stellar public key" placeholder="G..." />
+          <FormField
+            name="publicKey"
+            label={t('walletLink.publicKeyLabel', 'Stellar public key')}
+            placeholder={t('walletLink.publicKeyPlaceholder', 'G...')}
+          />
           <Button type="submit" loading={linkMutation.isPending}>
             {linkMutation.isPending
               ? t('walletLink.linking', 'Linking…')

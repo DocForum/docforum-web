@@ -8,7 +8,8 @@ import { CreatePaymentIntentForm } from './CreatePaymentIntentForm';
 import { useAuthStore } from '../../../store/auth-store';
 import { ApiError } from '../../../services/api-client';
 import * as paymentsService from '../../../services/payments-service';
-import type { FacilityLedgerPage, PaymentIntent } from '../../../types/models';
+import type { Schemas } from '@docforum/api-client';
+import type { FacilityLedgerPage } from '../../../types/models';
 
 vi.mock('../../../services/payments-service', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../services/payments-service')>();
@@ -45,7 +46,7 @@ const ledgerData: FacilityLedgerPage = {
   nextCursor: null,
 };
 
-const intent: PaymentIntent = {
+const intent: Schemas['PaymentIntent'] = {
   id: 'intent-1',
   orderType: 'lab_order',
   orderId: 'order-1',
@@ -91,10 +92,16 @@ describe('payout tools in Spanish', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Exportar CSV del libro de pagos filtrado' })).toBeInTheDocument();
     expect(screen.getByText('Fondos retenidos:', { exact: false })).toBeInTheDocument();
-    expect(screen.getByText('No hay pagos en este intervalo')).toBeInTheDocument();
+    expect(
+      (await screen.findAllByText('No hay pagos en este intervalo')).length,
+    ).toBeGreaterThan(0);
     expect(screen.getAllByText('En depósito en garantía').length).toBeGreaterThan(0);
 
-    await user.click(screen.getByRole('button', { name: 'Exportar CSV del libro de pagos filtrado' }));
+    const exportButton = screen.getByRole('button', {
+      name: 'Exportar CSV del libro de pagos filtrado',
+    });
+    await waitFor(() => expect(exportButton).toBeEnabled());
+    await user.click(exportButton);
 
     await waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent(
@@ -110,7 +117,7 @@ describe('payout tools in Spanish', () => {
 
     expect(await screen.findByRole('heading', { name: 'Cartera de pagos' })).toBeInTheDocument();
     expect(
-      screen.getByText(/Aún no hay una cartera de pagos vinculada/),
+      await screen.findByText(/Aún no hay una cartera de pagos vinculada/),
     ).toBeInTheDocument();
     await user.type(screen.getByLabelText('Clave pública de Stellar'), 'not-a-real-key');
     await user.click(screen.getByRole('button', { name: 'Vincular cartera' }));

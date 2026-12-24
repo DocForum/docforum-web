@@ -312,3 +312,156 @@ test('right-to-left: combobox listbox stays aligned inside its wrapper', async (
   expect(Math.abs(inputBox!.x - listboxBox!.x), 'listbox starts at the same inline edge as the input').toBeLessThan(24);
   expect(await input.evaluate((element) => getComputedStyle(element).direction)).toBe('rtl');
 });
+
+// Issue #452: WCAG 1.4.12 text-spacing overrides must not clip content on the
+// main screen of each role, or on the public login and booking flows.
+const textSpacingRoutes: ReadonlyArray<{
+  path: string;
+  role: 'patient' | 'doctor' | 'facility' | 'admin';
+}> = [
+  { path: '/login', role: 'patient' },
+  { path: '/patient', role: 'patient' },
+  { path: '/patient/book', role: 'patient' },
+  { path: '/patient/appointments/apt-demo-1', role: 'patient' },
+  { path: '/doctor', role: 'doctor' },
+  { path: '/facility', role: 'facility' },
+  { path: '/admin', role: 'admin' },
+];
+
+for (const { path, role } of textSpacingRoutes) {
+  test(`${path} keeps text visible with WCAG text spacing`, async ({ page, visit }, testInfo) => {
+    test.skip(testInfo.project.name !== 'a11y-light', 'Text spacing runs in the a11y-light project only');
+    await visit(path, role);
+    await expect(page.locator('main h1, main h2, #root h1, #root h2').first()).toBeVisible();
+    await applyTextSpacing(page);
+
+    const result = await page.evaluate(() => {
+      const textContainers = new Map<string, {
+        selector: string;
+        text: string;
+        overflowX: string;
+        overflowY: string;
+        scrollWidth: number;
+        clientWidth: number;
+        scrollHeight: number;
+        clientHeight: number;
+      }>();
+      const selectorFor = (element: HTMLElement) => {
+        const id = element.id ? `#${CSS.escape(element.id)}` : '';
+        const classes = Array.from(element.classList)
+          .slice(0, 2)
+          .map((name) => `.${CSS.escape(name)}`)
+          .join('');
+        return `${element.tagName.toLowerCase()}${id}${classes}`;
+      };
+
+      for (const element of Array.from(document.querySelectorAll<HTMLElement>('body *'))) {
+        if (!(element instanceof HTMLElement)) continue;
+        const style = getComputedStyle(element);
+        if (style.display === 'none' || style.visibility === 'hidden') continue;
+        const clipsX = style.overflowX === 'hidden' || style.overflowX === 'clip';
+        const clipsY = style.overflowY === 'hidden' || style.overflowY === 'clip';
+        if (!clipsX && !clipsY) continue;
+
+        // Visually-hidden helper text is supposed to be clipped.
+        const rect = element.getBoundingClientRect();
+        if (
+          style.clip.startsWith('rect(0') ||
+          style.clipPath === 'inset(50%)' ||
+          (rect.width <= 1 && rect.height <= 1)
+        ) {
+          continue;
+        }
+
+        const clippedX = clipsX && element.scrollWidth > element.clientWidth + 1;
+        const clippedY = clipsY && element.scrollHeight > element.clientHeight + 1;
+        if (!clippedX && !clippedY) continue;
+
+        const selector = selectorFor(element);
+        if (textContainers.has(selector)) continue;
+        textContainers.set(selector, {
+          selector,
+          text: (element.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 80),
+          overflowX: style.overflowX,
+          overflowY: style.overflowY,
+          scrollWidth: element.scrollWidth,
+          clientWidth: element.clientWidth,
+          scrollHeight: element.scrollHeight,
+          clientHeight: element.clientHeight,
+        });
+      }
+
+      return {
+        clipped: [...textContainers.values()],
+        pageOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+      };
+    });
+
+    const detail = JSON.stringify(result.clipped, null, 2);
+    expect(result.clipped, `${path} clips content with text-spacing overrides: ${detail}`).toEqual([]);
+    expect(result.pageOverflow, `${path} overflows horizontally with text-spacing overrides`).toBe(false);
+  });
+}
+
+// Issue #451: keyboard focus and the skip link must clear the sticky header,
+// whose height changes when its actions wrap.
+async function expectTabFocusClearsHeader(page: Page, label: string) {
+  for (let step = 0; step < 40; step += 1) {
+    await page.keyboard.press('Tab');
+    const focused = await page.evaluate(() => {
+      const header = document.querySelector<HTMLElement>('header[role="banner"]');
+      const active = document.activeElement;
+      if (!header || !(active instanceof HTMLElement) || active === document.body) return null;
+      if (header.contains(active) || active.matches('a[href="#main-content"]')) return null;
+      const style = getComputedStyle(active);
+      if (style.display === 'none' || style.visibility === 'hidden') return null;
+      const box = active.getBoundingClientRect();
+      const headerBox = header.getBoundingClientRect();
+      return {
+        tag: active.tagName.toLowerCase(),
+        text: (active.textContent ?? active.getAttribute('aria-label') ?? '').trim().slice(0, 60),
+        top: box.top,
+        bottom: box.bottom,
+        left: box.left,
+        right: box.right,
+        headerBottom: headerBox.bottom,
+        viewportHeight: window.innerHeight,
+        viewportWidth: window.innerWidth,
+      };
+    });
+    if (!focused) continue;
+    if (focused.bottom <= 0 || focused.top >= focused.viewportHeight) continue;
+    const target = `Focused element "${focused.text || focused.tag}" on ${label}`;
+    expect(focused.top, `${target} overlaps the sticky header`).toBeGreaterThanOrEqual(focused.headerBottom - 1);
+    expect(focused.bottom, `${target} is cut off at the bottom`).toBeLessThanOrEqual(focused.viewportHeight + 1);
+    expect(focused.left, `${target} is cut off on the left`).toBeGreaterThanOrEqual(-1);
+    expect(focused.right, `${target} is cut off on the right`).toBeLessThanOrEqual(focused.viewportWidth + 1);
+  }
+}
+
+for (const { label, path, role, viewport } of [
+  { label: 'desktop FAQ', path: '/faq', role: 'patient' as const, viewport: null },
+  { label: 'desktop signup', path: '/signup', role: 'patient' as const, viewport: null },
+  { label: 'mobile FAQ', path: '/faq', role: 'patient' as const, viewport: { width: 390, height: 844 } },
+  { label: 'mobile signup', path: '/signup', role: 'patient' as const, viewport: { width: 390, height: 844 } },
+]) {
+  test(`tab focus clears the sticky header (${label})`, async ({ page, visit }) => {
+    if (viewport) await page.setViewportSize(viewport);
+    await visit(path, role);
+    await expectTabFocusClearsHeader(page, label);
+
+    // Hash routing cannot use a raw fragment navigation for the skip link, so
+    // activating it from deep in the page must keep the route and land main
+    // below the header.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.locator('a[href="#main-content"]').evaluate((link: HTMLAnchorElement) => link.click());
+    await expect(page).toHaveURL(new RegExp(`#${path.replace('/', '\\/')}$`));
+    const skipTarget = await page.evaluate(() => {
+      const header = document.querySelector<HTMLElement>('header[role="banner"]');
+      const main = document.getElementById('main-content');
+      return header && main ? main.getBoundingClientRect().top - header.getBoundingClientRect().bottom : -1;
+    });
+    expect(skipTarget, `Skip link target on ${path} lands behind the sticky header`).toBeGreaterThanOrEqual(-1);
+    await expect(page.locator('#main-content')).toBeFocused();
+  });
+}
