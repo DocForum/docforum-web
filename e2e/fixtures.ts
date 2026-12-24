@@ -21,13 +21,18 @@ export const test = base.extend<{
       // guard/prefetch have finished — wait for the real page, not the panel.
       await expect(page.locator('#main-content')).toBeVisible({ timeout: 30_000 });
       await expect(page.locator('#main-content .routeFallback')).toHaveCount(0, { timeout: 30_000 });
-      await expect(page.getByRole('button', { name: 'Hide', exact: true })).toBeVisible();
+      const hideButton = page.getByRole('button', { name: 'Hide', exact: true });
+      await expect(hideButton).toBeVisible();
       if (route === '/') {
         await page.getByRole('button', { name: 'Sign out' }).evaluate((button: HTMLButtonElement) => button.click());
+      }
+      // Hide the mock panel before any real clicks so its tall fixed card
+      // cannot cover the header at common viewport heights.
+      await hideButton.evaluate((button: HTMLButtonElement) => button.click());
+      if (route === '/') {
         await page.getByRole('link', { name: 'DocForum' }).click();
         await expect(page).toHaveURL(/#\/$/);
       }
-      await page.getByRole('button', { name: 'Hide', exact: true }).evaluate((button: HTMLButtonElement) => button.click());
       await page.evaluate(() => document.fonts.ready);
       await page.waitForFunction(() =>
         Array.from(document.querySelectorAll('[data-reveal]')).every(

@@ -181,7 +181,9 @@ test('a new notification is announced in a polite live region', async ({ page, v
 // Issue #237 (WCAG 2.4.2 Page Titled): every route names its own tab, the
 // names are unique across the app, and none of them carries patient data.
 test('every route has a unique, descriptive document title', async ({ page, visit }) => {
-  test.slow();
+  // Visits every route; each visit reloads the dev bundle, so give the tour
+  // more room than the default slow-test budget.
+  test.setTimeout(600_000);
   // Unique per role: a patient and a doctor never see each other's tabs, so
   // the two sides of one message thread may share a title. An `aliasOf` URL
   // is the same screen as its target and shares its title on purpose.
@@ -362,6 +364,9 @@ for (const { path, role } of textSpacingRoutes) {
         const clipsX = style.overflowX === 'hidden' || style.overflowX === 'clip';
         const clipsY = style.overflowY === 'hidden' || style.overflowY === 'clip';
         if (!clipsX && !clipsY) continue;
+
+        // Dev-only tooling (React Query Devtools) is not part of the app.
+        if (element.closest('[class*="tsqd"], #tanstack-query-devtools')) continue;
 
         // Visually-hidden helper text is supposed to be clipped.
         const rect = element.getBoundingClientRect();

@@ -491,7 +491,7 @@ test('admin creates, funds and releases exactly one payment intent', async ({ pa
   await page.getByRole('button', { name: 'Fund escrow' }).click();
   await expect(page.getByRole('button', { name: 'Release to facility' })).toBeVisible();
   await page.getByRole('button', { name: 'Release to facility' }).click();
-  await expect(page.getByText('released', { exact: true })).toBeVisible();
+  await expect(page.locator('.statusPill')).toHaveText('Released');
   calls.push(...await page.evaluate(() => (window as Window & { __paymentCalls?: string[] }).__paymentCalls ?? []));
   expect(calls).toHaveLength(3);
   expect(calls[0]).toBe('POST /payments/intents');
