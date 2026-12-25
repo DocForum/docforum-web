@@ -16,12 +16,23 @@ function isTheme(value: string | null): value is ThemeName {
 /** Reads the saved theme and applies it. Unknown or absent values leave the
  * document alone, so the CSS `prefers-color-scheme` default still applies. */
 export function applyStoredTheme(storage: Storage = window.localStorage): void {
-  const saved = storage.getItem(THEME_STORAGE_KEY);
+  let saved: string | null;
+  try {
+    saved = storage.getItem(THEME_STORAGE_KEY);
+  } catch {
+    // Storage can be unavailable (for example in some private modes). Leave
+    // the document alone so the CSS media-query default still applies.
+    return;
+  }
   if (!isTheme(saved)) return;
   document.documentElement.dataset.theme = saved;
 }
 
 export function setTheme(theme: ThemeName, storage: Storage = window.localStorage): void {
-  storage.setItem(THEME_STORAGE_KEY, theme);
+  try {
+    storage.setItem(THEME_STORAGE_KEY, theme);
+  } catch {
+    // Still apply the choice for this page even when it cannot be persisted.
+  }
   document.documentElement.dataset.theme = theme;
 }

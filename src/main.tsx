@@ -63,6 +63,14 @@ function SessionSyncBridge() {
 }
 
 async function boot(): Promise<void> {
+  // Dev-only pseudo-locale preview (issue #515). In production builds
+  // `import.meta.env.DEV` is statically false, so the dynamic import is
+  // removed and `?locale=pseudo` is ignored.
+  if (import.meta.env.DEV) {
+    const { applyPseudoLocaleFromLocation } = await import('./i18n/pseudo');
+    applyPseudoLocaleFromLocation(window.location.search);
+  }
+
   // `?demo=1` is honoured only in a build made with VITE_DEMO_MODE=true;
   // in every other build `demoModeEnabled` is statically false, so the demo
   // import below is dropped and no demo or mock code ships (issue #127).
