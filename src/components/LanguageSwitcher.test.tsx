@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { act } from 'react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { fireEvent, render, screen } from '../test/render';
+import { LOCALE_LABELS, SUPPORTED_LOCALES } from '../i18n/locales';
 import { useLocaleStore } from '../store/locale-store';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
@@ -47,5 +49,30 @@ describe('LanguageSwitcher (#290)', () => {
     const { container } = render(<LanguageSwitcher />);
 
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('LanguageSwitcher language names (#454)', () => {
+  it('marks every option with the lang of its locale', () => {
+    render(<LanguageSwitcher />);
+
+    for (const value of SUPPORTED_LOCALES) {
+      const option = screen.getByRole('option', { name: LOCALE_LABELS[value].native });
+      expect(option).toHaveAttribute('lang', value);
+      expect(option).toHaveAttribute('value', value);
+    }
+  });
+
+  it('keeps the lang attribute in step when the locale changes', () => {
+    render(<LanguageSwitcher />);
+
+    act(() => {
+      useLocaleStore.getState().setPatientLocale('es');
+    });
+
+    for (const value of SUPPORTED_LOCALES) {
+      const option = screen.getByRole('option', { name: LOCALE_LABELS[value].native });
+      expect(option).toHaveAttribute('lang', value);
+    }
   });
 });

@@ -19,6 +19,7 @@ import {
 } from '../hooks/useFacilityQueue';
 import styles from './FacilityQueuePanel.module.css';
 import { ZonedTime } from '../../../i18n/components/ZonedTime';
+import { useT } from '../../../i18n/useT';
 import { Upload } from '../../../components/Upload';
 import type { UploadContext } from '../../../components/Upload';
 
@@ -179,11 +180,13 @@ function LabResultUploader({ itemId, result, isUploading, onUpload }: LabResultU
 }
 
 export function FacilityQueuePanel({ facilityId }: { facilityId: string }) {
+  const t = useT();
   const queueQuery = useFacilityQueue(facilityId);
   const recordMutation = useUpdateFulfillmentRecord(facilityId);
   const itemMutation = useDispenseFulfillmentItem(facilityId);
   const uploadMutation = useUploadLabResult(facilityId);
   const [filter, setFilter] = useState<QueueFilter>('all');
+  const [confirmedReviews, setConfirmedReviews] = useState<Record<string, boolean>>({});
 
   const items = queueQuery.data ?? [];
 
@@ -343,6 +346,9 @@ export function FacilityQueuePanel({ facilityId }: { facilityId: string }) {
             // dispensed again here.
             const canDispense =
               item.status === 'pending' && (item.canDispense ?? true) && outstanding > 0;
+            const isFlaggedForReview = Boolean(item.flaggedForPharmacistReview);
+            const isReviewConfirmed = Boolean(confirmedReviews[item.id]);
+            const dispenseBlockedByReview = isFlaggedForReview && !isReviewConfirmed;
             const canAct = canStart || canReject || canDispense;
 
             return (
@@ -373,6 +379,38 @@ export function FacilityQueuePanel({ facilityId }: { facilityId: string }) {
                     </p>
                   </div>
                 </div>
+
+                {isFlaggedForReview ? (
+                  <div className={styles.reviewBanner} role="note">
+                    <span className={styles.reviewBadge}>
+                      {t('facilityQueue.review.badge', 'Check: unlisted medicine')}
+                    </span>
+                    <p className={styles.reviewExplanation}>
+                      {t(
+                        'facilityQueue.review.explanation',
+                        'This medicine was entered as free text rather than selected from the catalogue. Verify the name, strength, and dose before dispensing.',
+                      )}
+                    </p>
+                    {canDispense && !isTerminal ? (
+                      <label className={styles.reviewConfirm}>
+                        <input
+                          type="checkbox"
+                          checked={isReviewConfirmed}
+                          onChange={(event) =>
+                            setConfirmedReviews((current) => ({
+                              ...current,
+                              [item.id]: event.target.checked,
+                            }))
+                          }
+                        />
+                        {t(
+                          'facilityQueue.review.confirm',
+                          'I have checked this unlisted medicine and confirmed the formulation and dose.',
+                        )}
+                      </label>
+                    ) : null}
+                  </div>
+                ) : null}
 
                 {item.instructions ? (
                   <p className={styles.instructions}>Instructions: {item.instructions}</p>
@@ -426,7 +464,7 @@ export function FacilityQueuePanel({ facilityId }: { facilityId: string }) {
                       <Button
                         onClick={() => void dispense(item)}
                         loading={isDispensing}
-                        disabled={isBusy}
+                        disabled={isBusy || dispenseBlockedByReview}
                       >
                         {item.orderType === 'prescription' ? 'Dispense' : 'Collect sample'}
                       </Button>

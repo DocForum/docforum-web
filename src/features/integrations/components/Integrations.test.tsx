@@ -605,3 +605,56 @@ describe('Integrations — access', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('Integrations — errors are announced and linked (#449)', () => {
+  it('announces a failed key creation and links it to the name field', async () => {
+    vi.mocked(integrationsService.createApiKey).mockRejectedValue(
+      new ApiError('Internal detail that must not be rendered.', 500),
+    );
+
+    render(<ApiKeysPanel facilityId="fac-main" />);
+    await screen.findByRole('heading', { name: /^api keys$/i });
+    await userEvent.click(screen.getByRole('button', { name: /create key/i }));
+
+    const dialog = screen.getByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/key name/i), 'Broken key');
+    await userEvent.click(within(dialog).getByRole('button', { name: /^create key$/i }));
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent(/failed to create key/i);
+    expect(alert).not.toHaveTextContent(/internal detail/i);
+
+    const input = within(dialog).getByLabelText(/key name/i);
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input.getAttribute('aria-describedby')).toBe(alert.id);
+
+    // A second submit keeps a single announcement element.
+    await userEvent.click(within(dialog).getByRole('button', { name: /^create key$/i }));
+    await waitFor(() => {
+      expect(within(dialog).getAllByRole('alert')).toHaveLength(1);
+    });
+  });
+
+  it('announces the "no events" validation error and links it to the fieldset', async () => {
+    render(<WebhooksPanel facilityId="fac-main" />);
+    await screen.findByRole('heading', { name: /^webhooks$/i });
+    await userEvent.click(screen.getByRole('button', { name: /add endpoint/i }));
+
+    const dialog = screen.getByRole('dialog');
+    await userEvent.type(
+      within(dialog).getByLabelText(/endpoint url/i),
+      'https://new.example.test/webhooks/docforum',
+    );
+    for (const event of ['order.created', 'order.assigned', 'order.fulfilled']) {
+      await userEvent.click(within(dialog).getByRole('checkbox', { name: event }));
+    }
+    await userEvent.click(within(dialog).getByRole('button', { name: /create endpoint/i }));
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent(/select at least one event/i);
+
+    const fieldset = within(dialog).getByRole('group', { name: /events to subscribe/i });
+    expect(fieldset).toHaveAttribute('aria-invalid', 'true');
+    expect(fieldset.getAttribute('aria-describedby')).toBe(alert.id);
+  });
+});
