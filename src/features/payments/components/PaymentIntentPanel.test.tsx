@@ -58,7 +58,7 @@ describe('PaymentIntentPanel', () => {
 
     render(<PaymentIntentPanel intentId="intent-1" />);
 
-    await waitFor(() => expect(screen.getByText('released')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Released')).toBeInTheDocument());
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 

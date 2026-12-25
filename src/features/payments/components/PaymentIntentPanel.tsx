@@ -3,6 +3,7 @@ import { FormError } from '../../../components/FormError';
 import { InlineError } from '../../../components/states/InlineError';
 import { Skeleton } from '../../../components/states/Skeleton';
 import { useFormat } from '../../../i18n/useFormat';
+import { useT } from '../../../i18n/useT';
 import { useErrorMessage } from '../../../hooks/useErrorText';
 import { usePaymentIntent, useFundPaymentIntent, useReleasePaymentIntent, useRefundPaymentIntent } from '../hooks/usePaymentIntent';
 import { contractUrl, transactionUrl } from '../explorer';
@@ -24,6 +25,7 @@ const NEXT_ACTION: Record<PaymentIntentStatus, string | null> = {
  * triggers a real Stellar contract call on docforum-core's side — this
  * repo never touches Stellar directly (hard rule 1). */
 export function PaymentIntentPanel({ intentId }: { intentId: string }) {
+  const t = useT();
   const { formatAssetAmount } = useFormat();
   const intentQuery = usePaymentIntent(intentId);
   const fundMutation = useFundPaymentIntent();
@@ -31,12 +33,20 @@ export function PaymentIntentPanel({ intentId }: { intentId: string }) {
   const refundMutation = useRefundPaymentIntent();
   const errorMessage = useErrorMessage();
 
-  if (intentQuery.isLoading) return <Skeleton lines={3} label="Loading payment intent" />;
+  if (intentQuery.isLoading) {
+    return <Skeleton lines={3} label={t('paymentIntentPanel.loading', 'Loading payment intent')} />;
+  }
   if (intentQuery.isError) {
     return (
       <InlineError
-        title="This payment intent couldn't be loaded"
-        message={errorMessage(intentQuery.error) ?? 'Could not load this payment intent.'}
+        title={t(
+          'paymentIntentPanel.loadErrorTitle',
+          "This payment intent couldn't be loaded",
+        )}
+        message={
+          errorMessage(intentQuery.error) ??
+          t('paymentIntentPanel.loadErrorFallback', 'Could not load this payment intent.')
+        }
         onRetry={() => void intentQuery.refetch()}
       />
     );
@@ -50,31 +60,57 @@ export function PaymentIntentPanel({ intentId }: { intentId: string }) {
 
   const pendingError = fundMutation.error ?? releaseMutation.error ?? refundMutation.error;
   const actionError = errorMessage(pendingError);
+  const statusLabel = (status: PaymentIntentStatus): string => {
+    switch (status) {
+      case 'created':
+        return t('payments.status.created', 'Not funded');
+      case 'awaiting_signature':
+        return t('payments.status.awaiting_signature', 'Waiting for your signature');
+      case 'escrowed':
+        return t('payments.status.escrowed', 'Held in escrow');
+      case 'released':
+        return t('payments.status.released', 'Released');
+      case 'refunded':
+        return t('payments.status.refunded', 'Refunded');
+      case 'failed':
+        return t('payments.status.failed', 'Failed');
+      default:
+        return status;
+    }
+  };
+  const orderType =
+    intent.orderType === 'prescription'
+      ? t('payments.orderType.prescription', 'prescription')
+      : t('payments.orderType.labOrder', 'lab order');
 
   return (
     <div className="card">
       <span className="statusPill" data-status={intent.status}>
-        {intent.status}
+        {statusLabel(intent.status)}
       </span>
       <dl>
-        <dt>Order</dt>
+        <dt>{t('paymentIntentPanel.order', 'Order')}</dt>
         <dd>
-          {intent.orderType} · {intent.orderId}
+          {orderType} · {intent.orderId}
         </dd>
-        <dt>Amount</dt>
+        <dt>{t('paymentIntentPanel.amount', 'Amount')}</dt>
         <dd>
           {formatAssetAmount(intent.amountStroops, 'XLM', { decimals: 7 })}{' '}
-          <small>({intent.amountStroops} stroops)</small>
+          <small>
+            {t('paymentIntentPanel.stroops', '({amount} stroops)', {
+              amount: intent.amountStroops,
+            })}
+          </small>
         </dd>
         {intent.escrowId && (
           <>
-            <dt>On-chain escrow id</dt>
+            <dt>{t('paymentIntentPanel.escrowId', 'On-chain escrow id')}</dt>
             <dd>{intent.escrowId}</dd>
           </>
         )}
         {intent.stellarTxHash && (
           <>
-            <dt>Last transaction</dt>
+            <dt>{t('paymentIntentPanel.lastTransaction', 'Last transaction')}</dt>
             <dd>
               {txUrl ? (
                 <a href={txUrl} target="_blank" rel="noopener noreferrer">
@@ -88,7 +124,7 @@ export function PaymentIntentPanel({ intentId }: { intentId: string }) {
         )}
         {intent.sorobanContractId && (
           <>
-            <dt>Soroban contract</dt>
+            <dt>{t('paymentIntentPanel.sorobanContract', 'Soroban contract')}</dt>
             <dd>
               {contractLink ? (
                 <a href={contractLink} target="_blank" rel="noopener noreferrer">
@@ -106,16 +142,22 @@ export function PaymentIntentPanel({ intentId }: { intentId: string }) {
 
       {NEXT_ACTION[intent.status] === 'fund' && (
         <Button onClick={() => fundMutation.mutate(intent.id)} loading={fundMutation.isPending}>
-          {fundMutation.isPending ? 'Funding on testnet…' : 'Fund escrow'}
+          {fundMutation.isPending
+            ? t('paymentIntentPanel.funding', 'Funding on testnet…')
+            : t('paymentIntentPanel.fund', 'Fund escrow')}
         </Button>
       )}
       {NEXT_ACTION[intent.status] === 'release-or-refund' && (
         <>
           <Button onClick={() => releaseMutation.mutate(intent.id)} loading={releaseMutation.isPending}>
-            {releaseMutation.isPending ? 'Releasing…' : 'Release to facility'}
+            {releaseMutation.isPending
+              ? t('paymentIntentPanel.releasing', 'Releasing…')
+              : t('paymentIntentPanel.release', 'Release to facility')}
           </Button>
           <Button variant="secondary" onClick={() => refundMutation.mutate(intent.id)} loading={refundMutation.isPending}>
-            {refundMutation.isPending ? 'Refunding…' : 'Refund to platform'}
+            {refundMutation.isPending
+              ? t('paymentIntentPanel.refunding', 'Refunding…')
+              : t('paymentIntentPanel.refund', 'Refund to platform')}
           </Button>
         </>
       )}
