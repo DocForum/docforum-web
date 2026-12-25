@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FormProvider } from 'react-hook-form';
+import { useIntl } from 'react-intl';
 import type { FormEvent } from 'react';
 import QRCode from 'qrcode';
 import { Button } from '../../../components/Button';
@@ -10,7 +11,7 @@ import { PasswordField } from '../../../components/PasswordField';
 import { useZodForm } from '../../../hooks/useZodForm';
 import { mapServerErrors } from '../../../utils/form';
 import { useSlowRequestHint } from '../../../hooks/useSlowRequestHint';
-import { useT } from '../../../i18n/useT';
+import { useT, type Translate } from '../../../i18n/useT';
 import { useErrorMessage } from '../../../hooks/useErrorText';
 import { useLogin } from '../hooks/useLogin';
 import { RecoveryCodeActions } from './RecoveryCodeActions';
@@ -31,12 +32,21 @@ import { DEFAULT_RETRY_AFTER_SECONDS } from '../../../services/api-client';
 import { useRetryAfterCountdown } from '../../../hooks/useRetryAfterCountdown';
 import { LockoutNotice } from './LockoutNotice';
 
-const loginSchema = z.object({
-  email: z.string().trim().min(1, 'Email is required.').email('Enter a valid email address.'),
-  password: z.string().min(1, 'Password is required.').min(8, 'Password must be at least 8 characters.'),
-});
+function createLoginSchema(t: Translate) {
+  return z.object({
+    email: z
+      .string()
+      .trim()
+      .min(1, t('auth.validation.emailRequired', 'Email is required.'))
+      .email(t('auth.validation.emailInvalid', 'Enter a valid email address.')),
+    password: z
+      .string()
+      .min(1, t('auth.validation.passwordRequired', 'Password is required.'))
+      .min(8, t('auth.validation.passwordMinLength', 'Password must be at least 8 characters.')),
+  });
+}
 
-type LoginFormData = z.infer<typeof loginSchema>;
+type LoginFormData = z.infer<ReturnType<typeof createLoginSchema>>;
 
 export interface LoginFormProps {
   onSuccess?: () => void;
@@ -46,16 +56,38 @@ type Challenge =
   | { kind: 'enrollment'; token: string };
 
 export function LoginForm({ onSuccess }: LoginFormProps) {
+  const intl = useIntl();
+  const t = useT();
+  const loginSchema = useMemo(
+    () =>
+      createLoginSchema((id, defaultMessage, values) =>
+        intl.formatMessage({ id, defaultMessage }, values),
+      ),
+    [intl],
+  );
   const form = useZodForm(loginSchema, { email: '', password: '' });
   const loginMutation = useLogin();
   const lockout = useRetryAfterCountdown();
   const isSlow = useSlowRequestHint(loginMutation.isPending);
-  const t = useT();
   const errorMessage = useErrorMessage();
   const [serverError, setServerError] = useState<string | null>(null);
   const [challenge, setChallenge] = useState<Challenge | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const prevLocaleRef = useRef(intl.locale);
   const { errors } = form.formState;
+
+  // Re-validate client-side errors when the locale switches so messages
+  // already visible on screen update immediately without clearing server errors.
+  useEffect(() => {
+    if (prevLocaleRef.current === intl.locale) return;
+    prevLocaleRef.current = intl.locale;
+    const clientErrorFields = (Object.entries(form.formState.errors) as Array<[keyof LoginFormData, { type?: string } | undefined]>)
+      .filter(([, err]) => err && err.type !== 'manual')
+      .map(([field]) => field);
+    if (clientErrorFields.length > 0) {
+      void form.trigger(clientErrorFields);
+    }
+  }, [intl.locale, form]);
 
   // Move focus to the first problem after a failed submit so keyboard and
   // screen-reader users do not have to hunt through the form.
@@ -287,6 +319,7 @@ function MfaChallenge({
         autoComplete="one-time-code"
         value={code}
         onChange={(event) => setCode(event.target.value)}
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- 2FA challenge step focuses the code input on transition (https://github.com/DocForum/docforum-web/issues/458)
         autoFocus
         required
       />

@@ -162,6 +162,7 @@ export function WeekAvailabilityCalendar({
           <p className={styles.emptyBody}>{emptySentence(slots, weekStart, timeZone)}</p>
         </div>
       ) : (
+        // eslint-disable-next-line jsx-a11y/interactive-supports-focus -- composite grid widget: roving focus lives on the slot buttons inside (https://github.com/DocForum/docforum-web/issues/458)
         <div
           ref={gridRef}
           role="grid"

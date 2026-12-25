@@ -1,9 +1,7 @@
 // Appointments calls to docforum-core.
 //
-// `GET /appointments/mine` is REAL (its appointments/routes +
-// appointments/repositories, which include the availability slot). The two
-// check-in/queue calls are an assumed contract against docforum-core#129,
-// which has not landed — see ARCHITECTURE_ESSENTIALS.md "Known assumptions".
+// `GET /appointments/mine`, `GET /appointments/:id/queue`, and
+// `POST /appointments/:id/check-in` are REAL endpoints served by docforum-core.
 //
 // Nothing here needs the patient's own `patientProfileId`: core scopes
 // `/appointments/mine` from the session, which is why the patient-facing
@@ -29,8 +27,13 @@ import type {
   PatientAppointment,
 } from '../types/models';
 
-export function listMyAppointments(accessToken: string, signal?: AbortSignal): Promise<PatientAppointment[]> {
-  return apiFetch<PatientAppointment[]>('/appointments/mine', { accessToken, signal });
+export function listMyAppointments(
+  accessToken: string,
+  signal?: AbortSignal,
+  patientProfileId?: string,
+): Promise<PatientAppointment[]> {
+  const query = patientProfileId ? `?patientProfileId=${encodeURIComponent(patientProfileId)}` : '';
+  return apiFetch<PatientAppointment[]>(`/appointments/mine${query}`, { accessToken, signal });
 }
 
 /** REAL (Phase 1 intake module): creates a structured intake record for the
@@ -60,12 +63,14 @@ export function bookAppointment(
   });
 }
 
-/** assumed (core#129) */
+/** REAL: `GET /appointments/:id/queue` — returns `{ position, estimatedWaitMinutes, checkedInAt, startedAt }`. */
 export function getAppointmentQueue(appointmentId: string, accessToken: string, signal?: AbortSignal): Promise<AppointmentQueue> {
   return apiFetch<AppointmentQueue>(`/appointments/${appointmentId}/queue`, { accessToken, signal });
 }
 
-/** assumed (core#129) */
+/** REAL: `POST /appointments/:id/check-in` — allowed within the check-in
+ * window either side of the slot start; answers `409` outside it or when
+ * already checked in. */
 export function checkIn(appointmentId: string, accessToken: string): Promise<AppointmentQueue> {
   return apiFetch<AppointmentQueue>(`/appointments/${appointmentId}/check-in`, { method: 'POST', accessToken });
 }
@@ -132,14 +137,26 @@ export function getCancellationPolicy(
  *   200/201 → the cancelled appointment, including what the backend decided
  *   409     → the appointment changed since it was loaded (`expectedUpdatedAt`)
  *   422     → the backend rejected the cancellation under its policy */
+export function cancelAppointment(appointmentId: string, accessToken: string): Promise<CancelledAppointment>;
 export function cancelAppointment(
   appointmentId: string,
   input: CancelAppointmentInput,
   accessToken: string,
+): Promise<CancelledAppointment>;
+export function cancelAppointment(
+  appointmentId: string,
+  inputOrToken: CancelAppointmentInput | string,
+  maybeToken?: string,
 ): Promise<CancelledAppointment> {
+  if (typeof inputOrToken === 'string') {
+    return apiFetch<CancelledAppointment>(`/appointments/${appointmentId}/cancel`, {
+      method: 'PATCH',
+      accessToken: inputOrToken,
+    });
+  }
   return apiFetch<CancelledAppointment>(`/appointments/${appointmentId}/cancel`, {
     method: 'POST',
-    body: input,
-    accessToken,
+    body: inputOrToken,
+    accessToken: maybeToken!,
   });
 }

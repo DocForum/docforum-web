@@ -198,8 +198,9 @@ export function FlagChangeDialog({
       {staleWarning}
       {base.description && <p className={styles.dialogDescription}>{base.description}</p>}
 
-      <label className={styles.checkboxRow}>
-        <input type="checkbox" checked={draft.enabled} onChange={(event) => update({ enabled: event.target.checked })} />
+      {/* eslint-disable-next-line jsx-a11y/label-has-associated-control -- label wraps checkbox and nested description spans (https://github.com/DocForum/docforum-web/issues/458) */}
+      <label htmlFor={`${fieldId}-enabled`} className={styles.checkboxRow}>
+        <input id={`${fieldId}-enabled`} type="checkbox" checked={draft.enabled} onChange={(event) => update({ enabled: event.target.checked })} />
         <span>
           <span className={styles.checkboxLabel}>{t('adminFlags.dialog.enabled', 'Enabled')}</span>
           <span className={styles.fieldHint}>{t('adminFlags.dialog.killSwitchHint', 'The kill switch. Off means off for everyone, allowlist included.')}</span>

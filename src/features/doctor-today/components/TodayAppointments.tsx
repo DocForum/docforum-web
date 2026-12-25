@@ -3,38 +3,14 @@ import { EmptyState } from '../../../components/states/EmptyState';
 import { InlineError } from '../../../components/states/InlineError';
 import { queryErrorMessage } from '../../../components/states/QueryState';
 import { Skeleton } from '../../../components/states/Skeleton';
-import { useT, type Translate } from '../../../i18n/useT';
+import { useT } from '../../../i18n/useT';
 import { ApiError } from '../../../services/api-client';
 import type { Appointment, IntakeForm } from '../../../types/models';
 import { useAppointmentIntake, useTodayAppointments } from '../hooks/useDoctorToday';
+import { statusLabel } from '../status';
 import styles from './TodayAppointments.module.css';
 import { formatInstant } from '../../../i18n/format';
-
-function formatTime(iso: string) {
-  return formatInstant(iso, {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
-/** The queue has its own no-show wording ("No show"), deliberately different
- * from referrals ("Did not attend") and availability ("marked as a no-show"). */
-function statusLabel(status: Appointment['status'], t: Translate): string {
-  switch (status) {
-    case 'scheduled':
-      return t('doctorToday.status.scheduled', 'Scheduled');
-    case 'checked_in':
-      return t('doctorToday.status.checked_in', 'Checked in');
-    case 'in_progress':
-      return t('doctorToday.status.in_progress', 'In progress');
-    case 'completed':
-      return t('doctorToday.status.completed', 'Completed');
-    case 'cancelled':
-      return t('doctorToday.status.cancelled', 'Cancelled');
-    case 'no_show':
-      return t('doctorToday.status.no_show', 'No show');
-  }
-}
+import { DualZoneTime } from '../../../i18n/components/ZonedTime';
 
 function IntakeSummary({ intake }: { intake: IntakeForm }) {
   const t = useT();
@@ -109,7 +85,13 @@ function IntakeSection({ appointmentId }: { appointmentId: string }) {
   return <IntakeSummary intake={intake.data} />;
 }
 
-function AppointmentRow({ appointment }: { appointment: Appointment }) {
+function AppointmentRow({
+  appointment,
+  scheduleTimeZone,
+}: {
+  appointment: Appointment;
+  scheduleTimeZone?: string;
+}) {
   const t = useT();
   const [expanded, setExpanded] = useState(false);
   const intakeId = `intake-${appointment.id}`;
@@ -123,7 +105,15 @@ function AppointmentRow({ appointment }: { appointment: Appointment }) {
         aria-controls={intakeId}
         onClick={() => setExpanded((current) => !current)}
       >
-        <span className={styles.time}>{formatTime(appointment.startsAt)}</span>
+        <span className={styles.time}>
+          <DualZoneTime
+            value={appointment.startsAt}
+            counterpartZone={scheduleTimeZone}
+            counterpartLabel={t('doctorToday.scheduleTimeLabel', 'Schedule time')}
+            yourLabel={t('doctorToday.yourTimeLabel', 'Your time')}
+            mode="time"
+          />
+        </span>
         <span className={styles.patient}>
           <strong>{appointment.patientName}</strong>
           <span className={styles.reason}>
@@ -147,7 +137,7 @@ function AppointmentRow({ appointment }: { appointment: Appointment }) {
   );
 }
 
-export function TodayAppointments() {
+export function TodayAppointments({ scheduleTimeZone }: { scheduleTimeZone?: string } = {}) {
   const t = useT();
   const appointments = useTodayAppointments();
   const sorted = [...(appointments.data ?? [])].sort((a, b) =>
@@ -189,7 +179,11 @@ export function TodayAppointments() {
       {sorted.length > 0 ? (
         <ul className={styles.list}>
           {sorted.map((appointment) => (
-            <AppointmentRow key={appointment.id} appointment={appointment} />
+            <AppointmentRow
+              key={appointment.id}
+              appointment={appointment}
+              scheduleTimeZone={scheduleTimeZone}
+            />
           ))}
         </ul>
       ) : null}

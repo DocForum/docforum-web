@@ -40,6 +40,55 @@ export interface Appointment {
   referral?: AppointmentReferral | null;
 }
 
+// --- REAL contracts: the doctor's own lists (issues #418, #419) -------------
+
+/** Statuses `GET /appointments/doctor` stores; the live queue's
+ * `checked_in`/`in_progress` are not among them. */
+export type DoctorAppointmentStatus =
+  | 'scheduled'
+  | 'completed'
+  | 'cancelled'
+  | 'late_cancelled'
+  | 'no_show';
+
+/** One row of `GET /appointments/doctor`. Carries no clinical details. */
+export interface DoctorAppointment {
+  id: string;
+  status: DoctorAppointmentStatus;
+  origin: 'direct_booking' | 'referral' | 'follow_up';
+  patient: { id: string; fullName: string };
+  /** `null` once a cancellation has released the slot; such rows are matched
+   * to the requested range by `updatedAt`. */
+  slot: { id: string; startTime: string; endTime: string } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DoctorAppointmentsQuery {
+  /** First day, `YYYY-MM-DD` in the doctor's profile time zone. */
+  from: string;
+  /** Last day, inclusive. Core refuses a range over 31 days. */
+  to: string;
+  status?: DoctorAppointmentStatus;
+}
+
+/** One row of `GET /consultations/doctor`, newest first. */
+export interface DoctorConsultationSummary {
+  id: string;
+  appointmentId: string;
+  /** When the visit took place (ISO instant). */
+  date: string;
+  /** Core sends "Deleted patient" once the account was anonymised. */
+  patientName: string;
+  outcome: ConsultationOutcome | null;
+  createdAt: string;
+}
+
+export interface DoctorConsultationPage {
+  items: DoctorConsultationSummary[];
+  nextCursor: string | null;
+}
+
 export interface IntakeForm {
   id: string;
   appointmentId: string;
@@ -93,6 +142,26 @@ export interface ConsultationNote {
   signedBy?: string | null;
   autoSignOffAt?: string | null;
   addenda: ConsultationAddendum[];
+}
+
+/** Patient-facing summary from `GET /consultations/mine`. */
+export interface PatientConsultationSummary {
+  id: string;
+  appointmentId: string;
+  outcome: ConsultationOutcome | null;
+  createdAt: string;
+}
+
+/** Patient-facing detail from `GET /consultations/:id`. */
+export interface PatientConsultation {
+  id: string;
+  appointmentId: string;
+  outcome: ConsultationOutcome | null;
+  notes: string | null;
+  signedAt: string | null;
+  signedBy?: string | null;
+  addenda: ConsultationAddendum[];
+  createdAt: string;
 }
 
 export interface ConsultationAddendum {

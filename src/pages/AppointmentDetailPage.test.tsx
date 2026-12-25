@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient } from '@tanstack/react-query';
 import { Link, Route, Routes } from 'react-router-dom';
@@ -71,6 +72,7 @@ function isoInDays(days: number, hourUtc: number, minuteUtc = 0): string {
 }
 
 const CURRENT_SLOT = makeSlot('slot-current', isoInDays(7, 9));
+const soon = makeSlot('slot-soon', new Date(Date.now() + 60 * 60 * 1000).toISOString());
 const APPOINTMENT = makeAppointment(CURRENT_SLOT);
 const ORIGINAL_TIME = formatSlotDateTime(CURRENT_SLOT);
 
@@ -79,12 +81,10 @@ const NEW_SLOT: AvailabilitySlot = { ...makeSlot('slot-new', isoInDays(8, 14)), 
 const NOW = new Date('2026-10-16T12:00:00Z');
 
 const QUEUE: AppointmentQueue = {
-  appointmentId: 'apt-1',
-  phase: 'waiting',
-  peopleAhead: 2,
+  position: 2,
   estimatedWaitMinutes: 9,
-  checkInOpensAt: null,
   checkedInAt: '2026-10-16T11:40:00Z',
+  startedAt: null,
 };
 
 function appointment(overrides: Partial<PatientAppointment> = {}): PatientAppointment {
@@ -190,8 +190,8 @@ describe('AppointmentDetailPage', () => {
   });
 
   it('disables reschedule inside the cutoff window and says why', async () => {
-    const soon = makeSlot('slot-soon', new Date(Date.now() + 45 * 60_000).toISOString());
-    vi.mocked(appointmentsService.listMyAppointments).mockResolvedValue([makeAppointment(soon)]);
+    const nonScheduledAppointment = makeAppointment(soon);
+    vi.mocked(appointmentsService.listMyAppointments).mockResolvedValue([nonScheduledAppointment]);
     vi.mocked(appointmentsService.getDoctorProfile).mockResolvedValue(DOCTOR);
 
     renderPage();
@@ -398,6 +398,34 @@ describe('AppointmentDetailPage', () => {
     expect(screen.queryByRole('button', { name: 'Review change' })).not.toBeInTheDocument();
   });
 
+  it('disables Cancel button for non-scheduled appointments', async () => {
+    const nonScheduledAppointment = makeAppointment(soon, { status: 'checked_in' });
+    vi.mocked(appointmentsService.listMyAppointments).mockResolvedValue([nonScheduledAppointment]);
+    vi.mocked(appointmentsService.getDoctorProfile).mockResolvedValue(DOCTOR);
+
+    renderPage();
+
+    const button = await screen.findByRole('button', { name: 'Cancel' });
+    expect(button).not.toBeEnabled();
+  });
+
+  it('shows error when cancel fails', async () => {
+    vi.mocked(appointmentsService.listMyAppointments).mockResolvedValue([APPOINTMENT]);
+    vi.mocked(appointmentsService.getDoctorProfile).mockResolvedValue(DOCTOR);
+    vi.mocked(appointmentsService.cancelAppointment).mockRejectedValue(
+      new ApiError('Failed to cancel appointment.', 500),
+    );
+
+    renderPage();
+
+    const user = userEvent.setup();
+    await act(async () => {
+      await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+    });
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/Failed to cancel appointment./i);
+  });
+
   describe('visit-day queue states (care hub)', () => {
     beforeEach(() => {
       // The page reads the wall clock for "is this visit today", so the clock is
@@ -430,7 +458,7 @@ describe('AppointmentDetailPage', () => {
 
       renderAt('/patient/appointments/apt-1');
 
-      expect(await screen.findByText(/2 people ahead of you/i)).toBeInTheDocument();
+      expect(await screen.findByText(/about 2 ahead of you/i)).toBeInTheDocument();
       expect(screen.getByText(/about 9 min \(estimate\)/i)).toBeInTheDocument();
     });
 
@@ -444,7 +472,7 @@ describe('AppointmentDetailPage', () => {
 
         renderAt('/patient/appointments/apt-1');
 
-        expect(await screen.findByText(/2 people ahead of you/i)).toBeInTheDocument();
+        expect(await screen.findByText(/about 2 ahead of you/i)).toBeInTheDocument();
         expect(screen.queryByText(/nothing to check in to/i)).not.toBeInTheDocument();
       },
     );

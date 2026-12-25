@@ -1,6 +1,8 @@
 // Order issuance mock (issue #267) — mirrors docforum-core's REAL endpoints:
-//   GET  /doctors/me
+//   GET  /doctors/me (plus the assumed `specialties` rows, issue #417)
+//   PUT  /doctors/me/specialties
 //   GET  /facilities/eligible?type=
+//   GET  /medications?q= (issue #426)
 //   POST /orders/consultations
 //   POST /orders/consultations/:consultationId/prescriptions
 //   POST /orders/consultations/:consultationId/lab-orders
@@ -9,23 +11,21 @@
 // type for the order kind.
 import { HttpResponse, http } from 'msw';
 import { db } from '../db';
+import { MEDICATION_VOCABULARY } from '../fixtures';
 import { badRequest, conflict, notFound, paramId, respond } from '../helpers';
+import { useMockStore } from '../mock-store';
+import { priceInForce } from '../../features/orders/facility-price';
 import type {
   Consultation,
   ConsultationOutcome,
   IssuedLabOrder,
   IssuedPrescription,
+  MyDoctorSpecialty,
   OrderPricingInput,
   PatientOrder,
   PaymentIntent,
   PrescriptionItemInput,
 } from '../../types/models';
-
-/** Fake catalog prices, so `catalogItemCode` is exercisable without a backend. */
-const CATALOG_PRICES: Record<string, string> = {
-  'amox-500-cap': '15000000', // 1.5 XLM
-  'cbc-panel': '25000000', // 2.5 XLM
-};
 
 const OUTCOMES: ConsultationOutcome[] = ['resolved', 'referred', 'follow_up_needed'];
 
@@ -61,7 +61,7 @@ type PricingCheck =
   | { ok: true; amountStroops: string }
   | { ok: false; response: Response };
 
-function resolveAmount(pricing: OrderPricingInput): PricingCheck {
+function resolveAmount(pricing: OrderPricingInput, facilityId: string): PricingCheck {
   const hasManual = pricing.amountStroops !== undefined;
   const hasCatalog = pricing.catalogItemCode !== undefined;
   if (hasManual === hasCatalog) {
@@ -74,7 +74,20 @@ function resolveAmount(pricing: OrderPricingInput): PricingCheck {
   }
   if (hasCatalog) {
     const code = String(pricing.catalogItemCode);
-    const price = CATALOG_PRICES[code];
+    // The facility's own published list, in the asset orders are paid in.
+    const price = priceInForce(
+      db.facilityPrices.filter((row) => row.facilityId === facilityId && row.asset === 'XLM'),
+      code,
+    );
+    if (price?.amountStroops === '0') {
+      return {
+        ok: false,
+        response: HttpResponse.json(
+          { code: 'ITEM_RETIRED', message: `This facility no longer offers '${code}'.` },
+          { status: 422 },
+        ),
+      };
+    }
     if (!price) {
       return {
         ok: false,
@@ -84,7 +97,7 @@ function resolveAmount(pricing: OrderPricingInput): PricingCheck {
         ),
       };
     }
-    return { ok: true, amountStroops: price };
+    return { ok: true, amountStroops: price.amountStroops };
   }
   const amount = String(pricing.amountStroops);
   if (!/^[1-9][0-9]*$/.test(amount)) {
@@ -120,10 +133,77 @@ function forbidden(message: string) {
   return HttpResponse.json({ message }, { status: 403 });
 }
 
+function medicationName(id: string | undefined): string | undefined {
+  return MEDICATION_VOCABULARY.find((medication) => medication.id === id)?.displayName;
+}
+
 export const consultationOrderHandlers = [
+  // A regular expression, because `*/medications` would also match a patient's
+  // own `/patients/:id/…/medications` routes.
+  http.get(
+    /^https?:\/\/[^/]+\/medications$/,
+    respond('json', ({ request }) => {
+      const q = (new URL(request.url).searchParams.get('q') ?? '').trim().toLowerCase();
+      if (q.length < 2) {
+        return badRequest('q must be at least 2 characters.', 'MEDICATION_QUERY_TOO_SHORT');
+      }
+      if (q.length > 100) return badRequest('q must be at most 100 characters.', 'VALIDATION_FAILED');
+      if (useMockStore.getState().scenario === 'empty') return { medications: [] };
+      return {
+        medications: MEDICATION_VOCABULARY.filter((medication) =>
+          medication.genericName.toLowerCase().includes(q),
+        ),
+      };
+    }),
+  ),
+
   http.get(
     '*/doctors/me',
     respond('nullable', () => db.doctorProfile ?? notFound('doctor profile')),
+  ),
+
+  // Replaces the whole set, like core: kept assignments keep their review
+  // status, new ones start pending, and a retired specialty can only be kept.
+  http.put(
+    '*/doctors/me/specialties',
+    respond('json', async ({ request }) => {
+      const profile = db.doctorProfile;
+      if (!profile) return notFound('doctor profile');
+      const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+      const { specialtyIds, ...unknown } = body;
+      if (
+        Object.keys(unknown).length > 0 ||
+        !Array.isArray(specialtyIds) ||
+        specialtyIds.length > 30 ||
+        specialtyIds.some((id) => typeof id !== 'string')
+      ) {
+        return badRequest('specialtyIds must be a list of at most 30 ids.', 'VALIDATION_FAILED');
+      }
+
+      const current = profile.specialties ?? [];
+      const next: MyDoctorSpecialty[] = [];
+      for (const id of new Set<string>(specialtyIds)) {
+        const kept = current.find((row) => row.specialty.id === id);
+        const specialty = db.specialties.find((row) => row.id === id);
+        if (kept) {
+          next.push(kept);
+        } else if (!specialty) {
+          return badRequest('One or more specialty ids are unknown.', 'UNKNOWN_SPECIALTIES');
+        } else if (specialty.isRetired) {
+          return badRequest(`Cannot assign retired specialty: ${specialty.name}.`, 'RETIRED_SPECIALTY');
+        } else {
+          next.push({
+            specialty: { ...specialty, isRetired: false },
+            verificationStatus: 'pending',
+            rejectionReason: null,
+            reviewDate: null,
+          });
+        }
+      }
+      next.sort((a, b) => a.specialty.name.localeCompare(b.specialty.name));
+      profile.specialties = next;
+      return { specialties: next.map((row) => row.specialty) };
+    }),
   ),
 
   http.post(
@@ -188,16 +268,21 @@ export const consultationOrderHandlers = [
       }
       for (const item of body.items) {
         if (
-          !nonEmpty(item.drugName, 200) ||
+          (item.medicationId === undefined && !nonEmpty(item.drugName, 200)) ||
           !nonEmpty(item.dosage, 200) ||
           !nonEmpty(item.frequency, 200) ||
           !nonEmpty(item.duration, 200)
         ) {
-          return badRequest('every item needs a drugName, dosage, frequency and duration.');
+          return badRequest(
+            'every item needs a medicationId or drugName, a dosage, a frequency and a duration.',
+          );
+        }
+        if (item.medicationId !== undefined && !medicationName(item.medicationId)) {
+          return badRequest(`Unknown medicationId(s): ${item.medicationId}.`, 'UNKNOWN_MEDICATION');
         }
       }
 
-      const amount = resolveAmount(body);
+      const amount = resolveAmount(body, body.facilityProfileId);
       if (!amount.ok) return amount.response;
 
       const appointment = db.appointments.find((row) => row.id === consultation.appointmentId);
@@ -215,7 +300,10 @@ export const consultationOrderHandlers = [
         items: body.items.map((item, index) => ({
           id: `rxi-${index + 1}-${id}`,
           prescriptionId: id,
-          drugName: item.drugName,
+          // The vocabulary's name is snapshotted; free text is flagged.
+          drugName: medicationName(item.medicationId) ?? item.drugName!,
+          medicationId: item.medicationId ?? null,
+          flaggedForPharmacistReview: item.medicationId === undefined,
           dosage: item.dosage,
           frequency: item.frequency,
           duration: item.duration,
@@ -301,7 +389,7 @@ export const consultationOrderHandlers = [
         return badRequest('notes are limited to 20000 characters.');
       }
 
-      const amount = resolveAmount(body);
+      const amount = resolveAmount(body, body.facilityProfileId);
       if (!amount.ok) return amount.response;
 
       const appointment = db.appointments.find((row) => row.id === consultation.appointmentId);

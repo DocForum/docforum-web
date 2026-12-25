@@ -141,39 +141,39 @@
 }
 
 .status_pending {
-  background: #fff8e6;
-  color: #8c5b00;
-  border: 1px solid #ebd08c;
+  background: var(--color-warning-surface);
+  color: var(--color-warning);
+  border: 1px solid var(--color-warning-border);
 }
 
 .status_in_progress {
-  background: #eaf2fd;
-  color: #1a4f9c;
-  border: 1px solid #b7cff2;
+  background: var(--color-info-surface);
+  color: var(--color-info);
+  border: 1px solid var(--color-info-border);
 }
 
 .status_fulfilled {
-  background: #eef6f2;
-  color: var(--color-accent);
-  border: 1px solid #b8dfcb;
+  background: var(--color-success-surface);
+  color: var(--color-success);
+  border: 1px solid var(--color-success-border);
 }
 
 .status_rejected {
-  background: #fdf2f2;
-  color: #b3261e;
-  border: 1px solid #f2b8b5;
+  background: var(--color-danger-surface);
+  color: var(--color-danger);
+  border: 1px solid var(--color-danger-border);
 }
 
 .status_partially_dispensed {
-  background: #fff6e8;
-  color: #8a4b00;
-  border: 1px solid #f0c78f;
+  background: var(--color-warning-surface);
+  color: var(--color-warning);
+  border: 1px solid var(--color-warning-border);
 }
 
 .status_dispensed_elsewhere {
-  background: #f1f5f9;
-  color: #475569;
-  border: 1px solid #cbd5e1;
+  background: var(--color-surface-alt);
+  color: var(--color-text-muted);
+  border: 1px solid var(--color-border);
 }
 
 .recordStatus {

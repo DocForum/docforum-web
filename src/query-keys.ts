@@ -13,7 +13,7 @@
 //   never surface another profile's cached data.
 // - No key may embed a token, expiry, or any other request-scoped value.
 
-import type { FollowUpStatus, HealthSectionKey } from './types/models';
+import type { AdminInviteStatus, FollowUpStatus, HealthSectionKey } from './types/models';
 
 /** Query freshness policy (#309). A stale query may refetch on mount; an
  * invalidated query refetches regardless of these times. Sign-out clears the
@@ -43,11 +43,15 @@ export const orderKeys = {
 export const appointmentKeys = {
   all: ['appointments'] as const,
   today: () => ['appointments', 'today'] as const,
-  /** The patient's own list: real `GET /appointments/mine`, scoped by the
-   *  server from the session — deliberately not profile-scoped here, because
-   *  this frontend has no patientProfileId to scope by (documented gap in
-   *  `services/appointments-service.ts`). */
-  mine: () => ['appointments', 'mine'] as const,
+  /** The patient's own list, scoped by the acting-for profile ID when available.
+   *  With no profileId it is the prefix for every profile-scoped list.
+   *  Falls back to session-scoped `GET /appointments/mine` when no profileId is given. */
+  mine: (profileId?: string) =>
+    profileId ? (['appointments', 'mine', profileId] as const) : (['appointments', 'mine'] as const),
+  /** Every range of the doctor's own schedule (#418). */
+  doctorAll: () => ['appointments', 'doctor'] as const,
+  /** `GET /appointments/doctor` for `from`–`to`, days in the doctor's zone. */
+  doctorRange: (from: string, to: string) => ['appointments', 'doctor', from, to] as const,
   /** Profile-scoped list, for when a list query takes a profile id (#2/#3). */
   list: (profileId: string) => ['appointments', 'list', profileId] as const,
   detail: (appointmentId: string) => ['appointments', 'detail', appointmentId] as const,
@@ -71,7 +75,9 @@ export const adminUserKeys = {
   all: ['admin', 'users'] as const,
   page: (query: unknown) => ['admin', 'users', 'page', query] as const,
   detail: (userId: string) => ['admin', 'users', 'detail', userId] as const,
+  /** Root over every status: a revoke moves a row from one list to another. */
   invites: () => ['admin', 'users', 'invites'] as const,
+  inviteList: (status: AdminInviteStatus) => ['admin', 'users', 'invites', status] as const,
 };
 
 /** Admin operations overview (issue #68) — one aggregated board. */
@@ -220,6 +226,12 @@ export const flagKeys = {
   history: () => ['admin', 'flags', 'history'] as const,
 };
 
+/** Controlled medication vocabulary searched from the prescription form (#426). */
+export const medicationKeys = {
+  all: ['medications'] as const,
+  search: (query: string) => ['medications', 'search', query] as const,
+};
+
 export const catalogKeys = {
   all: ['admin', 'catalogs'] as const,
   page: (catalog: string, search: string, page: number, pageSize: number) =>
@@ -254,6 +266,7 @@ export const paymentKeys = {
   all: ['payments'] as const,
   intent: (intentId: string) => ['payments', 'intent', intentId] as const,
   walletLink: () => ['payments', 'wallet-link'] as const,
+  pendingWalletLinks: () => ['payments', 'wallet-links', 'pending'] as const,
   /** Root over every facility's ledger: an intent action moves held/released
    *  totals we cannot attribute to a single facility from the intent alone. */
   ledgers: () => ['payments', 'ledger'] as const,
@@ -298,6 +311,9 @@ export const patientChartKeys = {
 export const consultationKeys = {
   all: ['consultation'] as const,
   note: (appointmentId: string) => ['consultation', 'note', appointmentId] as const,
+  /** Every page of the doctor's past consultations (#419). */
+  mineAll: () => ['consultation', 'mine'] as const,
+  mine: (cursor: string | null) => ['consultation', 'mine', cursor] as const,
 };
 
 export const insightKeys = {

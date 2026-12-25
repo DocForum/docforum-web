@@ -8,6 +8,7 @@ import { badRequest, conflict, notFound, paramId, respond } from '../helpers';
 import { openSlots } from './follow-ups';
 import { PATIENT_PROFILE_ID } from '../fixtures';
 import type {
+  AppointmentQueue,
   AvailabilitySlot,
   BookedAppointment,
   CancellationPolicy,
@@ -18,6 +19,20 @@ import type {
   PatientAppointment,
   SymptomInput,
 } from '../../types/models';
+
+const CHECK_IN_WINDOW_MS = 30 * 60_000;
+const mockQueueState: Record<string, AppointmentQueue> = {};
+
+function defaultQueueFor(appointment: PatientAppointment): AppointmentQueue {
+  const existing = mockQueueState[appointment.id];
+  if (existing) return existing;
+  return {
+    position: appointment.status === 'checked_in' ? 2 : null,
+    estimatedWaitMinutes: appointment.status === 'checked_in' ? 10 : null,
+    checkedInAt: appointment.status === 'checked_in' ? new Date().toISOString() : null,
+    startedAt: appointment.status === 'in_progress' ? new Date().toISOString() : null,
+  };
+}
 
 const REASONS: CancellationReason[] = [
   'schedule_conflict',
@@ -151,6 +166,50 @@ export const appointmentHandlers = [
         updatedAt: created.updatedAt,
       };
       return booked;
+    }),
+  ),
+
+  // Real live visit queue (`GET /appointments/:id/queue`, issue #505).
+  http.get(
+    '*/appointments/:id/queue',
+    respond('json', ({ params }) => {
+      const id = paramId(params);
+      const appointment = db.patientAppointments.find((row) => row.id === id);
+      if (!appointment) return notFound('appointment');
+      return defaultQueueFor(appointment);
+    }),
+  ),
+
+  // Real check-in write (`POST /appointments/:id/check-in`, issue #505).
+  // Allows check-in within CHECK_IN_WINDOW_MINUTES (default 30) either side
+  // of the slot start; answers 409 outside it or when already checked in.
+  http.post(
+    '*/appointments/:id/check-in',
+    respond('json', ({ params }) => {
+      const id = paramId(params);
+      const appointment = db.patientAppointments.find((row) => row.id === id);
+      if (!appointment) return notFound('appointment');
+      const current = defaultQueueFor(appointment);
+      if (current.checkedInAt || appointment.status === 'checked_in') {
+        return conflict('already checked in');
+      }
+      const startMs = Date.parse(appointment.availabilitySlot.startTime);
+      const nowMs = Date.now();
+      if (Number.isNaN(startMs) || Math.abs(nowMs - startMs) > CHECK_IN_WINDOW_MS) {
+        return conflict('check-in window is not open');
+      }
+      const checkedInAt = new Date(nowMs).toISOString();
+      const updatedQueue: AppointmentQueue = {
+        position: 2,
+        estimatedWaitMinutes: 10,
+        checkedInAt,
+        startedAt: null,
+      };
+      mockQueueState[id] = updatedQueue;
+      db.patientAppointments = db.patientAppointments.map((row) =>
+        row.id === id ? { ...row, status: 'checked_in', updatedAt: checkedInAt } : row,
+      );
+      return updatedQueue;
     }),
   ),
 

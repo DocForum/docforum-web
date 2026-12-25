@@ -9,12 +9,7 @@
 }
 
 .muted {
-  color: var(--text-muted, #52605a);
-}
-
-.numeric {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
 }
 
 .capitalise {
@@ -50,10 +45,10 @@
 .textarea {
   width: 100%;
   padding: 0.55rem 0.65rem;
-  border: 1px solid var(--border, #c6cdc9);
+  border: 1px solid var(--color-border-strong);
   border-radius: 0.4rem;
   font: inherit;
-  background: var(--surface, #fff);
+  background: var(--color-surface);
   color: inherit;
 }
 
@@ -70,20 +65,21 @@
 .table th,
 .table td {
   padding: 0.5rem 0.6rem;
-  border-bottom: 1px solid var(--border, #e1e6e3);
+  border-bottom: 1px solid var(--color-border);
   text-align: left;
   vertical-align: top;
+}
+
+/* Long addresses wrap instead of pushing the table out of its card. */
+.table tbody th {
+  min-width: 9rem;
+  overflow-wrap: anywhere;
 }
 
 .table thead th {
   font-size: 0.85rem;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-}
-
-.table thead th.numeric,
-.table td.numeric {
-  text-align: right;
 }
 
 .srOnly {
@@ -108,13 +104,13 @@
 }
 
 .statusActive {
-  background: #e7f4ec;
-  color: #1f5c3c;
+  background: var(--color-success-surface);
+  color: var(--color-success);
 }
 
 .statusOff {
-  background: #f2e9e9;
-  color: #7a2222;
+  background: var(--color-danger-surface);
+  color: var(--color-danger);
 }
 
 .pagination {
@@ -129,9 +125,9 @@
 .notice {
   margin: 0;
   padding: 0.7rem 0.9rem;
-  border-left: 4px solid #b06b00;
+  border-left: 4px solid var(--color-warning);
   border-radius: 0.35rem;
-  background: #fff6e6;
+  background: var(--color-warning-surface);
 }
 
 .inviteForm {
@@ -149,6 +145,36 @@
   flex: 1 1 16rem;
 }
 
+.listHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 1.5rem 0 0.75rem;
+}
+
+.listTitle {
+  margin: 0;
+}
+
+.listFilter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex: 0 1 14rem;
+}
+
+.absoluteTime {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.loadMore {
+  margin-top: 0.9rem;
+}
+
 .inlineConfirm {
   display: flex;
   flex-wrap: wrap;
@@ -157,14 +183,14 @@
 
 .error {
   margin: 0.5rem 0 0;
-  color: var(--danger, #a11a1a);
+  color: var(--color-danger);
   font-weight: 600;
 }
 
 .hint {
   margin: 0.3rem 0 0;
   font-size: 0.85rem;
-  color: var(--text-muted, #52605a);
+  color: var(--color-text-muted);
 }
 
 /* --- Dialog ----------------------------------------------------------- */
@@ -176,8 +202,8 @@
   max-width: 36rem;
   padding: 1.5rem;
   border-radius: 0.75rem;
-  background: var(--surface, #fff);
-  box-shadow: 0 20px 50px rgb(0 0 0 / 25%);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
 }
 
 .panelTitle {
@@ -205,7 +231,7 @@
   flex-direction: column;
   gap: 0.5rem;
   padding-top: 0.75rem;
-  border-top: 1px solid var(--border, #e1e6e3);
+  border-top: 1px solid var(--color-border);
 }
 
 .panelActions {

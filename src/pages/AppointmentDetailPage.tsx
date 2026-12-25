@@ -6,13 +6,16 @@ import { PageError } from '../components/states/PageError';
 import { Skeleton } from '../components/states/Skeleton';
 import { CancelAppointmentDialog } from '../features/appointments/components/CancelAppointmentDialog';
 import { QueuePanel } from '../features/appointments/components/QueuePanel';
+import { VisitSummary } from '../features/appointments/components/VisitSummary';
 import { RescheduleDialog } from '../features/appointments/components/RescheduleDialog';
 import { rescheduleWindow } from '../features/appointments/cutoff';
 import { useAppointmentDetail, useClinician } from '../features/appointments/hooks/useAppointments';
+import { cancelAppointment } from '../services/appointments-service';
 import { formatSlotDate, formatSlotTime, isOnSlotDay } from '../features/appointments/slot';
 import { formatInstant, formatSlotDateTime } from '../features/appointments/slots';
 import { useSlowRequestHint } from '../hooks/useSlowRequestHint';
 import { ApiError } from '../services/api-client';
+import { useAuthStore } from '../store/auth-store';
 import { paths } from '../routes/paths';
 import type { AppointmentStatus, PatientAppointment } from '../types/models';
 import styles from './AppointmentDetailPage.module.css';
@@ -68,8 +71,11 @@ export function AppointmentDetailPage() {
   const detail = useAppointmentDetail(key);
   const appointment = detail.data ?? null;
   const clinician = useClinician(appointment?.doctorProfileId);
+  const accessToken = useAuthStore((state) => state.accessToken);
   const [showReschedule, setShowReschedule] = useState(false);
   const [showCancel, setShowCancel] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [isCancelling, setIsCancelling] = useState(false);
   const rescheduleTriggerRef = useRef<HTMLButtonElement>(null);
   const cancelTriggerRef = useRef<HTMLButtonElement>(null);
   const statusRef = useRef<HTMLSpanElement>(null);
@@ -85,6 +91,20 @@ export function AppointmentDetailPage() {
     setShowReschedule(false);
     setShowCancel(false);
   }, [key]);
+
+  const handleCancel = async () => {
+    if (!accessToken || !appointment) return;
+    setCancelError(null);
+    setIsCancelling(true);
+    try {
+      await cancelAppointment(appointment.id, accessToken);
+      await detail.refetch();
+    } catch (err) {
+      setCancelError(err instanceof ApiError ? err.message : 'Failed to cancel appointment.');
+    } finally {
+      setIsCancelling(false);
+    }
+  };
 
   // The reschedule panel is inline (not a modal), so focus does not return on
   // its own when it closes. Put focus back on the Reschedule trigger.
@@ -216,7 +236,12 @@ export function AppointmentDetailPage() {
         <IntakeSummary intake={appointment.intake} />
 
         {isClosedVisit(appointment.status) ? (
-          <p className={styles.notice}>{CLOSED_COPY[appointment.status]}</p>
+          <>
+            <p className={styles.notice}>{CLOSED_COPY[appointment.status]}</p>
+            {appointment.status === 'completed' && (
+              <VisitSummary appointment={appointment} />
+            )}
+          </>
         ) : appointment.status === 'scheduled' && !isOnSlotDay(appointment, now) ? (
           <p className={styles.notice}>
             Check-in opens on the day of your visit ({formatSlotDate(slot.startTime, now)}).
@@ -226,6 +251,11 @@ export function AppointmentDetailPage() {
         )}
 
         <h2 className={styles.sectionTitle}>Actions</h2>
+        {cancelError && (
+          <p className="error" role="alert">
+            {cancelError}
+          </p>
+        )}
         {appointment.status === 'scheduled' && !appointment.intake && (
           <p className={styles.detail}>
             <Link to={paths.patient.intake(appointment.id)}>Complete your intake</Link>
@@ -240,11 +270,17 @@ export function AppointmentDetailPage() {
             <Button ref={cancelTriggerRef} variant="secondary" onClick={() => setShowCancel(true)}>
               Cancel appointment
             </Button>
+            <Button onClick={handleCancel} loading={isCancelling} disabled={appointment.status !== 'scheduled'}>
+              Cancel
+            </Button>
           </div>
         ) : (
           <div className={styles.actions}>
             <Button disabled aria-describedby="reschedule-reason">
               Reschedule
+            </Button>
+            <Button onClick={handleCancel} loading={isCancelling} disabled={appointment.status !== 'scheduled'}>
+              Cancel
             </Button>
             <p id="reschedule-reason" role="status" className={styles.reason}>
               {window.blockedReason}
