@@ -144,6 +144,26 @@ export interface ConsultationNote {
   addenda: ConsultationAddendum[];
 }
 
+/** Patient-facing summary from `GET /consultations/mine`. */
+export interface PatientConsultationSummary {
+  id: string;
+  appointmentId: string;
+  outcome: ConsultationOutcome | null;
+  createdAt: string;
+}
+
+/** Patient-facing detail from `GET /consultations/:id`. */
+export interface PatientConsultation {
+  id: string;
+  appointmentId: string;
+  outcome: ConsultationOutcome | null;
+  notes: string | null;
+  signedAt: string | null;
+  signedBy?: string | null;
+  addenda: ConsultationAddendum[];
+  createdAt: string;
+}
+
 export interface ConsultationAddendum {
   id: string;
   noteId: string;

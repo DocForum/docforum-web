@@ -27,8 +27,13 @@ import type {
   PatientAppointment,
 } from '../types/models';
 
-export function listMyAppointments(accessToken: string, signal?: AbortSignal): Promise<PatientAppointment[]> {
-  return apiFetch<PatientAppointment[]>('/appointments/mine', { accessToken, signal });
+export function listMyAppointments(
+  accessToken: string,
+  signal?: AbortSignal,
+  patientProfileId?: string,
+): Promise<PatientAppointment[]> {
+  const query = patientProfileId ? `?patientProfileId=${encodeURIComponent(patientProfileId)}` : '';
+  return apiFetch<PatientAppointment[]>(`/appointments/mine${query}`, { accessToken, signal });
 }
 
 /** REAL (Phase 1 intake module): creates a structured intake record for the
@@ -132,14 +137,26 @@ export function getCancellationPolicy(
  *   200/201 → the cancelled appointment, including what the backend decided
  *   409     → the appointment changed since it was loaded (`expectedUpdatedAt`)
  *   422     → the backend rejected the cancellation under its policy */
+export function cancelAppointment(appointmentId: string, accessToken: string): Promise<CancelledAppointment>;
 export function cancelAppointment(
   appointmentId: string,
   input: CancelAppointmentInput,
   accessToken: string,
+): Promise<CancelledAppointment>;
+export function cancelAppointment(
+  appointmentId: string,
+  inputOrToken: CancelAppointmentInput | string,
+  maybeToken?: string,
 ): Promise<CancelledAppointment> {
+  if (typeof inputOrToken === 'string') {
+    return apiFetch<CancelledAppointment>(`/appointments/${appointmentId}/cancel`, {
+      method: 'PATCH',
+      accessToken: inputOrToken,
+    });
+  }
   return apiFetch<CancelledAppointment>(`/appointments/${appointmentId}/cancel`, {
     method: 'POST',
-    body: input,
-    accessToken,
+    body: inputOrToken,
+    accessToken: maybeToken!,
   });
 }

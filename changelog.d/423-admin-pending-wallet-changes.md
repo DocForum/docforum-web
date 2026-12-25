@@ -1,0 +1,1 @@
+Phase W6: admin list of payout wallet changes still in cool-down (issue #423): AdminPaymentsConsolePage renders PendingWalletLinks, refetching every minute. Mock API serves `GET /admin/payments/wallet-links/pending`.

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { SupportReference } from './SupportReference';
 import styles from './PageError.module.css';
 
 export interface PageErrorProps {
@@ -10,8 +11,10 @@ export interface PageErrorProps {
   onRetry?: () => void;
   /** Escape hatch when retry is not enough (e.g. a link back to the dashboard). */
   fallback?: { label: string; to: string };
-  /** Extra detail rendered under the message (e.g. the request id). */
+  /** Extra detail rendered under the message. */
   detail?: ReactNode;
+  /** Request id shown as a copyable support reference on server errors. */
+  reference?: string | null;
 }
 
 /**
@@ -20,11 +23,16 @@ export interface PageErrorProps {
  * retry, and gives a way out instead of leaving a blank page or an endless
  * spinner. `role="alert"` announces it once.
  */
-export function PageError({ title, message, onRetry, fallback, detail }: PageErrorProps) {
+export function PageError({ title, message, onRetry, fallback, detail, reference }: PageErrorProps) {
   return (
     <div className={styles.error} role="alert">
       <h2 className={styles.title}>{title}</h2>
       <p className={styles.message}>{message}</p>
+      {reference && (
+        <div className={styles.detail}>
+          <SupportReference reference={reference} />
+        </div>
+      )}
       {detail && <div className={styles.detail}>{detail}</div>}
       <div className={styles.actions}>
         {onRetry && (

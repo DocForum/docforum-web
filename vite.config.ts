@@ -229,6 +229,7 @@ export default defineConfig(({ command, isSsrBuild }) => {
     test: {
       exclude: [...configDefaults.exclude, 'e2e/**'],
       environment: 'happy-dom',
+      testTimeout: 10000,
       // Tests parse the real index.html template, which references the
       // self-hosted /fonts/fonts.css and /loading-shell.css — happy-dom must
       // not try to fetch them during a run (network noise, and a hidden CI

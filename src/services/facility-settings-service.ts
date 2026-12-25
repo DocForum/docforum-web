@@ -8,6 +8,7 @@ import type {
   FacilityPriceInput,
   FacilitySettings,
   FacilitySettingsInput,
+  RetireFacilityPriceInput,
 } from '../types/models';
 
 export function getFacilitySettings(
@@ -54,6 +55,30 @@ export function createFacilityPrice(
   // Phase W4: use /me endpoint so the backend determines the facility from the
   // signed-in user rather than a passed-in id.
   return apiFetch<FacilityPrice>(`/facilities/me/prices`, {
+    method: 'POST',
+    body: input,
+    accessToken,
+  });
+}
+
+export function retireFacilityPrice(
+  facilityId: string,
+  input: RetireFacilityPriceInput,
+  accessToken: string,
+): Promise<FacilityPrice>;
+export function retireFacilityPrice(
+  input: RetireFacilityPriceInput,
+  accessToken: string,
+): Promise<FacilityPrice>;
+export function retireFacilityPrice(
+  first: string | RetireFacilityPriceInput,
+  second: RetireFacilityPriceInput | string,
+  third?: string,
+): Promise<FacilityPrice> {
+  const input =
+    typeof first === 'string' ? (second as RetireFacilityPriceInput) : (first as RetireFacilityPriceInput);
+  const accessToken = typeof first === 'string' ? (third as string) : (second as string);
+  return apiFetch<FacilityPrice>(`/facilities/me/prices/retire`, {
     method: 'POST',
     body: input,
     accessToken,

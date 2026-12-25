@@ -220,13 +220,18 @@ export const paymentsHandlers = [
       if (!body.stellarPublicKey) {
         return conflict('stellarPublicKey is required');
       }
-      const now = new Date().toISOString();
+      const now = new Date();
+      const isRelink = Boolean(db.walletLink);
+      const effectiveAt = isRelink
+        ? new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString()
+        : now.toISOString();
       db.walletLink = {
         id: db.walletLink?.id ?? `wln-mock-${Date.now()}`,
         facilityId: FACILITY_ID,
         stellarPublicKey: body.stellarPublicKey,
-        createdAt: db.walletLink?.createdAt ?? now,
-        updatedAt: now,
+        effectiveAt,
+        createdAt: db.walletLink?.createdAt ?? now.toISOString(),
+        updatedAt: now.toISOString(),
       };
       return db.walletLink;
     }),
@@ -240,6 +245,19 @@ export const paymentsHandlers = [
       }
       return db.walletLink;
     }),
+  ),
+
+  http.get(
+    '*/admin/payments/wallet-links/pending',
+    respond('json', () => [
+      {
+        facilityName: 'Demo Facility (fake)',
+        newStellarPublicKey: 'GNEWFAKEKEY00000000000000000000000000000000000000000000000000',
+        previousStellarPublicKey: db.walletLink?.stellarPublicKey ?? 'GPREVFAKEKEY000000000000000000000000000000000000000000000000',
+        linkedAt: new Date().toISOString(),
+        effectiveAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+      },
+    ]),
   ),
 
   // Patient payment history (GET /payments/mine) supporting filters: status, from, to, limit, cursor.

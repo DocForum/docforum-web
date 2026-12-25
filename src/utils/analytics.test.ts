@@ -1,5 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { scrubUrl, trackPageview, trackEvent, _resetAnalytics } from './analytics';
+import {
+  scrubUrl,
+  trackPageview,
+  trackEvent,
+  trackApiError,
+  routePattern,
+  _resetAnalytics,
+} from './analytics';
+import { ApiError } from '../services/api-client';
 
 describe('scrubUrl', () => {
   it('strips the query string', () => {
@@ -160,5 +168,102 @@ describe('analytics — DNT / GPC', () => {
     _resetAnalytics();
     trackPageview('https://example.test/admin');
     expect(sendBeacon).not.toHaveBeenCalled();
+  });
+});
+
+describe('analytics — api_error (#473)', () => {
+  let sendBeacon: ReturnType<typeof vi.fn>;
+
+  async function sentPayload(): Promise<Record<string, unknown>> {
+    const blob = sendBeacon.mock.calls[0][1] as Blob;
+    return JSON.parse(await blob.text()) as Record<string, unknown>;
+  }
+
+  beforeEach(() => {
+    _resetAnalytics();
+    sendBeacon = vi.fn().mockReturnValue(true);
+    Object.defineProperty(navigator, 'sendBeacon', {
+      value: sendBeacon,
+      configurable: true,
+      writable: true,
+    });
+    vi.stubEnv('VITE_ANALYTICS_ENDPOINT', '/api/event');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('records only code, status and route pattern — never ids, emails or free text', async () => {
+    const error = new ApiError('failed for jane.doe@example.com on order 550e8400', 500, {
+      email: 'jane.doe@example.com',
+    }, {
+      code: 'SOMETHING_NEW',
+      requestId: 'req-secret-123456',
+    });
+
+    trackApiError(error, '/patient/orders/550e8400-e29b-41d4-a716-446655440000');
+
+    const payload = await sentPayload();
+    expect(payload.event).toBe('api_error');
+    expect(payload.props).toEqual({
+      code: 'UNKNOWN',
+      status: 500,
+      route: '/patient/orders/:orderId',
+    });
+    const raw = JSON.stringify(payload);
+    expect(raw).not.toContain('550e8400');
+    expect(raw).not.toContain('jane.doe@example.com');
+    expect(raw).not.toContain('req-secret-123456');
+    expect(raw).not.toContain('SOMETHING_NEW');
+  });
+
+  it('keeps a known error code from the catalogue', async () => {
+    trackApiError(
+      new ApiError('no', 409, undefined, { code: 'SLOT_TAKEN' }),
+      '/patient/appointments/apt-demo-1',
+    );
+
+    const payload = await sentPayload();
+    expect(payload.props).toEqual({
+      code: 'SLOT_TAKEN',
+      status: 409,
+      route: '/patient/appointments/:appointmentId',
+    });
+  });
+
+  it('de-duplicates per code and route within one page view', () => {
+    const error = new ApiError('down', 500, undefined, { code: 'INTERNAL_ERROR' });
+    trackApiError(error, '/facility');
+    trackApiError(error, '/facility');
+    trackApiError(new ApiError('down again', 503, undefined, { code: 'INTERNAL_ERROR' }), '/facility');
+    expect(sendBeacon).toHaveBeenCalledTimes(1);
+
+    // A new page view opens a new window.
+    _resetAnalytics();
+    trackPageview('https://example.test/#/admin');
+    trackApiError(new ApiError('down', 503, undefined, { code: 'INTERNAL_ERROR' }), '/admin');
+    expect(sendBeacon).toHaveBeenCalledTimes(3);
+  });
+
+  it('is disabled without an endpoint and respects DNT', () => {
+    vi.unstubAllEnvs();
+    _resetAnalytics();
+    trackApiError(new ApiError('down', 500), '/facility');
+    expect(sendBeacon).not.toHaveBeenCalled();
+
+    vi.stubEnv('VITE_ANALYTICS_ENDPOINT', '/api/event');
+    Object.defineProperty(navigator, 'doNotTrack', { value: '1', configurable: true });
+    _resetAnalytics();
+    trackApiError(new ApiError('down', 500), '/facility');
+    expect(sendBeacon).not.toHaveBeenCalled();
+    Object.defineProperty(navigator, 'doNotTrack', { value: null, configurable: true });
+  });
+
+  it('maps any unmatched path to /unknown', () => {
+    expect(routePattern('/patient/orders/abc-123')).toBe('/patient/orders/:orderId');
+    expect(routePattern('/facility/insights')).toBe('/facility/insights');
+    expect(routePattern('/not/a/known/route/abc-123')).toBe('/unknown');
+    expect(routePattern('https://example.test/orders/42/detail')).toBe('/unknown');
   });
 });

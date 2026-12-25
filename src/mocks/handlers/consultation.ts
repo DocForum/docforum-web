@@ -237,6 +237,47 @@ export const consultationHandlers = [
   ),
 
   http.get(
+    '*/consultations/mine',
+    respond('json', ({ request }) => {
+      const profileId = new URL(request.url).searchParams.get('patientProfileId');
+      const access = resolveActingProfile(profileId);
+      if (!access.ok) return access.response;
+      if (access.profileId === DEPENDENT_PROFILE_ID) {
+        // Seeded dependent has no completed consultations in the mock.
+        return [];
+      }
+      return db.consultationNotes.map((note) => ({
+        id: note.id,
+        appointmentId: note.appointmentId,
+        outcome: note.signedAt ? 'resolved' : null,
+        createdAt: note.signedAt ?? '2026-10-18T08:00:00.000Z',
+      }));
+    }),
+  ),
+
+  http.get(
+    '*/consultations/:consultationId',
+    respond('json', ({ params, request }) => {
+      const profileId = new URL(request.url).searchParams.get('patientProfileId');
+      const access = resolveActingProfile(profileId);
+      if (!access.ok) return access.response;
+      const id = paramId(params, 'consultationId');
+      const note = db.consultationNotes.find((entry) => entry.id === id);
+      if (!note) return notFound('consultation');
+      return {
+        id: note.id,
+        appointmentId: note.appointmentId,
+        outcome: note.signedAt ? 'resolved' : null,
+        notes: note.signedAt ? note.content : null,
+        signedAt: note.signedAt,
+        signedBy: note.signedBy,
+        addenda: note.addenda,
+        createdAt: note.signedAt ?? '2026-10-18T08:00:00.000Z',
+      };
+    }),
+  ),
+
+  http.get(
     '*/consultation-notes/:appointmentId',
     respond('json', ({ params }) => {
       const note = db.consultationNotes.find(

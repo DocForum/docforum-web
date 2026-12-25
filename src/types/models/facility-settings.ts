@@ -59,6 +59,8 @@ export interface FacilityPrice {
   /** BigInt-safe raw stroops — 1 XLM/USDC = 10,000,000 stroops. */
   amountStroops: string;
   effectiveFrom: string;
+  /** Present on rows created by the retire endpoint. */
+  retired?: boolean;
   createdAt: string;
 }
 
@@ -67,4 +69,10 @@ export interface FacilityPriceInput {
   asset: PayoutAsset;
   amountStroops: string;
   effectiveFrom: string;
+}
+
+export interface RetireFacilityPriceInput {
+  catalogItemCode: string;
+  effectiveFrom?: string;
+  asset?: PayoutAsset;
 }

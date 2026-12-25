@@ -158,13 +158,16 @@ test('patient recovers when the chosen slot was just taken (409) and books anoth
   await page.getByRole('link', { name: 'Choose another time' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Dr. Dana Placeholder (fake)' })).toBeVisible();
   await waitForAvailabilityCalendar(page);
-  const slotButtons = page.getByRole('button', {
-    name: /^Book .* with Dr\. Dana Placeholder \(fake\)$/,
-  });
-  const secondSlotButton = slotButtons.nth(1);
-  await expect(secondSlotButton).toBeVisible();
-  expect(await secondSlotButton.getAttribute('aria-label')).not.toBe(firstSlot);
-  await secondSlotButton.click();
+  // The mock's openings are two, three and four days ahead, so late in the week
+  // the next one is only in the following week's calendar.
+  const otherSlots = page
+    .getByRole('button', { name: /^Book .* with Dr\. Dana Placeholder \(fake\)$/ })
+    .and(page.locator(`button:not([aria-label="${firstSlot}"])`));
+  for (let week = 0; week < 2 && (await otherSlots.count()) === 0; week += 1) {
+    await page.getByRole('button', { name: 'Next week' }).click();
+    await waitForAvailabilityCalendar(page);
+  }
+  await otherSlots.first().click();
   await expect(page.getByRole('heading', { name: 'What brings you in?' })).toBeVisible();
   await fillIntakeAndConfirm(page);
   await expect(page.getByRole('heading', { name: "You're booked" })).toBeVisible();
@@ -491,7 +494,7 @@ test('admin creates, funds and releases exactly one payment intent', async ({ pa
   await page.getByRole('button', { name: 'Fund escrow' }).click();
   await expect(page.getByRole('button', { name: 'Release to facility' })).toBeVisible();
   await page.getByRole('button', { name: 'Release to facility' }).click();
-  await expect(page.getByText('released', { exact: true })).toBeVisible();
+  await expect(page.locator('.statusPill')).toHaveText('Released');
   calls.push(...await page.evaluate(() => (window as Window & { __paymentCalls?: string[] }).__paymentCalls ?? []));
   expect(calls).toHaveLength(3);
   expect(calls[0]).toBe('POST /payments/intents');
