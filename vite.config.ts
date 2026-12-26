@@ -2,10 +2,15 @@ import { configDefaults, defineConfig, type Plugin } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { visualizer } from 'rollup-plugin-visualizer';
+import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
+import { playwright } from '@vitest/browser-playwright';
 import { buildProductionCsp } from './src/utils/csp';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+
+const rootDir = dirname(fileURLToPath(import.meta.url));
 
 // Error-monitoring release (issue #521): the commit SHA this bundle was built
 // from, so an event says which deploy (or which cached old bundle) it came
