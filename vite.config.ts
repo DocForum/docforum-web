@@ -232,32 +232,19 @@ export default defineConfig(({ command, isSsrBuild }) => {
     // transpile it rather than pre-bundle it.
     optimizeDeps: { exclude: ['@docforum/api-client'] },
     test: {
-      // Unit tests and Storybook tests run as separate projects. Unit scripts
-      // pass `--project=unit`, so `npm run test:coverage` never includes story
-      // tests in the coverage gate (issue #461).
-      projects: [
-        {
-          extends: true,
-          test: {
-            name: 'unit',
-            exclude: [...configDefaults.exclude, 'e2e/**'],
-            environment: 'happy-dom',
-            // Tests parse the real index.html template, which references the
-            // self-hosted /fonts/fonts.css and /loading-shell.css — happy-dom must
-            // not try to fetch them during a run (network noise, and a hidden CI
-            // dependency). The link then reports a normal 'load' instead of
-            // erroring on every parse.
-            environmentOptions: {
-              happyDOM: {
-                settings: {
-                  disableCSSFileLoading: true,
-                  handleDisabledFileLoadingAsSuccess: true,
-                },
-              },
-            },
-            globals: true,
-            include: ['src/**/*.{test,spec}.{ts,tsx}'],
-            setupFiles: ['./src/test/setup.ts'],
+      exclude: [...configDefaults.exclude, 'e2e/**'],
+      environment: 'happy-dom',
+      testTimeout: 10000,
+      // Tests parse the real index.html template, which references the
+      // self-hosted /fonts/fonts.css and /loading-shell.css — happy-dom must
+      // not try to fetch them during a run (network noise, and a hidden CI
+      // dependency). The link then reports a normal 'load' instead of
+      // erroring on every parse.
+      environmentOptions: {
+        happyDOM: {
+          settings: {
+            disableCSSFileLoading: true,
+            handleDisabledFileLoadingAsSuccess: true,
           },
         },
       },

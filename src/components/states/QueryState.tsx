@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { ApiError, ApiTimeoutError } from '../../services/api-client';
+import { errorReference } from '../../services/error-catalogue';
 import { EmptyState } from './EmptyState';
 import { InlineError } from './InlineError';
 import { PageError } from './PageError';
@@ -96,6 +97,7 @@ export function QueryState<T>({
         ? errorMessage(result.error)
         : errorMessage ?? queryErrorMessage(result.error);
     const retry = onRetry ?? (() => void result.refetch?.());
+    const reference = errorReference(result.error);
 
     if (errorLayout === 'page') {
       return (
@@ -104,6 +106,7 @@ export function QueryState<T>({
           message={message}
           onRetry={result.refetch || onRetry ? retry : undefined}
           fallback={fallback}
+          reference={reference}
         />
       );
     }
@@ -113,6 +116,7 @@ export function QueryState<T>({
         title={errorTitle}
         message={message}
         onRetry={result.refetch || onRetry ? retry : undefined}
+        reference={reference}
       />
     );
   }

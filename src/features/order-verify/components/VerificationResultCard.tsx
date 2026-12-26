@@ -161,6 +161,18 @@ export function VerificationResultCard({ result, onReset }: VerificationResultCa
             </div>
           </div>
 
+          {order.flaggedForPharmacistReview && (
+            <div role="note" className={`${styles.alert} ${styles.alertWarning}`}>
+              <strong>{t('facilityQueue.review.badge', 'Check: unlisted medicine')}</strong>
+              <span>
+                {t(
+                  'facilityQueue.review.explanation',
+                  'This medicine was entered as free text rather than selected from the catalogue. Verify the name, strength, and dose before dispensing.',
+                )}
+              </span>
+            </div>
+          )}
+
           {order.instructions && (
             <div className={styles.instructionsBox}>
               <h4>{t('orderVerify.result.clinicalInstructions', 'Clinical Instructions')}</h4>

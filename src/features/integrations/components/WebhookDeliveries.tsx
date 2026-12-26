@@ -118,9 +118,7 @@ export function WebhookDeliveries({ facilityId, endpointId }: WebhookDeliveriesP
                     <span style={{ color: 'var(--color-text-muted)' }}>—</span>
                   )}
                   {delivery.errorMessage && (
-                    <div style={{ fontSize: 'var(--text-xs)', color: '#b3261e', marginTop: '0.15rem' }}>
-                      {delivery.errorMessage}
-                    </div>
+                    <div className={styles.deliveryError}>{delivery.errorMessage}</div>
                   )}
                 </td>
                 <td>{delivery.attemptCount}</td>

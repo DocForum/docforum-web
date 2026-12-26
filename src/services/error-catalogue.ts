@@ -477,6 +477,20 @@ const CATALOGUE: Record<string, Entry> = {
     defaultMessage: 'A wallet is already linked to this facility.',
     action: 'none',
   },
+
+  // New codes (issue #500)
+  REQUEST_BODY: {
+    messageId: 'errors.requestBody',
+    defaultMessage: 'The request body is invalid or missing required fields.',
+    action: 'fix_input',
+    actionMessageId: 'errors.actions.reviewFields',
+    defaultActionMessage: 'Review fields',
+  },
+  FOLLOW_UP: {
+    messageId: 'errors.followUp',
+    defaultMessage: 'A follow‑up is required to complete this action.',
+    action: 'none',
+  },
   WALLET_NOT_LINKED: {
     messageId: 'errors.walletNotLinked',
     defaultMessage: 'You must link a wallet before you can fund payments.',
@@ -506,6 +520,13 @@ const CATALOGUE: Record<string, Entry> = {
     actionMessageId: 'errors.actions.contactSupport',
     defaultActionMessage: 'Contact support',
   },
+  ATTACHMENT_LINK: {
+    messageId: 'errors.attachmentLink',
+    defaultMessage: 'Could not generate an attachment link. Try again.',
+    action: 'retry',
+    actionMessageId: 'errors.actions.retry',
+    defaultActionMessage: 'Try again',
+  },
   PRICE_ON_REQUEST: {
     messageId: 'errors.priceOnRequest',
     defaultMessage: 'This service requires price on request. Contact the facility before creating an order.',
@@ -519,6 +540,11 @@ const CATALOGUE: Record<string, Entry> = {
     action: 'retry',
     actionMessageId: 'errors.actions.retry',
     defaultActionMessage: 'Try again',
+  },
+  DUPLICATE_RECORD: {
+    messageId: 'errors.duplicateRecord',
+    defaultMessage: 'A record with that identifier already exists.',
+    action: 'none',
   },
 
   // Pagination / Keyset cursors
@@ -604,10 +630,25 @@ export function describeError(error: unknown): ErrorDescriptor {
   return { code: UNKNOWN_ERROR_CODE, ...FALLBACK };
 }
 
+/** True for failures where a support reference helps: server errors (5xx)
+ * and network-shaped failures. Validation errors the user can fix are not
+ * server failures and get no reference (issue #472). */
+export function isServerOrNetworkFailure(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false;
+  return error.code === NETWORK_ERROR_CODE || error.status === 0 || error.status >= 500;
+}
+
 /** Support reference to show with unknown errors — the backend request id. */
 export function supportReference(error: unknown): string | null {
   if (error instanceof ApiError && error.requestId) return error.requestId;
   return null;
+}
+
+/** Support reference for error screens: only 5xx and network-shaped failures
+ * with a request id (issue #472). */
+export function errorReference(error: unknown): string | null {
+  if (!isServerOrNetworkFailure(error)) return null;
+  return supportReference(error);
 }
 
 /** Codes the UI knows how to explain — used by tests and docs. */

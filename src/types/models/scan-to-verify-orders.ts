@@ -20,6 +20,9 @@ export interface VerifiedOrderSummary {
   supersededBy?: string | null;
   fulfilledAt?: string | null;
   fulfilledByFacility?: string | null;
+  /** ASSUMED (issue #503): true when the verified prescription item was issued
+   * with free-text `drugName` rather than a catalogue `medicationId`. */
+  flaggedForPharmacistReview?: boolean;
 }
 
 export interface VerifyOrderResponse {

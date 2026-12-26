@@ -5,6 +5,7 @@ import type {
   Event,
   EventHint,
 } from '@sentry/react';
+import { ApiError } from '../services/api-client';
 
 /**
  * Strict PHI scrubber for the error-monitoring SDK.
@@ -146,7 +147,7 @@ function opaqueUserId(id: string | number): string {
  * Sentry `beforeSend` hook. Scrubs PHI from an event before it is sent.
  * Returns `null` to drop the event entirely.
  */
-export function phiScrubber(event: ErrorEvent, _hint: EventHint): ErrorEvent | null {
+export function phiScrubber(event: ErrorEvent, hint: EventHint): ErrorEvent | null {
   // Never send request bodies, headers, cookies, or query strings. Keep only
   // the method and a sanitized URL for debugging.
   if (event.request) {
@@ -186,6 +187,13 @@ export function phiScrubber(event: ErrorEvent, _hint: EventHint): ErrorEvent | n
       ...exception,
       value: exception.value != null ? (scrubValue(exception.value) as string) : exception.value,
     }));
+  }
+
+  // Tag API failures with their support request id (issue #471), after the
+  // scrubber has run so every other field is already safe.
+  const original = (hint as { originalException?: unknown } | undefined)?.originalException;
+  if (original instanceof ApiError && original.requestId) {
+    event.tags = { ...(event.tags ?? {}), request_id: original.requestId };
   }
 
   return event;

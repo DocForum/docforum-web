@@ -1314,7 +1314,14 @@ describe('facility team', () => {
 
   it('updates fulfillment records and dispenses items with attribution', async () => {
     const queue = await facilityTeamService.getFulfillmentQueue(FACILITY_ID, MOCK_ACCESS_TOKEN);
-    expect(queue).toHaveLength(5);
+    expect(queue).toHaveLength(6);
+    const fulfillmentQueue = await fulfillmentService.listFulfillmentQueue(
+      FACILITY_ID,
+      MOCK_ACCESS_TOKEN,
+    );
+    expect(
+      fulfillmentQueue.find((entry) => entry.id === 'fuq-demo-6')?.flaggedForPharmacistReview,
+    ).toBe(true);
 
     const moved = await facilityTeamService.updateFulfillmentRecord(
       'ful-req-demo-lab-1',

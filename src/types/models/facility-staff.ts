@@ -97,6 +97,11 @@ export interface FulfillmentQueueItem {
   blockedReason?: string | null;
   dispensedByFacilityId?: string | null;
   dispensedByFacilityName?: string | null;
+  /** ASSUMED (issue #503): set by docforum-core on prescription items issued
+   * with free-text `drugName` instead of a catalogue `medicationId`. May be
+   * omitted while the queue listing contract catches up — see
+   * docs.d/503-unlisted-medicine-review.md. */
+  flaggedForPharmacistReview?: boolean;
 }
 
 // --- Issue #269 — real pharmacy-order fulfilment records -------------------

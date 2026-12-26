@@ -81,9 +81,7 @@
 .preview {
   color: var(--color-text-muted);
   max-width: 320px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .waitingCol,

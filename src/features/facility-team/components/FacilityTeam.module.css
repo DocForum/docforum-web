@@ -150,6 +150,16 @@
   gap: var(--space-2);
 }
 
+/* Revoke keeps the secondary button shape but takes the danger token, so it
+   stays above 4.5:1 on the dark theme (issue #449). Nested so it wins over
+   the shared Button's own class. */
+.buttonGroup .dangerButton {
+  font-size: var(--text-xs);
+  padding: 0.2rem 0.6rem;
+  color: var(--color-danger);
+  border-color: color-mix(in srgb, var(--color-danger) 40%, transparent);
+}
+
 /* Modal / Dialog */
 .modalOverlay {
   position: fixed;

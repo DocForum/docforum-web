@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { test, expect } from './fixtures';
+import { applyTextSpacing, test, expect, type Page } from './fixtures';
 import { routes } from './routes';
 
 type AllowEntry = { route: string; rule: string; target: string; issue: string };
@@ -181,7 +181,9 @@ test('a new notification is announced in a polite live region', async ({ page, v
 // Issue #237 (WCAG 2.4.2 Page Titled): every route names its own tab, the
 // names are unique across the app, and none of them carries patient data.
 test('every route has a unique, descriptive document title', async ({ page, visit }) => {
-  test.slow();
+  // Visits every route; each visit reloads the dev bundle, so give the tour
+  // more room than the default slow-test budget.
+  test.setTimeout(600_000);
   // Unique per role: a patient and a doctor never see each other's tabs, so
   // the two sides of one message thread may share a title. An `aliasOf` URL
   // is the same screen as its target and shares its title on purpose.
@@ -311,4 +313,293 @@ test('right-to-left: combobox listbox stays aligned inside its wrapper', async (
   expect(listboxBox, 'combobox listbox has a box').not.toBeNull();
   expect(Math.abs(inputBox!.x - listboxBox!.x), 'listbox starts at the same inline edge as the input').toBeLessThan(24);
   expect(await input.evaluate((element) => getComputedStyle(element).direction)).toBe('rtl');
+});
+
+
+// Issue #452: WCAG 1.4.12 text-spacing overrides must not clip content on the
+// main screen of each role, or on the public login and booking flows.
+const textSpacingRoutes: ReadonlyArray<{
+  path: string;
+  role: 'patient' | 'doctor' | 'facility' | 'admin';
+}> = [
+  { path: '/login', role: 'patient' },
+  { path: '/patient', role: 'patient' },
+  { path: '/patient/book', role: 'patient' },
+  { path: '/patient/appointments/apt-demo-1', role: 'patient' },
+  { path: '/doctor', role: 'doctor' },
+  { path: '/facility', role: 'facility' },
+  { path: '/admin', role: 'admin' },
+];
+
+for (const { path, role } of textSpacingRoutes) {
+  test(`${path} keeps text visible with WCAG text spacing`, async ({ page, visit }, testInfo) => {
+    test.skip(testInfo.project.name !== 'a11y-light', 'Text spacing runs in the a11y-light project only');
+    await visit(path, role);
+    await expect(page.locator('main h1, main h2, #root h1, #root h2').first()).toBeVisible();
+    await applyTextSpacing(page);
+
+    const result = await page.evaluate(() => {
+      const textContainers = new Map<string, {
+        selector: string;
+        text: string;
+        overflowX: string;
+        overflowY: string;
+        scrollWidth: number;
+        clientWidth: number;
+        scrollHeight: number;
+        clientHeight: number;
+      }>();
+      const selectorFor = (element: HTMLElement) => {
+        const id = element.id ? `#${CSS.escape(element.id)}` : '';
+        const classes = Array.from(element.classList)
+          .slice(0, 2)
+          .map((name) => `.${CSS.escape(name)}`)
+          .join('');
+        return `${element.tagName.toLowerCase()}${id}${classes}`;
+      };
+
+      for (const element of Array.from(document.querySelectorAll<HTMLElement>('body *'))) {
+        if (!(element instanceof HTMLElement)) continue;
+        const style = getComputedStyle(element);
+        if (style.display === 'none' || style.visibility === 'hidden') continue;
+        const clipsX = style.overflowX === 'hidden' || style.overflowX === 'clip';
+        const clipsY = style.overflowY === 'hidden' || style.overflowY === 'clip';
+        if (!clipsX && !clipsY) continue;
+
+        // Dev-only tooling (React Query Devtools) is not part of the app.
+        if (element.closest('[class*="tsqd"], #tanstack-query-devtools')) continue;
+
+        // Visually-hidden helper text is supposed to be clipped.
+        const rect = element.getBoundingClientRect();
+        if (
+          style.clip.startsWith('rect(0') ||
+          style.clipPath === 'inset(50%)' ||
+          (rect.width <= 1 && rect.height <= 1)
+        ) {
+          continue;
+        }
+
+        const clippedX = clipsX && element.scrollWidth > element.clientWidth + 1;
+        const clippedY = clipsY && element.scrollHeight > element.clientHeight + 1;
+        if (!clippedX && !clippedY) continue;
+
+        const selector = selectorFor(element);
+        if (textContainers.has(selector)) continue;
+        textContainers.set(selector, {
+          selector,
+          text: (element.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 80),
+          overflowX: style.overflowX,
+          overflowY: style.overflowY,
+          scrollWidth: element.scrollWidth,
+          clientWidth: element.clientWidth,
+          scrollHeight: element.scrollHeight,
+          clientHeight: element.clientHeight,
+        });
+      }
+
+      return {
+        clipped: [...textContainers.values()],
+        pageOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+      };
+    });
+
+    const detail = JSON.stringify(result.clipped, null, 2);
+    expect(result.clipped, `${path} clips content with text-spacing overrides: ${detail}`).toEqual([]);
+    expect(result.pageOverflow, `${path} overflows horizontally with text-spacing overrides`).toBe(false);
+  });
+}
+
+// Issue #451: keyboard focus and the skip link must clear the sticky header,
+// whose height changes when its actions wrap.
+async function expectTabFocusClearsHeader(page: Page, label: string) {
+  for (let step = 0; step < 40; step += 1) {
+    await page.keyboard.press('Tab');
+    const focused = await page.evaluate(() => {
+      const header = document.querySelector<HTMLElement>('header[role="banner"]');
+      const active = document.activeElement;
+      if (!header || !(active instanceof HTMLElement) || active === document.body) return null;
+      if (header.contains(active) || active.matches('a[href="#main-content"]')) return null;
+      const style = getComputedStyle(active);
+      if (style.display === 'none' || style.visibility === 'hidden') return null;
+      const box = active.getBoundingClientRect();
+      const headerBox = header.getBoundingClientRect();
+      return {
+        tag: active.tagName.toLowerCase(),
+        text: (active.textContent ?? active.getAttribute('aria-label') ?? '').trim().slice(0, 60),
+        top: box.top,
+        bottom: box.bottom,
+        left: box.left,
+        right: box.right,
+        headerBottom: headerBox.bottom,
+        viewportHeight: window.innerHeight,
+        viewportWidth: window.innerWidth,
+      };
+    });
+    if (!focused) continue;
+    if (focused.bottom <= 0 || focused.top >= focused.viewportHeight) continue;
+    const target = `Focused element "${focused.text || focused.tag}" on ${label}`;
+    expect(focused.top, `${target} overlaps the sticky header`).toBeGreaterThanOrEqual(focused.headerBottom - 1);
+    expect(focused.bottom, `${target} is cut off at the bottom`).toBeLessThanOrEqual(focused.viewportHeight + 1);
+    expect(focused.left, `${target} is cut off on the left`).toBeGreaterThanOrEqual(-1);
+    expect(focused.right, `${target} is cut off on the right`).toBeLessThanOrEqual(focused.viewportWidth + 1);
+  }
+}
+
+for (const { label, path, role, viewport } of [
+  { label: 'desktop FAQ', path: '/faq', role: 'patient' as const, viewport: null },
+  { label: 'desktop signup', path: '/signup', role: 'patient' as const, viewport: null },
+  { label: 'mobile FAQ', path: '/faq', role: 'patient' as const, viewport: { width: 390, height: 844 } },
+  { label: 'mobile signup', path: '/signup', role: 'patient' as const, viewport: { width: 390, height: 844 } },
+]) {
+  test(`tab focus clears the sticky header (${label})`, async ({ page, visit }) => {
+    if (viewport) await page.setViewportSize(viewport);
+    await visit(path, role);
+    await expectTabFocusClearsHeader(page, label);
+
+    // Hash routing cannot use a raw fragment navigation for the skip link, so
+    // activating it from deep in the page must keep the route and land main
+    // below the header.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.locator('a[href="#main-content"]').evaluate((link: HTMLAnchorElement) => link.click());
+    await expect(page).toHaveURL(new RegExp(`#${path.replace('/', '\\/')}$`));
+    const skipTarget = await page.evaluate(() => {
+      const header = document.querySelector<HTMLElement>('header[role="banner"]');
+      const main = document.getElementById('main-content');
+      return header && main ? main.getBoundingClientRect().top - header.getBoundingClientRect().bottom : -1;
+    });
+    expect(skipTarget, `Skip link target on ${path} lands behind the sticky header`).toBeGreaterThanOrEqual(-1);
+    await expect(page.locator('#main-content')).toBeFocused();
+  });
+}
+
+// ─── WCAG 1.4.4: text resizes to 200 % (issue #453) ───────────────────────
+//
+// Reflow at 320 px is covered by its own check; this one raises the root font
+// size instead, so `rem`-based text doubles inside containers that are still
+// measured in `px`. On a 1280 px viewport the page does not need to reflow, so
+// a failure here is clipped or overlapping text, not a layout breakpoint.
+//
+// Screens: login, patient home, booking (the doctor search that starts a
+// booking), doctor dashboard, facility queue and the admin dashboard. This
+// repo has no dedicated `/admin/users` screen yet, so the admin dashboard
+// stands in for it.
+
+const TEXT_SIZE_ROUTES = [
+  { path: '/login', role: 'patient', label: 'login' },
+  { path: '/patient', role: 'patient', label: 'patient home' },
+  { path: '/patient/search', role: 'patient', label: 'booking' },
+  { path: '/doctor', role: 'doctor', label: 'doctor dashboard' },
+  { path: '/facility', role: 'facility', label: 'facility queue' },
+  { path: '/admin', role: 'admin', label: 'admin users' },
+] as const;
+
+/** Routes whose clipping is known and tracked, keyed `route → selector`. */
+const TEXT_SIZE_ALLOWLIST: Record<string, string[]> = {};
+
+interface Box {
+  tag: string;
+  text: string;
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/** Header controls that overlap each other, and buttons or field labels that
+ * clip their own text. Both are measured after the double-size text lays out. */
+async function textSizeProblems(page: import('@playwright/test').Page) {
+  return page.evaluate(() => {
+    const visible = (element: HTMLElement) => {
+      const style = getComputedStyle(element);
+      if (style.display === 'none' || style.visibility === 'hidden') return false;
+      const rect = element.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    };
+
+    const describe = (element: HTMLElement) => ({
+      tag: element.tagName.toLowerCase(),
+      text: (element.textContent ?? element.getAttribute('aria-label') ?? '').trim().slice(0, 60),
+    });
+
+    const controlSelector = 'header button, header a, header select, header input';
+    const boxes: Box[] = Array.from(document.querySelectorAll<HTMLElement>(controlSelector))
+      .filter(visible)
+      .filter((element) => !element.closest('[aria-hidden="true"]'))
+      .map((element) => {
+        const rect = element.getBoundingClientRect();
+        return { ...describe(element), left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+      });
+
+    const overlaps: string[] = [];
+    for (let i = 0; i < boxes.length; i += 1) {
+      for (let j = i + 1; j < boxes.length; j += 1) {
+        const a = boxes[i];
+        const b = boxes[j];
+        // A 1 px tolerance absorbs sub-pixel rounding on adjacent flex items.
+        const horizontal = Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1;
+        const vertical = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+        if (horizontal && vertical) {
+          overlaps.push(`${a.tag} "${a.text}" overlaps ${b.tag} "${b.text}"`);
+        }
+      }
+    }
+
+    // A button or a field label that is taller or wider than its own content
+    // box while hiding the overflow is truncating real text.
+    const clippers = Array.from(
+      document.querySelectorAll<HTMLElement>('button, label, th, td'),
+    ).filter(visible);
+    const clipped: string[] = [];
+    for (const element of clippers) {
+      if (element.closest('[aria-hidden="true"]')) continue;
+      const style = getComputedStyle(element);
+      // Visually hidden helper text (`.srOnly`-style labels, clip rectangles)
+      // is not clipped copy — it is meant to be invisible.
+      const rect = element.getBoundingClientRect();
+      if (rect.width <= 2 || rect.height <= 2) continue;
+      if (style.clip !== 'auto' || (style.clipPath && style.clipPath !== 'none')) continue;
+      if (element.scrollWidth <= 1 && element.scrollHeight <= 1) continue;
+      // A deliberate ellipsis (a list preview that ends in "…") is a design
+      // choice, not clipped copy; only a hard cut counts here.
+      if (style.textOverflow === 'ellipsis') continue;
+      const hidesOverflow =
+        style.overflow !== 'visible' || style.overflowY !== 'visible' || style.overflowX !== 'visible';
+      if (!hidesOverflow) continue;
+      if (element.scrollWidth - element.clientWidth > 1 || element.scrollHeight - element.clientHeight > 1) {
+        clipped.push(`${describe(element).tag} "${describe(element).text}"`);
+      }
+    }
+
+    return { overlaps, clipped };
+  });
+}
+
+test.describe('200 % text size (WCAG 1.4.4)', () => {
+  for (const { path, role, label } of TEXT_SIZE_ROUTES) {
+    test(`${label} (${path}) keeps its text readable at 200 %`, async ({ page, visit }, testInfo) => {
+      test.skip(testInfo.project.name !== 'a11y-light', 'runs in the a11y-light project only');
+      await page.setViewportSize({ width: 1280, height: 900 });
+
+      // Before any script runs, so the first layout is already at double size.
+      await page.addInitScript(() => {
+        document.documentElement.style.fontSize = '200%';
+      });
+
+      await visit(path, role);
+      await expect(page.locator('main h1, main h2, #root h1, #root h2').first()).toBeVisible();
+
+      const { overlaps, clipped } = await textSizeProblems(page);
+      const allowed = TEXT_SIZE_ALLOWLIST[path] ?? [];
+      const problems = [...overlaps, ...clipped].filter(
+        (problem) => !allowed.some((selector) => problem.includes(selector)),
+      );
+
+      await testInfo.attach('text-200-results', {
+        body: JSON.stringify({ overlaps, clipped, problems }, null, 2),
+        contentType: 'application/json',
+      });
+
+      expect(problems, `Text at 200 % breaks on ${path}`).toEqual([]);
+    });
+  }
 });
