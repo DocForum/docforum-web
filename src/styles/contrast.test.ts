@@ -27,9 +27,12 @@ function blockFor(selector: string): string {
   return css.slice(open + 1, close);
 }
 
-const light = tokensIn(blockFor(':root,\n[data-theme="light"]'));
-const dark = tokensIn(blockFor(':root[data-theme="dark"]'));
-const highContrast = tokensIn(blockFor(':root[data-theme="high-contrast"]'));
+const lightBlock = blockFor(':root,\n[data-theme="light"]');
+const darkBlock = blockFor(':root[data-theme="dark"]');
+const highContrastBlock = blockFor(':root[data-theme="high-contrast"]');
+const light = tokensIn(lightBlock);
+const dark = tokensIn(darkBlock);
+const highContrast = tokensIn(highContrastBlock);
 
 function luminance(hex: string): number {
   const channels = [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16) / 255);
@@ -75,10 +78,10 @@ const CHART_TOKENS = [
 const BORDER_TOKENS = ['success-border', 'warning-border', 'danger-border', 'info-border'] as const;
 
 describe.each([
-  ['light', light],
-  ['dark', dark],
-  ['high-contrast', highContrast],
-])('colour contrast — %s theme (#89)', (_theme, tokens) => {
+  ['light', light, lightBlock],
+  ['dark', dark, darkBlock],
+  ['high-contrast', highContrast, highContrastBlock],
+])('colour contrast — %s theme (#89)', (_theme, tokens, block) => {
   it.each(PAIRS)('--color-%s on --color-%s meets WCAG AA (4.5:1)', (foreground, background) => {
     const fg = tokens[`--color-${foreground}`];
     const bg = tokens[`--color-${background}`];
@@ -99,5 +102,11 @@ describe.each([
   );
   it.each(BORDER_TOKENS)('--color-%s is defined', (token) => {
     expect(tokens[`--color-${token}`], `--color-${token} must be a hex token`).toMatch(/^#[0-9a-fA-F]{6}$/);
+  });
+
+  it('defines the scanner viewport tokens', () => {
+    expect(block).toContain('--color-scanner-bg:');
+    expect(block).toContain('--color-scanner-reticle:');
+    expect(block).toContain('--color-scanner-shade:');
   });
 });

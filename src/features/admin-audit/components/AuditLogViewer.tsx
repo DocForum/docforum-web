@@ -1,5 +1,6 @@
-import { useId, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import type { KeyboardEvent } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAuditFilters } from '../hooks/useAuditFilters';
 import { hasActiveFilters } from '../filters';
 import { AuditFilterForm } from './AuditFilterForm';
@@ -18,10 +19,20 @@ const TABS: AuditTab[] = ['events', 'access'];
  */
 export function AuditLogViewer() {
   const t = useT();
+  const location = useLocation();
   const { filters, issues, pageNumber, applyFilters, clearFilters, selectTab, goOlder, goNewer, goNewest } =
     useAuditFilters();
   const baseId = useId();
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const tabRefs = useRef<Record<AuditTab, HTMLButtonElement | null>>({ events: null, access: null });
+
+  // Links from other admin screens (for example the user dialog) ask for
+  // focus on the page heading after navigation.
+  useEffect(() => {
+    if ((location.state as { focusAuditHeading?: boolean } | null)?.focusAuditHeading) {
+      headingRef.current?.focus();
+    }
+  }, [location.key, location.state]);
 
   // Arrow-key roving focus, per the WAI-ARIA tabs pattern.
   const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -56,7 +67,9 @@ export function AuditLogViewer() {
   return (
     <section className={styles.viewer} aria-labelledby={`${baseId}-title`}>
       <header className={styles.header}>
-        <h1 id={`${baseId}-title`}>{t('adminAudit.title', 'Audit trail')}</h1>
+        <h1 id={`${baseId}-title`} ref={headingRef} tabIndex={-1}>
+          {t('adminAudit.title', 'Audit trail')}
+        </h1>
         <p className={styles.subtitle}>
           {t('adminAudit.subtitle', 'Read-only view of docforum-core’s append-only audit records. Filters are kept in the address bar, so any view can be bookmarked or shared with another admin.')}
         </p>

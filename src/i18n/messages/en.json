@@ -415,6 +415,7 @@
   "adminFlags.validation.userIdsInvalid": "Not a user id: {sample}{more}. Paste user ids (UUIDs), not emails or names.",
   "adminFlags.validation.userIdsMore": " and {count} more",
   "adminFlags.viewAudit": "View in audit trail",
+  "adminUsers.viewAuditTrail": "View activity in the audit trail",
   "app.accessibility": "Accessibility",
   "app.documentTitle": "{page} · DocForum",
   "app.footer": "DocForum — care continuity, escrow-secured fulfillment.",

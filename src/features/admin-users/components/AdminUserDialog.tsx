@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Button } from '../../../components/Button';
 import { Dialog } from '../../../components/Dialog';
 import { ApiError } from '../../../services/api-client';
@@ -8,6 +9,8 @@ import { accountState, accountStateLabel, adminRoleLabel, isLastAdminError, vali
 import styles from './AdminUsers.module.css';
 import { formatInstant } from '../../../i18n/format';
 import { useT } from '../../../i18n/useT';
+import { EMPTY_FILTERS, toAuditSearch } from '../../admin-audit/filters';
+import { paths } from '../../../routes/paths';
 
 interface AdminUserDialogProps {
   user: AdminUser;
@@ -40,6 +43,7 @@ export function AdminUserDialog({ user, onClose }: AdminUserDialogProps) {
 
   const isActive = accountState(user) === 'active';
   const failure = deactivate.error ?? reactivate.error;
+  const auditHref = `${paths.admin.audit}?${toAuditSearch({ ...EMPTY_FILTERS, actor: user.id }).toString()}`;
 
   function handleDeactivate() {
     if (deactivate.isPending) return;
@@ -83,6 +87,15 @@ export function AdminUserDialog({ user, onClose }: AdminUserDialogProps) {
             </>
           )}
         </dl>
+
+        <Link
+          to={auditHref}
+          state={{ focusAuditHeading: true }}
+          className={styles.auditLink}
+          onClick={onClose}
+        >
+          {t('adminUsers.viewAuditTrail', 'View activity in the audit trail')}
+        </Link>
 
         {isActive ? (
           <div className={styles.actionBlock}>

@@ -48,8 +48,8 @@
 }
 
 .step[data-state='done'] {
-  border-color: var(--color-success-border, var(--color-accent));
-  color: var(--color-success-text, var(--color-text));
+  border-color: var(--color-success-border);
+  color: var(--color-success);
 }
 
 .stepIndex {
@@ -90,7 +90,7 @@
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-background, transparent);
+  background: var(--color-bg);
 }
 
 .declined {
@@ -109,9 +109,9 @@
 
 .success {
   padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-success-border, var(--color-border));
+  border: 1px solid var(--color-success-border);
   border-radius: var(--radius-md);
-  background: var(--color-success-surface, transparent);
+  background: var(--color-success-surface);
 }
 
 .successTitle {
