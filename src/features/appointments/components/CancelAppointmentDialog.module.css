@@ -25,14 +25,14 @@
   flex-direction: column;
   gap: 0.5rem;
   padding: 0.85rem 1rem;
-  border-inline-start: 4px solid var(--accent, #2f6f4f);
+  border-inline-start: 4px solid var(--color-accent);
   border-radius: 0.35rem;
   background: var(--color-surface-alt);
 }
 
 .warning {
-  border-inline-start-color: var(--warning, #b06b00);
-  background: var(--warning-surface, #fff6e6);
+  border-inline-start-color: var(--color-warning);
+  background: var(--color-warning-surface);
 }
 
 .notice p,

@@ -9,6 +9,8 @@ import { accountState, accountStateLabel, adminRoleLabel, isLastAdminError, vali
 import styles from './AdminUsers.module.css';
 import { formatInstant } from '../../../i18n/format';
 import { useT } from '../../../i18n/useT';
+import { EMPTY_FILTERS, toAuditSearch } from '../../admin-audit/filters';
+import { paths } from '../../../routes/paths';
 
 interface AdminUserDialogProps {
   user: AdminUser;
@@ -85,6 +87,15 @@ export function AdminUserDialog({ user, onClose }: AdminUserDialogProps) {
             </>
           )}
         </dl>
+
+        <Link
+          to={auditHref}
+          state={{ focusAuditHeading: true }}
+          className={styles.auditLink}
+          onClick={onClose}
+        >
+          {t('adminUsers.viewAuditTrail', 'View activity in the audit trail')}
+        </Link>
 
         {isActive ? (
           <div className={styles.actionBlock}>
