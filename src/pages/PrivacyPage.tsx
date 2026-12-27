@@ -30,6 +30,12 @@ export function PrivacyPage() {
           includes your name, email, diagnosis, the specialist you searched for, or any other
           personal health information.
         </p>
+        <p>
+          When a request fails, the <code>api_error</code> event records only the error code (from a
+          fixed list of known codes; anything else is sent as <code>UNKNOWN</code>), the HTTP status
+          and the route pattern (for example <code>/patient/orders/:orderId</code>). It never includes
+          the concrete URL, path parameters, request id, server message or any user input.
+        </p>
       </section>
 
       <section style={{ marginTop: 'var(--space-4)' }}>
@@ -39,6 +45,7 @@ export function PrivacyPage() {
           <li>Medical specialties searched or selected</li>
           <li>Search terms or free-text input</li>
           <li>User identifiers, tokens, or session IDs</li>
+          <li>Error messages or request ids</li>
           <li>Query string parameters from URLs</li>
           <li>Cross-site tracking cookies</li>
         </ul>

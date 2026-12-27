@@ -32,18 +32,17 @@ export interface DoctorCredential {
   updatedAt: string;
 }
 
-/** Assumed (docforum-core#51): the doctor's own view of a specialty claim,
- * scoped by profile. The admin queue reads `SpecialtyClaim` below, which
- * carries the reviewer and doctor-summary projection instead. */
+/** The doctor's own view of one specialty assignment (issue #417). A doctor
+ * has each specialty at most once, so `specialtyId` identifies it. The admin
+ * queue reads `SpecialtyClaim` below, which carries the reviewer and
+ * doctor-summary projection instead. */
 export interface DoctorSpecialtyClaim {
-  id: string;
-  doctorProfileId: string;
   specialtyId: string;
   specialty: Specialty;
-  status: ClaimItemStatus;
+  /** `null` when core didn't say: its doctor-facing reads carry no status. */
+  status: ClaimItemStatus | null;
   rejectionReason?: string | null;
-  submittedAt: string;
-  updatedAt: string;
+  reviewedAt?: string | null;
 }
 
 /** One doctor↔specialty pair awaiting review (a `DoctorSpecialty` row). */

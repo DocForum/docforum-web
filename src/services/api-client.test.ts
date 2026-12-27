@@ -6,11 +6,17 @@ import {
   IDEMPOTENCY_HEADER,
   NETWORK_ERROR_CODE,
   SLOW_REQUEST_TIMEOUT_MS,
+  REQUEST_ID_HEADER,
   apiFetch,
   apiFetchBlob,
   apiFetchForm,
+  apiFetchStream,
+  apiFetchVersioned,
+  apiUpload,
+  apiUploadRaw,
   computeBackoffMs,
   createIdempotencyKey,
+  createRequestId,
   isAbortError,
   isRetryableError,
   refreshSession,
@@ -400,6 +406,37 @@ describe('error mapping (regression)', () => {
   });
 });
 
+describe('optimistic concurrency (#416)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('sends If-Match only when a version is given', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => jsonResponse(200, { ok: true }));
+
+    await apiFetch('/record', { method: 'PATCH', body: {}, ifMatch: '"4"' });
+    await apiFetch('/record', { method: 'PATCH', body: {} });
+
+    const headers = fetchSpy.mock.calls.map(([, init]) => new Headers(init?.headers));
+    expect(headers[0].get('If-Match')).toBe('"4"');
+    expect(headers[1].has('If-Match')).toBe(false);
+  });
+
+  it('returns the body with its ETag, or null when the header is missing', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    fetchSpy.mockResolvedValueOnce(
+      new Response('{"id":"1"}', {
+        status: 200,
+        headers: { 'content-type': 'application/json', ETag: '"4"' },
+      }),
+    );
+    await expect(apiFetchVersioned('/record')).resolves.toEqual({ data: { id: '1' }, etag: '"4"' });
+
+    fetchSpy.mockResolvedValueOnce(jsonResponse(200, { id: '1' }));
+    await expect(apiFetchVersioned('/record')).resolves.toEqual({ data: { id: '1' }, etag: null });
+  });
+});
+
 describe('multipart uploads (apiFetchForm)', () => {
   it('sends the FormData without a Content-Type header so the boundary stays intact', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(200, { id: '1' }));
@@ -654,5 +691,124 @@ describe('session recovery (issue #9)', () => {
         expect(useAuthStore.getState().user).not.toBeNull();
       },
     );
+  });
+});
+
+describe('X-Request-Id (#471)', () => {
+  const fetchMock = vi.fn();
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+  });
+
+  it('generates a random, well-formed request id', () => {
+    const a = createRequestId();
+    const b = createRequestId();
+    expect(a).toMatch(/^[A-Za-z0-9._:-]{8,128}$/);
+    expect(b).toMatch(/^[A-Za-z0-9._:-]{8,128}$/);
+    expect(a).not.toBe(b);
+  });
+
+  it('sends X-Request-Id on every API request type', async () => {
+    fetchMock.mockImplementation(async () => jsonResponse({ ok: true }));
+
+    await apiFetch('/doctor/queue/today', { retry: false });
+    await apiFetchBlob('/patients/me/export/1/download', { retry: false });
+    await apiFetchStream('/notifications/stream');
+
+    const headers = fetchMock.mock.calls.map(
+      ([, init]) => (init as RequestInit).headers as Record<string, string>,
+    );
+    for (const sent of headers) {
+      expect(sent[REQUEST_ID_HEADER]).toMatch(/^[A-Za-z0-9._:-]{8,128}$/);
+    }
+    // Each logical request gets its own id.
+    expect(new Set(headers.map((sent) => sent[REQUEST_ID_HEADER])).size).toBe(3);
+  });
+
+  it('reuses the same request id across retries', async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ message: 'waking up' }, 503))
+      .mockResolvedValueOnce(jsonResponse({ ok: true }));
+
+    await apiFetch('/doctor/queue/today', {
+      retry: { maxAttempts: 2, baseDelayMs: 1, sleep: async () => {} },
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const first = (fetchMock.mock.calls[0][1] as RequestInit).headers as Record<string, string>;
+    const second = (fetchMock.mock.calls[1][1] as RequestInit).headers as Record<string, string>;
+    expect(first[REQUEST_ID_HEADER]).toBe(second[REQUEST_ID_HEADER]);
+  });
+
+  it('keeps the echoed request id on ApiError, falling back to the sent id', async () => {
+    const echoed = new Response(JSON.stringify({ message: 'boom' }), {
+      status: 500,
+      headers: { 'content-type': 'application/json', 'x-request-id': 'server-req-123456' },
+    });
+    const bare = new Response(JSON.stringify({ message: 'boom' }), {
+      status: 503,
+      headers: { 'content-type': 'application/json' },
+    });
+    fetchMock.mockResolvedValueOnce(echoed).mockResolvedValueOnce(bare);
+
+    const first = await apiFetch('/doctor/queue/today', { retry: false }).catch((error: unknown) => error);
+    expect(first).toBeInstanceOf(ApiError);
+    expect((first as ApiError).requestId).toBe('server-req-123456');
+
+    const second = await apiFetch('/doctor/queue/today', { retry: false }).catch((error: unknown) => error);
+    expect(second).toBeInstanceOf(ApiError);
+    const sent = (fetchMock.mock.calls[1][1] as RequestInit).headers as Record<string, string>;
+    expect((second as ApiError).requestId).toBe(sent[REQUEST_ID_HEADER]);
+  });
+
+  it('tags upload requests with X-Request-Id and keeps it on a failed upload', async () => {
+    const headers: Record<string, string> = {};
+    class FakeXHR {
+      upload = {};
+      status = 503;
+      statusText = 'Service Unavailable';
+      responseText = JSON.stringify({ message: 'down' });
+      withCredentials = false;
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      onabort: (() => void) | null = null;
+      open() {}
+      setRequestHeader(name: string, value: string) {
+        headers[name] = value;
+      }
+      getResponseHeader(name: string) {
+        return name.toLowerCase() === 'content-type' ? 'application/json' : null;
+      }
+      abort() {}
+      send() {
+        this.onload?.();
+      }
+    }
+    vi.stubGlobal('XMLHttpRequest', FakeXHR as unknown as typeof XMLHttpRequest);
+
+    const formData = new FormData();
+    formData.set('file', new Blob(['demo']), 'demo.pdf');
+    const error = await apiUpload('/uploads', formData).catch((caught: unknown) => caught);
+
+    expect(headers[REQUEST_ID_HEADER]).toMatch(/^[A-Za-z0-9._:-]{8,128}$/);
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).requestId).toBe(headers[REQUEST_ID_HEADER]);
+  });
+
+  it('tags raw uploads that use the fetch fallback with X-Request-Id', async () => {
+    vi.stubGlobal('XMLHttpRequest', undefined);
+    fetchMock.mockResolvedValueOnce(jsonResponse({ ok: true }));
+
+    await apiUploadRaw('/uploads/raw', new Blob(['demo']), 'application/pdf');
+
+    const sent = (fetchMock.mock.calls[0][1] as RequestInit).headers as Record<string, string>;
+    expect(sent[REQUEST_ID_HEADER]).toMatch(/^[A-Za-z0-9._:-]{8,128}$/);
   });
 });

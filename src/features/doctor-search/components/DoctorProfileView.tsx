@@ -5,10 +5,11 @@ import { Skeleton } from '../../../components/states/Skeleton';
 import { useTimeZone } from '../../../i18n/TimeZoneProvider';
 import { zoneShortOffset } from '../../availability/calendar';
 import { useDoctorOpenSlots, usePublicDoctor } from '../hooks/useDoctorDirectory';
-import { currentWeekStart } from '../week';
+import { currentWeekStart, weekUtcRange } from '../week';
 import { WeekAvailabilityCalendar } from './WeekAvailabilityCalendar';
 import { addDays } from '../../availability/calendar';
 import type { AvailabilitySlot } from '../../../types/models';
+import { paths } from '../../../routes/paths';
 import styles from './DoctorProfileView.module.css';
 
 interface Props {
@@ -19,8 +20,13 @@ export function DoctorProfileView({ doctorId }: Props) {
   const navigate = useNavigate();
   const { timeZone } = useTimeZone();
   const doctorQuery = usePublicDoctor(doctorId);
-  const slotsQuery = useDoctorOpenSlots(doctorId);
   const [weekStart, setWeekStart] = useState(() => currentWeekStart(new Date(), timeZone));
+  const visibleRange = weekUtcRange(weekStart, 0, 7, timeZone);
+  const nextWeekRange = weekUtcRange(weekStart, 7, 7, timeZone);
+  const laterRange = weekUtcRange(weekStart, 14, 17, timeZone);
+  const slotsQuery = useDoctorOpenSlots(doctorId, visibleRange);
+  const nextWeekQuery = useDoctorOpenSlots(doctorId, nextWeekRange);
+  const laterSlotsQuery = useDoctorOpenSlots(doctorId, laterRange);
 
   const doctor = doctorQuery.data;
 
@@ -52,7 +58,7 @@ export function DoctorProfileView({ doctorId }: Props) {
           This doctor isn&apos;t in the public directory — the profile may no longer be verified, or the link may be
           out of date.
         </p>
-        <Link to="/patient/doctors">Browse doctors by specialty</Link>
+        <Link to={paths.patient.doctors}>Browse doctors by specialty</Link>
       </div>
     );
   }
@@ -60,7 +66,7 @@ export function DoctorProfileView({ doctorId }: Props) {
   const doctorZoneDiffers = Boolean(doctor.timeZone && doctor.timeZone !== timeZone);
 
   function selectSlot(slot: AvailabilitySlot) {
-    navigate(`/patient/book?slotId=${encodeURIComponent(slot.id)}&doctorId=${encodeURIComponent(doctorId)}`);
+    navigate(paths.patient.book(slot.id, doctorId));
   }
 
   return (
@@ -79,7 +85,7 @@ export function DoctorProfileView({ doctorId }: Props) {
             ))}
           </ul>
         </div>
-        <Link to="/patient/doctors" className={styles.back}>
+        <Link to={paths.patient.doctors} className={styles.back}>
           ← All doctors
         </Link>
       </header>
@@ -104,7 +110,11 @@ export function DoctorProfileView({ doctorId }: Props) {
         </div>
       ) : (
         <WeekAvailabilityCalendar
-          slots={slotsQuery.data ?? EMPTY_SLOTS}
+          slots={[
+            ...(slotsQuery.data ?? EMPTY_SLOTS),
+            ...(nextWeekQuery.data ?? EMPTY_SLOTS),
+            ...(laterSlotsQuery.data ?? EMPTY_SLOTS),
+          ]}
           weekStart={weekStart}
           timeZone={timeZone}
           doctorName={doctor.fullName}

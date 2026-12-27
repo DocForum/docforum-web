@@ -23,7 +23,10 @@ export function useAppointmentQueue(appointmentId: string | undefined, poll: boo
     // the last component using the queue unmounts, and `gcTime: 0` means an
     // abandoned queue is dropped rather than kept warm for a later visit to
     // this page. Leaving the appointment page therefore stops live updates.
-    refetchInterval: onlinePollingInterval(poll ? intervalMs : false),
+    refetchInterval: (query) => {
+      if (!poll || query.state.data?.startedAt) return false;
+      return onlinePollingInterval(intervalMs)();
+    },
     refetchIntervalInBackground: false,
     gcTime: 0,
   });

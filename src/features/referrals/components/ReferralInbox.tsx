@@ -110,6 +110,7 @@ export function ReferralInbox() {
         {t('referrals.inbox.title', 'Referrals')}
       </h1>
 
+      {/* eslint-disable-next-line jsx-a11y/interactive-supports-focus -- composite tablist widget: roving focus lives on the tab buttons inside (https://github.com/DocForum/docforum-web/issues/458) */}
       <div
         className={styles.tabList}
         role="tablist"

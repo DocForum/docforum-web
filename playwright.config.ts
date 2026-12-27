@@ -8,6 +8,7 @@ const allProjects: Project[] = [
   // Safari (WebKit) and Firefox. Visual projects stay Chromium-only.
   { name: 'journeys-webkit', testMatch: /journeys\.spec\.ts/, use: { ...devices['Desktop Safari'] } },
   { name: 'journeys-firefox', testMatch: /journeys\.spec\.ts/, use: { ...devices['Desktop Firefox'] } },
+  { name: 'keyboard', testMatch: /keyboard\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
   { name: 'a11y-light', testMatch: /accessibility\.spec\.ts/, use: { ...devices['Desktop Chrome'], colorScheme: 'light', reducedMotion: 'no-preference' } },
   { name: 'a11y-reduced', testMatch: /accessibility\.spec\.ts/, use: { ...devices['Desktop Chrome'], colorScheme: 'light', reducedMotion: 'reduce' } },
   { name: 'visual-desktop', testMatch: /visual\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' } },

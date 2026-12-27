@@ -19,11 +19,17 @@ function tokensIn(block: string): Record<string, string> {
   );
 }
 
-const darkStart = css.indexOf('@media (prefers-color-scheme: dark)');
-const lightBlock = css.slice(0, darkStart);
-const darkBlock = css.slice(darkStart);
-const light = tokensIn(lightBlock);
-const dark = { ...light, ...tokensIn(darkBlock) };
+function blockFor(selector: string): string {
+  const start = css.indexOf(selector);
+  if (start === -1) throw new Error(`Theme block not found: ${selector}`);
+  const open = css.indexOf('{', start + selector.length);
+  const close = css.indexOf('}', open);
+  return css.slice(open + 1, close);
+}
+
+const light = tokensIn(blockFor(':root,\n[data-theme="light"]'));
+const dark = tokensIn(blockFor(':root[data-theme="dark"]'));
+const highContrast = tokensIn(blockFor(':root[data-theme="high-contrast"]'));
 
 function luminance(hex: string): number {
   const channels = [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16) / 255);
@@ -51,14 +57,19 @@ const PAIRS = [
   ['accent-2', 'surface'],
   ['accent-2', 'accent-2-subtle'],
   ['accent-2-contrast', 'accent-2'],
+  ['success', 'success-surface'],
+  ['warning', 'warning-surface'],
   ['danger', 'danger-surface'],
   ['danger-contrast', 'danger'],
-  ['warning', 'warning-surface'],
+  ['info', 'info-surface'],
 ] as const;
+
+const BORDER_TOKENS = ['success-border', 'warning-border', 'danger-border', 'info-border'] as const;
 
 describe.each([
   ['light', light],
   ['dark', dark],
+  ['high-contrast', highContrast],
 ])('colour contrast — %s theme (#89)', (_theme, tokens) => {
   it.each(PAIRS)('--color-%s on --color-%s meets WCAG AA (4.5:1)', (foreground, background) => {
     const fg = tokens[`--color-${foreground}`];
@@ -66,5 +77,9 @@ describe.each([
     expect(fg, `--color-${foreground} must be a hex token`).toBeTruthy();
     expect(bg, `--color-${background} must be a hex token`).toBeTruthy();
     expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(BORDER_TOKENS)('--color-%s is defined', (token) => {
+    expect(tokens[`--color-${token}`], `--color-${token} must be a hex token`).toMatch(/^#[0-9a-fA-F]{6}$/);
   });
 });

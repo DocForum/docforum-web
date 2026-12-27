@@ -17,6 +17,7 @@ import { useAuthStore } from '../../../store/auth-store';
 import { validateFullName, validatePassword } from '../../auth/validation';
 import { useLogout } from '../../auth/hooks/useLogout';
 import { homePathForRole } from '../../../navigation/role-home';
+import { paths } from '../../../routes/paths';
 import { useAcceptInvite, useInvite } from '../hooks/useInvite';
 import type { AccountInvite, InviteRole } from '../../../types/models';
 import styles from './InviteLanding.module.css';
@@ -83,7 +84,7 @@ export function InviteLanding({ token }: InviteLandingProps) {
             copied incompletely. Ask the person who invited you to send a new link.
           </p>
           <p>
-            <Link to="/">Back to home</Link>
+            <Link to={paths.home}>Back to home</Link>
           </p>
         </div>
       );
@@ -124,11 +125,11 @@ export function InviteLanding({ token }: InviteLandingProps) {
         <p className={styles.notice}>{messages[invite.status]}</p>
         {invite.status === 'accepted' ? (
           <p>
-            <Link to="/login">Log in</Link> · <Link to="/">Back to home</Link>
+            <Link to={paths.login}>Log in</Link> · <Link to={paths.home}>Back to home</Link>
           </p>
         ) : (
           <p>
-            <Link to="/">Back to home</Link>
+            <Link to={paths.home}>Back to home</Link>
           </p>
         )}
       </div>
@@ -273,7 +274,7 @@ export function InviteLanding({ token }: InviteLandingProps) {
           </form>
           <p className={styles.emailNote}>
             Already have an account?{' '}
-            <Link to="/login" state={{ inviteToken: token }}>
+            <Link to={paths.login} state={{ inviteToken: token }}>
               Log in to accept this invitation
             </Link>
             .

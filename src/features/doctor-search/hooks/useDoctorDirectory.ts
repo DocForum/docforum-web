@@ -47,10 +47,10 @@ export function usePublicDoctor(doctorId?: string) {
 }
 
 /** The doctor's real, public open future slots. */
-export function useDoctorOpenSlots(doctorId?: string) {
+export function useDoctorOpenSlots(doctorId?: string, range?: { from: string; to: string }) {
   return useQuery({
-    queryKey: doctorKeys.slots(doctorId ?? 'unknown'),
-    queryFn: ({ signal }) => getOpenSlots(doctorId!, signal),
+    queryKey: doctorKeys.slots(doctorId ?? 'unknown', range?.from, range?.to),
+    queryFn: ({ signal }) => getOpenSlots(doctorId!, range, signal),
     enabled: Boolean(doctorId),
   });
 }

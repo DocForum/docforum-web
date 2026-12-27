@@ -36,6 +36,12 @@ jobs:
       - name: Check i18n catalogues
         run: npm run check:i18n
 
+      # ARCHITECTURE_ESSENTIALS hard rule 1 (issue #459): src/ must never
+      # import the Stellar SDK, build a Horizon client or hard-code a
+      # Horizon/Soroban/RPC URL.
+      - name: Check Stellar boundary
+        run: npm run check:stellar-boundary
+
       - run: npm run typecheck
 
       # `pretypecheck` regenerated the API client types; they must match the
@@ -49,6 +55,11 @@ jobs:
 
       - run: npm run lint
 
+      # Fails when a stylesheet or inline style references a CSS custom
+      # property that no stylesheet defines (issue #510).
+      - name: Check CSS custom properties
+        run: npm run check:css-tokens
+
       # Contract drift report (#301). Warn-only by design: the summary goes to
       # the job log and a drifted call never blocks a merge.
       - name: Contract drift report (warn-only)
@@ -56,6 +67,17 @@ jobs:
         env:
           DOCFORUM_CORE_REF: ${{ env.E2E_CORE_REF }}
         run: npm run check:contract-drift
+
+      # VITE_* documentation check (#463): fails when src/ reads a variable
+      # missing from .env.example or ImportMetaEnv.
+      - name: VITE env docs check
+        run: npm run check:env
+
+      # Dead-code report (#464). Warn-only by design: the summary goes to the
+      # job log, unused files never block a merge.
+      - name: Unused code report (warn-only)
+        continue-on-error: true
+        run: npm run check:unused
 
       # Coverage gate (#105, widened by #292): thresholds live in vite.config.ts
       # and fail this step when src/features/, src/services/, src/components/ or
@@ -95,6 +117,26 @@ jobs:
           name: bundle-stats
           path: bundle-stats/
           if-no-files-found: error
+
+  storybook:
+    name: Storybook (build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      # Build stories on every PR (issue #460): a broken story (bad import,
+      # removed prop) fails here instead of the Pages deploy after merge.
+      # Nothing is uploaded; a successful build is the check.
+      - name: Build Storybook
+        run: npm run build-storybook
 
   lighthouse:
     name: Lighthouse (performance budgets)

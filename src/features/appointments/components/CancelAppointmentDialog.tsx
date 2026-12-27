@@ -92,6 +92,7 @@ export function CancelAppointmentDialog({ appointment, onClose }: CancelAppointm
               search whenever you are ready.
             </p>
             <div className={styles.actions}>
+              {/* eslint-disable-next-line jsx-a11y/no-autofocus -- post-cancellation dialog focuses Done button on state transition (https://github.com/DocForum/docforum-web/issues/458) */}
               <Button onClick={onClose} autoFocus>
                 Done
               </Button>

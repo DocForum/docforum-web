@@ -7,6 +7,12 @@ import { z } from 'zod';
  * resolver, matching docforum-core's validation style (schema-first,
  * descriptive messages). Returns the form methods with the data shape
  * inferred from the schema.
+ *
+ * For translated validation messages (issue #504), do not define module-level
+ * schemas with hard-coded English strings. Build the schema from a factory
+ * that takes `t` (memoised on `intl` / locale), and re-trigger validation
+ * for fields with non-manual errors when `intl.locale` changes so errors
+ * already on screen switch language immediately without clearing server errors.
  */
 // The three `any`s are the schema's input/output/internal slots; `z.output<T>`
 // below is what callers actually get. Narrowing them here would fight zod's

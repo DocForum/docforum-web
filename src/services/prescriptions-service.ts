@@ -5,6 +5,7 @@ import type {
   IssuedLabOrder,
   IssuedPrescription,
   MedicationPrescription,
+  MedicationSuggestion,
 } from '../types/models';
 
 // Assumed contract (docforum-core#9 not landed): list a profile's active
@@ -18,6 +19,21 @@ export function listActivePrescriptions(
     `/patients/${patientProfileId}/prescriptions?status=active`,
     { accessToken },
   );
+}
+
+/** `GET /medications?q=` (issue #426): 2–100 characters, matched against the
+ * generic name. Callers debounce and pass `signal` to cancel. */
+export async function searchMedications(
+  q: string,
+  accessToken: string,
+  signal?: AbortSignal,
+): Promise<MedicationSuggestion[]> {
+  const params = new URLSearchParams({ q });
+  const { medications } = await apiFetch<{ medications: MedicationSuggestion[] }>(
+    `/medications?${params.toString()}`,
+    { accessToken, signal },
+  );
+  return medications;
 }
 
 /** `POST /orders/consultations/:consultationId/prescriptions` (issue #267). */

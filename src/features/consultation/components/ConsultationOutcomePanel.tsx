@@ -26,6 +26,7 @@ import { formatStroops } from '../../../services/payments-service';
 import { LabOrderForm, PrescriptionForm } from './OrderForms';
 import styles from './ConsultationOutcomePanel.module.css';
 import { formatInstant } from '../../../i18n/format';
+import { paths } from '../../../routes/paths';
 
 const OUTCOME_LABELS: Record<ConsultationOutcome, string> = {
   resolved: 'Resolved',
@@ -300,7 +301,7 @@ function IssuedOrders({
               {patientProfileId && (
                 <Link
                   className={styles.issuedLink}
-                  to={`/doctor/patient-chart/${patientProfileId}`}
+                  to={paths.doctor.patientChart(patientProfileId)}
                 >
                   Open this patient’s chart
                 </Link>
@@ -468,7 +469,7 @@ export function ConsultationOutcomePanel({ appointmentId }: ConsultationOutcomeP
             the consultation, but prescriptions and lab orders will be rejected
             until verification is complete.
           </p>
-          <Link className={styles.alertLink} to="/doctor/verification">
+          <Link className={styles.alertLink} to={paths.doctor.verification}>
             Check verification status
           </Link>
         </div>

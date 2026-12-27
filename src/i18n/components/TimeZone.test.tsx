@@ -3,7 +3,7 @@ import { act, render, renderHook, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { TimeZoneProvider, useTimeZone } from '../TimeZoneProvider';
 import { DualZoneTime } from './ZonedTime';
-import { TIME_ZONE_STORAGE_KEY } from '../time-zone';
+import { TIME_ZONE_STORAGE_KEY, formatLongZoneName } from '../time-zone';
 
 function wrapper({ children }: { children: ReactNode }) {
   return <TimeZoneProvider>{children}</TimeZoneProvider>;
@@ -63,5 +63,12 @@ describe('DualZoneTime', () => {
 
     expect(screen.queryByText(/Your time/)).not.toBeInTheDocument();
     expect(screen.getByText(/Oct 18, 2026/)).toBeInTheDocument();
+  });
+});
+
+describe('formatLongZoneName', () => {
+  it('returns the localized long name for an IANA time zone', () => {
+    const label = formatLongZoneName('Europe/London', '2026-01-15T12:00:00Z', 'en-US');
+    expect(label).toBe('Greenwich Mean Time');
   });
 });

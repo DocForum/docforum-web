@@ -1,17 +1,12 @@
-import type { useT } from '../../i18n/useT';
+import { plainTranslate, type Translate } from '../../i18n/useT';
 import { formatInstant } from '../../i18n/format';
-
-type T = ReturnType<typeof useT>;
-
-/** Identity translator: pure callers and unit tests get the English source
- * copy when no `IntlProvider` is in scope; components pass their `t`. */
-const english: T = (_id, defaultMessage) => defaultMessage;
 
 /** Short relative time for a notification row ("just now", "5 min ago", "3 d ago").
  * Falls back to a stable date for anything older than a week, and to the raw
  * string if the timestamp cannot be parsed — a notification must never render
- * "NaN min ago" or an empty cell. */
-export function formatNotificationTime(iso: string, now: Date = new Date(), t: T = english): string {
+ * "NaN min ago" or an empty cell. Components pass their `t`; without one the
+ * English copy is used. */
+export function formatNotificationTime(iso: string, now: Date = new Date(), t: Translate = plainTranslate): string {
   const then = Date.parse(iso);
   if (Number.isNaN(then)) return iso;
 

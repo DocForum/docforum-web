@@ -1,16 +1,24 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import * as adminUsersService from '../../../services/admin-users-service';
 import { ApiError } from '../../../services/api-client';
 import { useAuthStore } from '../../../store/auth-store';
 import { invalidateFor } from '../../../invalidations';
 import { adminUserKeys } from '../../../query-keys';
 import type {
+  AdminInviteStatus,
   AdminUser,
   AdminUserQuery,
   DeactivateAdminUserInput,
   SendAdminInviteInput,
 } from '../../../types/models';
 
+export const ADMIN_INVITES_PAGE_SIZE = 10;
 
 function shouldRetry(failureCount: number, error: Error): boolean {
   if (error instanceof ApiError && error.status < 500) return false;
@@ -57,12 +65,19 @@ export function useReactivateAdminUser(userId: string) {
   });
 }
 
-export function useAdminInvites() {
+export function useAdminInvites(status: AdminInviteStatus) {
   const accessToken = useAuthStore((state) => state.accessToken);
 
-  return useQuery({
-    queryKey: adminUserKeys.invites(),
-    queryFn: ({ signal }) => adminUsersService.listAdminInvites(accessToken!, signal),
+  return useInfiniteQuery({
+    queryKey: adminUserKeys.inviteList(status),
+    queryFn: ({ pageParam, signal }) =>
+      adminUsersService.listAdminInvites(
+        { status, cursor: pageParam, limit: ADMIN_INVITES_PAGE_SIZE },
+        accessToken!,
+        signal,
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
     enabled: Boolean(accessToken),
     retry: shouldRetry,
   });
@@ -84,6 +99,8 @@ export function useRevokeAdminInvite() {
 
   return useMutation({
     mutationFn: (inviteId: string) => adminUsersService.revokeAdminInvite(inviteId, accessToken!),
-    onSuccess: () => invalidateFor(queryClient, 'admin.invites.write'),
+    // Settled, not success: a 409 means the invite was accepted meanwhile, so
+    // the pending list on screen is out of date too.
+    onSettled: () => invalidateFor(queryClient, 'admin.invites.write'),
   });
 }

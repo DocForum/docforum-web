@@ -32,35 +32,37 @@ function stubNotification(permission: NotificationPermission, answer?: Notificat
 
 function queue(overrides: Partial<AppointmentQueue> = {}): AppointmentQueue {
   return {
-    appointmentId: 'apt-1',
-    phase: 'waiting',
-    peopleAhead: 3,
+    position: 3,
     estimatedWaitMinutes: 12,
-    checkInOpensAt: null,
     checkedInAt: '2026-10-16T11:30:00Z',
+    startedAt: null,
     ...overrides,
   };
 }
 
-const APPOINTMENT: PatientAppointment = {
-  id: 'apt-1',
-  patientProfileId: 'pp-1',
-  doctorProfileId: 'dp-1',
-  availabilitySlotId: 'slot-1',
-  status: 'scheduled',
-  origin: 'direct_booking',
-  createdAt: '2026-10-13T09:00:00Z',
-  updatedAt: '2026-10-13T09:00:00Z',
-  availabilitySlot: {
-    id: 'slot-1',
+function appointment(slotStart = NOW.toISOString()): PatientAppointment {
+  const start = new Date(slotStart);
+  const end = new Date(start.getTime() + 60 * 60 * 1000);
+  return {
+    id: 'apt-1',
+    patientProfileId: 'pp-1',
     doctorProfileId: 'dp-1',
-    status: 'booked',
-    startTime: NOW.toISOString(),
-    endTime: '2026-10-16T13:00:00Z',
-    createdAt: '2026-10-01T09:00:00Z',
-    updatedAt: '2026-10-01T09:00:00Z',
-  },
-};
+    availabilitySlotId: 'slot-1',
+    status: 'scheduled',
+    origin: 'direct_booking',
+    createdAt: '2026-10-13T09:00:00Z',
+    updatedAt: '2026-10-13T09:00:00Z',
+    availabilitySlot: {
+      id: 'slot-1',
+      doctorProfileId: 'dp-1',
+      status: 'booked',
+      startTime: start.toISOString(),
+      endTime: end.toISOString(),
+      createdAt: '2026-10-01T09:00:00Z',
+      updatedAt: '2026-10-01T09:00:00Z',
+    },
+  };
+}
 
 function mockQueue(value: AppointmentQueue | Error) {
   vi.mocked(appointmentsService.getAppointmentQueue).mockImplementation(() =>
@@ -68,9 +70,9 @@ function mockQueue(value: AppointmentQueue | Error) {
   );
 }
 
-async function renderPanel() {
-  render(<QueuePanel appointment={APPOINTMENT} now={NOW} />);
-  return screen.findByText(/ahead of you|queue|turn|complete/i);
+async function renderPanel(apt = appointment()) {
+  render(<QueuePanel appointment={apt} now={NOW} />);
+  return screen.findByText(/ahead of you|check-in|queue|turn/i);
 }
 
 describe('QueuePanel', () => {
@@ -84,48 +86,48 @@ describe('QueuePanel', () => {
     vi.unstubAllGlobals();
   });
 
-  it('shows the position with the wait labelled as an estimate', async () => {
+  it('shows the position as approximate with the wait labelled as an estimate', async () => {
     mockQueue(queue());
     await renderPanel();
 
-    expect(await screen.findByText(/3 people ahead of you/i)).toBeInTheDocument();
+    expect(await screen.findByText(/about 3 ahead of you/i)).toBeInTheDocument();
     expect(screen.getByText(/about 12 min \(estimate\)/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^check in$/i })).not.toBeInTheDocument();
   });
 
   it('says the position is unpublished instead of reading it as first place', async () => {
-    mockQueue(queue({ peopleAhead: null, estimatedWaitMinutes: null }));
+    mockQueue(queue({ position: null, estimatedWaitMinutes: null }));
     await renderPanel();
 
     expect(await screen.findByText(/has not been published yet/i)).toBeInTheDocument();
-    expect(screen.queryByText(/0 people ahead/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/about 0 ahead/i)).not.toBeInTheDocument();
   });
 
-  it('explains a check-in window that has not opened', async () => {
-    mockQueue(
-      queue({
-        phase: 'not_open',
-        checkedInAt: null,
-        peopleAhead: null,
-        estimatedWaitMinutes: null,
-        checkInOpensAt: '2026-10-16T17:00:00Z',
-      }),
-    );
-    render(<QueuePanel appointment={APPOINTMENT} now={NOW} />);
+  it('explains a check-in window that has not opened yet', async () => {
+    mockQueue(queue({ checkedInAt: null, position: null, estimatedWaitMinutes: null }));
+    // Slot starts 2 hours after NOW, so the 30-min check-in window opens in 90 min.
+    render(<QueuePanel appointment={appointment('2026-10-16T14:00:00Z')} now={NOW} />);
 
-    // Printed in the patient's own clock, so only the shape is asserted here.
     expect(await screen.findByText(/check-in opens at \d{2}:\d{2}/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^check in$/i })).not.toBeInTheDocument();
   });
 
-  it('checks the patient in once the window has opened', async () => {
-    mockQueue(queue({ phase: 'not_open', checkedInAt: null, checkInOpensAt: '2026-10-16T11:00:00Z' }));
-    vi.mocked(appointmentsService.checkIn).mockResolvedValue(queue({ checkedInAt: '2026-10-16T12:00:00Z' }));
+  it('explains a check-in window that has closed', async () => {
+    mockQueue(queue({ checkedInAt: null, position: null, estimatedWaitMinutes: null }));
+    render(<QueuePanel appointment={appointment('2026-10-16T11:00:00Z')} now={NOW} />);
 
-    render(<QueuePanel appointment={APPOINTMENT} now={NOW} />);
-    // The window passed but the backend has not recomputed the phase yet, so
-    // the copy must not keep announcing a time that has already gone.
-    expect(await screen.findByText(/check-in is open now/i)).toBeInTheDocument();
+    expect(await screen.findByText(/check-in window for this appointment has closed/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^check in$/i })).not.toBeInTheDocument();
+  });
+
+  it('checks the patient in once inside the window', async () => {
+    mockQueue(queue({ checkedInAt: null, position: null, estimatedWaitMinutes: null }));
+    vi.mocked(appointmentsService.checkIn).mockResolvedValue(
+      queue({ checkedInAt: '2026-10-16T12:00:00Z', position: 2, estimatedWaitMinutes: 10 }),
+    );
+
+    render(<QueuePanel appointment={appointment()} now={NOW} />);
+    expect(await screen.findByText(/check-in is open/i)).toBeInTheDocument();
     await userEvent.click(await screen.findByRole('button', { name: /^check in$/i }));
 
     await waitFor(() => expect(appointmentsService.checkIn).toHaveBeenCalledWith('apt-1', 'test-token'));
@@ -133,27 +135,38 @@ describe('QueuePanel', () => {
     expect(screen.getByText(/checked in at \d{2}:\d{2}/i)).toBeInTheDocument();
   });
 
-  it('announces the turn', async () => {
-    mockQueue(queue({ phase: 'being_seen' }));
-    render(<QueuePanel appointment={APPOINTMENT} now={NOW} />);
+  it('maps check-in 409 to specific copy for not open yet', async () => {
+    mockQueue(queue({ checkedInAt: null, position: null, estimatedWaitMinutes: null }));
+    vi.mocked(appointmentsService.checkIn).mockRejectedValue(new ApiError('outside check-in window', 409));
+
+    render(<QueuePanel appointment={appointment()} now={NOW} />);
+    await userEvent.click(await screen.findByRole('button', { name: /^check in$/i }));
+
+    expect(await screen.findByText(/check-in isn't open yet/i)).toBeInTheDocument();
+  });
+
+  it('maps check-in 409 to specific copy when already checked in', async () => {
+    mockQueue(queue({ checkedInAt: null, position: null, estimatedWaitMinutes: null }));
+    vi.mocked(appointmentsService.checkIn).mockRejectedValue(new ApiError('Already checked in', 409));
+
+    render(<QueuePanel appointment={appointment()} now={NOW} />);
+    await userEvent.click(await screen.findByRole('button', { name: /^check in$/i }));
+
+    expect(await screen.findByText(/you're already checked in/i)).toBeInTheDocument();
+  });
+
+  it('announces the turn when startedAt is set', async () => {
+    mockQueue(queue({ startedAt: '2026-10-16T12:00:00Z' }));
+    render(<QueuePanel appointment={appointment()} now={NOW} />);
 
     expect(await screen.findByText(/it's your turn/i)).toBeInTheDocument();
     expect(screen.getByText(/go to the desk now/i)).toBeInTheDocument();
-  });
-
-  it('does not offer check-in for a visit that has finished', async () => {
-    mockQueue(queue({ phase: 'completed' }));
-    render(<QueuePanel appointment={APPOINTMENT} now={NOW} />);
-
-    expect(await screen.findByText(/visit is complete/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^check in$/i })).not.toBeInTheDocument();
   });
 
-  // core#129 has not landed, so today a queue read is a 404 — and "there is no
-  // queue yet" must not be printed as "you are not in it".
-  it('says check-in is unavailable when the endpoint does not exist', async () => {
+  it('says check-in is unavailable on 404', async () => {
     mockQueue(new ApiError('Not Found', 404));
-    render(<QueuePanel appointment={APPOINTMENT} now={NOW} />);
+    render(<QueuePanel appointment={appointment()} now={NOW} />);
 
     expect(await screen.findByText(/check-in is not available for this visit yet/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^check in$/i })).not.toBeInTheDocument();
@@ -161,7 +174,7 @@ describe('QueuePanel', () => {
 
   it('surfaces the API message for any other queue failure', async () => {
     mockQueue(new ApiError('The queue service is restarting.', 503));
-    render(<QueuePanel appointment={APPOINTMENT} now={NOW} />);
+    render(<QueuePanel appointment={appointment()} now={NOW} />);
 
     expect(await screen.findByText(/queue service is restarting/i)).toBeInTheDocument();
   });
@@ -169,7 +182,7 @@ describe('QueuePanel', () => {
   it('offers the alert opt-in while the patient is waiting, and only asks when it is ticked', async () => {
     stubNotification('default', 'granted');
     mockQueue(queue());
-    render(<QueuePanel appointment={APPOINTMENT} now={NOW} />);
+    render(<QueuePanel appointment={appointment()} now={NOW} />);
 
     const checkbox = await screen.findByRole('checkbox');
     expect(Prompt.count).toBe(0);
@@ -181,7 +194,7 @@ describe('QueuePanel', () => {
   it('stops offering alerts once the browser has refused them', async () => {
     stubNotification('denied');
     mockQueue(queue());
-    render(<QueuePanel appointment={APPOINTMENT} now={NOW} />);
+    render(<QueuePanel appointment={appointment()} now={NOW} />);
 
     expect(await screen.findByText(/turned off for this site/i)).toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
@@ -191,9 +204,9 @@ describe('QueuePanel', () => {
   it('says on-page updates still work when the browser has no alert API', async () => {
     vi.stubGlobal('Notification', undefined);
     mockQueue(queue());
-    render(<QueuePanel appointment={APPOINTMENT} now={NOW} />);
+    render(<QueuePanel appointment={appointment()} now={NOW} />);
 
-    expect(await screen.findByText(/3 people ahead of you/i)).toBeInTheDocument();
+    expect(await screen.findByText(/about 3 ahead of you/i)).toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.queryByText(/turned off for this site/i)).not.toBeInTheDocument();
   });

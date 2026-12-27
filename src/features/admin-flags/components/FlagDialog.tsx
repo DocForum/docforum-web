@@ -58,6 +58,7 @@ export function FlagDialog({ title, step, onClose, onSubmit, children, actions }
 
   return (
     <div className={styles.overlay}>
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- dialog container handles Escape and focus-trap Tab cycling (https://github.com/DocForum/docforum-web/issues/458) */}
       <form
         ref={panelRef}
         role="dialog"

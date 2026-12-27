@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { PublicCallout, PublicPage } from '../components/PublicPage';
+import { paths } from '../routes/paths';
 
 /** Public privacy page (issue #120): what DocForum stores and who can see it. */
 export function PublicPrivacyPage() {
@@ -90,7 +91,7 @@ export function PublicPrivacyPage() {
           There are no advertising or cross-site tracking scripts, and this site does not sell
           data — the code is public and checkable. Optional cookieless usage analytics, if a
           deployment enables them, never include health information; see{' '}
-          <Link to="/privacy/analytics">Privacy &amp; analytics</Link> for exactly what is
+          <Link to={paths.privacyAnalytics}>Privacy &amp; analytics</Link> for exactly what is
           recorded and how to opt out.
         </li>
       </ul>
@@ -115,8 +116,8 @@ export function PublicPrivacyPage() {
       </p>
 
       <p>
-        <Link to="/accessibility">Accessibility statement</Link> · <Link to="/faq">FAQ</Link> ·{' '}
-        <Link to="/how-it-works">How it works</Link>
+        <Link to={paths.accessibility}>Accessibility statement</Link> · <Link to={paths.faq}>FAQ</Link> ·{' '}
+        <Link to={paths.howItWorks}>How it works</Link>
       </p>
     </PublicPage>
   );

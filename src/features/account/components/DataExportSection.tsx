@@ -15,6 +15,7 @@ import { ApiError } from '../../../services/api-client';
 import { accountKeys } from '../../../query-keys';
 import type { DataExport, DataExportFailure } from '../../../types/models';
 import styles from './DataExportSection.module.css';
+import { DataExportSummaryDocument } from './DataExportSummaryDocument';
 
 function formatBytes(bytes: number | null | undefined, unknownSize: string): string {
   if (!bytes) return unknownSize;
@@ -291,6 +292,7 @@ export function DataExportSection() {
               >
                 {isDownloading ? t('account.dataExport.downloading', 'Downloading…') : t('account.dataExport.download', 'Download export file')}
               </Button>
+              <DataExportSummaryDocument exportData={exportData} />
             </div>
           )}
 

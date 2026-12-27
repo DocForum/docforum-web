@@ -12,6 +12,7 @@ import { resolutionConsequence, resolutionLabel } from '../resolution';
 import { AttachmentList } from './AttachmentList';
 import { ResolutionDialog } from './ResolutionDialog';
 import type { DisputeResolution, DisputeTimelineEvent, FulfillmentDispute } from '../../../types/models';
+import { paths } from '../../../routes/paths';
 import { useFormatters } from '../../../i18n/formatters';
 import { useT } from '../../../i18n/useT';
 import styles from './Disputes.module.css';
@@ -129,7 +130,7 @@ export function DisputeDetail({ disputeId }: { disputeId: string }) {
   if (query.isError && !query.data) {
     return (
       <div className={styles.detail}>
-        <Link to="/admin/disputes" className={styles.backLink}>
+        <Link to={paths.admin.disputes} className={styles.backLink}>
           {t('adminDisputes.detail.back', '← All disputes')}
         </Link>
         <h1 className={styles.detailTitle}>{t('adminDisputes.detail.title', 'Dispute')}</h1>
@@ -147,7 +148,7 @@ export function DisputeDetail({ disputeId }: { disputeId: string }) {
   if (!dispute) {
     return (
       <div className={styles.detail}>
-        <Link to="/admin/disputes" className={styles.backLink}>
+        <Link to={paths.admin.disputes} className={styles.backLink}>
           {t('adminDisputes.detail.back', '← All disputes')}
         </Link>
         <h1 className={styles.detailTitle}>{t('adminDisputes.detail.title', 'Dispute')}</h1>
@@ -165,7 +166,7 @@ export function DisputeDetail({ disputeId }: { disputeId: string }) {
 
   return (
     <div className={styles.detail}>
-      <Link to="/admin/disputes" className={styles.backLink}>
+      <Link to={paths.admin.disputes} className={styles.backLink}>
         {t('adminDisputes.detail.back', '← All disputes')}
       </Link>
 
@@ -241,7 +242,7 @@ export function DisputeDetail({ disputeId }: { disputeId: string }) {
             <div>
               <dt>{t('adminDisputes.paymentIntent', 'Payment intent')}</dt>
               <dd>
-                <Link className={styles.mono} to={`/admin/payments/console?intent=${encodeURIComponent(dispute.payment.intentId)}`}>
+                <Link className={styles.mono} to={`${paths.admin.paymentsConsole}?intent=${encodeURIComponent(dispute.payment.intentId)}`}>
                   {dispute.payment.intentId}
                 </Link>
               </dd>

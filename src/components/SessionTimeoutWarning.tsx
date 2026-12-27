@@ -48,6 +48,7 @@ export function SessionTimeoutWarning({
           </p>
         )}
         <div className={styles.actions}>
+          {/* eslint-disable-next-line jsx-a11y/no-autofocus -- modal dialog focuses the safe primary action on open (https://github.com/DocForum/docforum-web/issues/458) */}
           <Button autoFocus onClick={onStaySignedIn}>
             Stay signed in
           </Button>

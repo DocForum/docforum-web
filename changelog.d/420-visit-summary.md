@@ -1,0 +1,1 @@
+Phase W2: show the visit outcome and the doctor's notes on a completed appointment (issue #420): `/appointments/:id` renders a VisitSummary for completed visits, fetching the patient's consultation and signed notes. Mock API now serves `GET /consultations/mine` and `GET /consultations/:id`.

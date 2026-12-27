@@ -2,7 +2,8 @@
 // 10,000,000 stroops) and requires EXACTLY ONE of a manual amount or a
 // facility catalog code, so the conversion and the "exactly one" rule live
 // here and are unit-tested.
-import type { OrderPricingInput } from '../../types/models';
+import type { FacilityPrice, OrderPricingInput } from '../../types/models';
+import { priceInForce } from '../orders/facility-price';
 
 const STROOPS_PER_UNIT = 10_000_000n;
 const XLM_PATTERN = /^\d+(\.\d{1,7})?$/;
@@ -16,6 +17,45 @@ export function xlmToStroops(value: string): string | null {
     BigInt(whole) * STROOPS_PER_UNIT +
     BigInt(fraction.padEnd(7, '0') || '0');
   return stroops > 0n ? stroops.toString() : null;
+}
+
+export interface PriceOption {
+  code: string;
+  name: string;
+  /** `null` means price on request: listed, but it can't be ordered at. */
+  amountStroops: string | null;
+}
+
+/** Orders are paid in native XLM, which core stores as the asset `native`. */
+const isNative = (price: FacilityPrice) => ['XLM', 'native'].includes(price.asset);
+
+/** Core retires an item by publishing a version with amount 0 — a real price is
+ * always positive — and the public list carries no separate flag. */
+const isRetired = (price: FacilityPrice) => /^0+$/.test(price.amountStroops);
+
+/**
+ * What a doctor can pick from a facility's price history at `now` (issue
+ * #427). Retired items are left out. An item with no XLM price in force (only
+ * a scheduled one, or one in another asset) is "price on request", because
+ * that is what core would answer.
+ */
+export function currentPriceOptions(
+  prices: FacilityPrice[],
+  now: number = Date.now(),
+): PriceOption[] {
+  const native = prices.filter(isNative);
+  return [...new Set(prices.map((price) => price.catalogItemCode))]
+    .flatMap((code): PriceOption[] => {
+      const inForce = priceInForce(native, code, now);
+      const latest = inForce ?? priceInForce(prices, code, now);
+      if (latest && isRetired(latest)) return [];
+      // Core's list has codes but no names, so the code is the fallback.
+      const name = prices.find((price) => price.catalogItemCode === code)?.catalogItemName || code;
+      const amountStroops =
+        inForce && /^\d+$/.test(inForce.amountStroops) ? inForce.amountStroops : null;
+      return [{ code, name, amountStroops }];
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export type PriceMode = 'catalog' | 'manual';
@@ -33,7 +73,7 @@ export function resolvePricing(
   if (mode === 'catalog') {
     const code = catalogItemCode.trim();
     if (!code) {
-      return { ok: false, error: 'Enter the facility’s catalog item code.' };
+      return { ok: false, error: 'Choose an item from the facility’s price list.' };
     }
     if (code.length > 100) {
       return { ok: false, error: 'Catalog item codes are at most 100 characters.' };

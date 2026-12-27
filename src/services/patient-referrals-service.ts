@@ -1,20 +1,22 @@
-// Patient-facing referral calls (issue #4).
+// Patient-facing referral calls (issue #4, real routes since #498).
 //
-// Real but different at docforum-core@584634c (issue #525): core lists a patient's
-// referrals at `GET /referrals/mine` → `{referrals, groupedByConsultation}`,
-// and accept needs `{availabilitySlotId}`; both tracked by #498. Decline
-// matches. See ARCHITECTURE_ESSENTIALS.md "Known assumptions". Per PRD OQ-3 a referral is never auto-booked: nothing here
-// creates an appointment implicitly, and accepting is the only call that
-// produces one.
+// Real contracts against docforum-core:
 //
-//   GET  /patients/me/referrals          -> PatientReferralList
-//   GET  /referrals/:id                  -> PatientReferral (real: core#307)
-//   POST /referrals/:id/accept           -> AcceptReferralResult
-//   POST /referrals/:id/decline          -> DeclineReferralResult
+//   GET  /referrals/mine?patientProfileId=  -> { referrals, groupedByConsultation }
+//   GET  /referrals/:id                     -> PatientReferral (real: core#307)
+//   POST /referrals/:id/accept              -> AcceptReferralResult
+//   POST /referrals/:id/decline             -> DeclineReferralResult
 //
-// Accept answers 409 when the referral was already answered or withdrawn,
-// and 404 when it is not this patient's. Both are shown as "someone else
-// already acted" rather than a generic failure.
+// A guardian acting for a dependent passes that dependent's `patientProfileId`
+// (query on the list, body on accept and decline). Accepting requires an
+// `availabilitySlotId`: core books the appointment with the target doctor in
+// the same transaction. Per PRD OQ-3 a referral is never auto-booked — the
+// patient always picks the time.
+//
+// Accept answers 409 when the referral was already answered or withdrawn, or
+// when the chosen slot was taken; 404 when the referral is not this patient's;
+// 403 GUARDIANSHIP_INACTIVE when the guardian can no longer act for the
+// dependent. All are shown as specific messages, never a generic failure.
 import { apiFetch } from './api-client';
 import type {
   AcceptReferralResult,
@@ -25,9 +27,11 @@ import type {
 
 export function listMyReferrals(
   accessToken: string,
+  patientProfileId?: string,
   signal?: AbortSignal,
 ): Promise<PatientReferralList> {
-  return apiFetch<PatientReferralList>('/patients/me/referrals', { accessToken, signal });
+  const query = patientProfileId ? `?patientProfileId=${encodeURIComponent(patientProfileId)}` : '';
+  return apiFetch<PatientReferralList>(`/referrals/mine${query}`, { accessToken, signal });
 }
 
 /**
@@ -50,12 +54,21 @@ export function getReferral(
   });
 }
 
+export interface AcceptReferralInput {
+  availabilitySlotId: string;
+  patientProfileId?: string;
+}
+
 export function acceptReferral(
   referralId: string,
+  input: AcceptReferralInput,
   accessToken: string,
 ): Promise<AcceptReferralResult> {
-  return apiFetch<AcceptReferralResult>(`/referrals/${referralId}/accept`, {
+  const body: AcceptReferralInput = { availabilitySlotId: input.availabilitySlotId };
+  if (input.patientProfileId) body.patientProfileId = input.patientProfileId;
+  return apiFetch<AcceptReferralResult>(`/referrals/${encodeURIComponent(referralId)}/accept`, {
     method: 'POST',
+    body,
     accessToken,
   });
 }
@@ -63,9 +76,11 @@ export function acceptReferral(
 export function declineReferral(
   referralId: string,
   accessToken: string,
+  patientProfileId?: string,
 ): Promise<DeclineReferralResult> {
-  return apiFetch<DeclineReferralResult>(`/referrals/${referralId}/decline`, {
+  return apiFetch<DeclineReferralResult>(`/referrals/${encodeURIComponent(referralId)}/decline`, {
     method: 'POST',
+    body: patientProfileId ? { patientProfileId } : {},
     accessToken,
   });
 }

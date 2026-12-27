@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useT } from '../../../i18n/useT';
+import { paths } from '../../../routes/paths';
 import styles from './ReferralAccessDenied.module.css';
 
 export type ReferralAccessDeniedReason = 'forbidden' | 'not_found';
@@ -31,7 +32,7 @@ export function ReferralAccessDenied({ reason = 'forbidden' }: { reason?: Referr
           'Nothing here means a patient stopped needing care. Check your inbox for the referrals currently assigned to you.',
         )}
       </p>
-      <Link className={styles.backLink} to="/doctor/referrals">
+      <Link className={styles.backLink} to={paths.doctor.referrals}>
         {t('referrals.detail.back', 'Back to referrals')}
       </Link>
     </div>

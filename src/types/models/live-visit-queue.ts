@@ -1,19 +1,15 @@
-// --- Live visit queue (#32) --------------------------------------------------
-// assumed — docforum-core has no queue endpoint yet; the shape is the smallest
-// one that can distinguish "no queue published" from "you are first".
+// --- Live visit queue (#32, #505) --------------------------------------------
+// Real response shape served by docforum-core's
+// `GET /appointments/:id/queue` and `POST /appointments/:id/check-in`.
 
-export type QueuePhase = 'not_open' | 'waiting' | 'being_seen' | 'completed';
+export type QueuePhase = 'not_open' | 'can_check_in' | 'waiting' | 'being_seen';
 
 export interface AppointmentQueue {
-  appointmentId: string;
-  phase: QueuePhase;
-  /** Patients still ahead. null means no queue is published yet — which is
-   * not the same as being first. */
-  peopleAhead: number | null;
+  /** Earlier same-day appointments still not completed. null means no queue
+   * position is available yet — not the same as being first. */
+  position: number | null;
   /** Minutes. Always rendered as an estimate. */
   estimatedWaitMinutes: number | null;
-  /** null = this backend has no check-in window, so the UI says "check in on
-   * the day" instead of inventing an opening time. */
-  checkInOpensAt: string | null;
   checkedInAt: string | null;
+  startedAt: string | null;
 }

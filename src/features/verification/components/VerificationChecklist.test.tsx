@@ -93,19 +93,21 @@ describe('deriveChecklistItems', () => {
   it('adds a row per claimed specialty with its own status', () => {
     const claims: DoctorSpecialtyClaim[] = [
       {
-        id: 'sc-1',
-        doctorProfileId: 'dp-1',
         specialtyId: 'sp-1',
         specialty: { id: 'sp-1', name: 'Cardiology', slug: 'cardiology' },
         status: 'rejected',
         rejectionReason: 'Certificate does not cover this specialty.',
-        submittedAt: '2026-01-05T00:00:00Z',
-        updatedAt: '2026-01-05T00:00:00Z',
+      },
+      // No review status from core: nothing to put on the checklist.
+      {
+        specialtyId: 'sp-2',
+        specialty: { id: 'sp-2', name: 'Dermatology', slug: 'dermatology' },
+        status: null,
       },
     ];
 
     const items = deriveChecklistItems(ALL_PENDING, claims);
-    const claimItem = items.find((item) => item.key === 'claim:sc-1');
+    const claimItem = items.find((item) => item.key === 'claim:sp-1');
 
     expect(items).toHaveLength(REQUIRED_CREDENTIALS.length + 1);
     expect(claimItem?.label).toBe('Specialty claim: Cardiology');

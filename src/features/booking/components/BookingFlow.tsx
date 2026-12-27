@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../../../components/Button';
@@ -16,6 +16,7 @@ import type {
   IntakeSeverity,
   SymptomInput,
 } from '../../../types/models';
+import { paths } from '../../../routes/paths';
 import styles from './BookingFlow.module.css';
 
 interface Props {
@@ -78,6 +79,18 @@ export function BookingFlow({ slot, doctorId, doctorName }: Props) {
   const [validationError, setValidationError] = useState<string | null>(null);
   const [intake, setIntake] = useState<IntakeRecord | null>(null);
   const [booked, setBooked] = useState<BookedAppointment | null>(null);
+  const intakeHeadingRef = useRef<HTMLHeadingElement>(null);
+  const confirmHeadingRef = useRef<HTMLHeadingElement>(null);
+  const bookedHeadingRef = useRef<HTMLHeadingElement>(null);
+  const prevStepRef = useRef(step);
+
+  useEffect(() => {
+    if (prevStepRef.current === step) return;
+    prevStepRef.current = step;
+    if (step === 'intake') intakeHeadingRef.current?.focus();
+    else if (step === 'confirm') confirmHeadingRef.current?.focus();
+    else if (step === 'booked') bookedHeadingRef.current?.focus();
+  }, [step]);
 
   const slotWhen = `${formatDayHeading(dateInZone(slot.startTime, timeZone), 'long')}, ${formatClockRange(
     slot.startTime,
@@ -120,7 +133,7 @@ export function BookingFlow({ slot, doctorId, doctorName }: Props) {
   if (step === 'booked' && booked) {
     return (
       <div className={styles.panel} role="status">
-        <h1 className={styles.heading}>You&apos;re booked</h1>
+        <h1 ref={bookedHeadingRef} tabIndex={-1} className={styles.heading}>You&apos;re booked</h1>
         <p className={styles.lead}>
           {doctorName} · {slotWhen} ({timeZone})
         </p>
@@ -129,10 +142,10 @@ export function BookingFlow({ slot, doctorId, doctorName }: Props) {
           day of the visit.
         </p>
         <div className={styles.actions}>
-          <Link className={styles.primaryLink} to="/patient/appointments">
+          <Link className={styles.primaryLink} to={paths.patient.appointments}>
             View my appointments
           </Link>
-          <Link to="/patient">Back to your care summary</Link>
+          <Link to={paths.patient.root}>Back to your care summary</Link>
         </div>
       </div>
     );
@@ -174,7 +187,7 @@ export function BookingFlow({ slot, doctorId, doctorName }: Props) {
 
       {step === 'intake' ? (
         <form className={styles.panel} onSubmit={submitIntake} noValidate>
-          <h2 id={symptomHeadingId} className={styles.sectionHeading}>
+          <h2 ref={intakeHeadingRef} tabIndex={-1} id={symptomHeadingId} className={styles.sectionHeading}>
             What brings you in?
           </h2>
           <p className={styles.body}>
@@ -261,12 +274,12 @@ export function BookingFlow({ slot, doctorId, doctorName }: Props) {
             <Button type="submit" loading={createIntake.isPending}>
               Continue to confirmation
             </Button>
-            <Link to={`/doctors/${doctorId}`}>Choose another time</Link>
+            <Link to={paths.doctor.profile(doctorId)}>Choose another time</Link>
           </div>
         </form>
       ) : (
         <div className={styles.panel}>
-          <h2 className={styles.sectionHeading}>Confirm your booking</h2>
+          <h2 ref={confirmHeadingRef} tabIndex={-1} className={styles.sectionHeading}>Confirm your booking</h2>
           {intake && (
             <div className={styles.intakeSummary}>
               <p className={styles.body}>Intake saved for this booking:</p>
@@ -287,7 +300,7 @@ export function BookingFlow({ slot, doctorId, doctorName }: Props) {
                 Someone else booked this slot while you were finishing your intake. Your intake is saved, but the
                 appointment was not confirmed — choose another time to finish booking.
               </p>
-              <Link className={styles.primaryLink} to={`/doctors/${doctorId}`}>
+              <Link className={styles.primaryLink} to={paths.doctor.profile(doctorId)}>
                 Choose another time
               </Link>
             </div>

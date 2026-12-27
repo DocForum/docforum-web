@@ -1,9 +1,10 @@
 // Single shared React Query client. Exported so the mock dev panel
 // (issue #95) can invalidate every cache when the scenario/role changes —
 // main.tsx mounts the same instance, so app behaviour is unchanged.
-import { QueryClient, onlineManager } from '@tanstack/react-query';
+import { QueryCache, QueryClient, onlineManager } from '@tanstack/react-query';
 import { isAbortError, RateLimitError } from './services/api-client';
 import { registerSignOutQueryClient } from './services/sign-out';
+import { trackApiError } from './utils/analytics';
 import {
   STALE_TIME, accountKeys, appointmentKeys, careThreadKeys, catalogKeys,
   dependentKeys, doctorKeys, healthKeys, notificationKeys, orderKeys,
@@ -42,6 +43,15 @@ export function onlinePollingInterval(interval: PollingInterval): () => PollingI
 }
 
 export const queryClient = new QueryClient({
+  // Count API failures by error code, status and route pattern in one place
+  // (issue #473). `trackApiError` ignores non-ApiError values and de-duplicates
+  // per code and route within a page view.
+  queryCache: new QueryCache({
+    onError: (error) => {
+      if (isAbortError(error)) return;
+      trackApiError(error);
+    },
+  }),
   defaultOptions: {
     queries: {
       // Retry policy (issue #123): one retry for transient failures (network

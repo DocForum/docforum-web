@@ -121,6 +121,14 @@ Use `src/hooks/useAnnouncer.ts` + `src/components/LiveRegion.tsx`.
   plus the existing slow-request hint for cold starts.
 - Radio groups use `<div role="radiogroup" aria-label>` (or a fieldset) and
   wrap each input in its label.
+- **Required fields and `autoComplete` (issue #457):** Pass `required` and
+  `requiredMarker` on `FormField` / `TextField` / `PasswordInput` /
+  `DatePicker` to show a visible `*` next to the label (`aria-hidden="true"`,
+  while `aria-required="true"` is set on the input) paired with a one-line
+  "Fields marked * are required." note (`common.requiredFieldsNote`). Always
+  set explicit `autoComplete` tokens: `"email"` / `"new-password"` / etc. for
+  the user's own details, and `"off"` when collecting someone else's details
+  (such as a dependent's name and date of birth).
 
 ## Focus, navigation and targets
 

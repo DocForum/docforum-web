@@ -26,6 +26,7 @@ import { SessionTimeoutWarning } from './SessionTimeoutWarning';
 import { ShortcutsHelp } from './ShortcutsHelp';
 import { UpdatePrompt } from './UpdatePrompt';
 import { RoleGate } from '../routes/RoleGate';
+import { paths } from '../routes/paths';
 import { useRateLimitStore } from '../store/rate-limit-store';
 import { DEFAULT_SHORTCUTS } from '../hooks/useKeyboardShortcuts';
 
@@ -108,8 +109,8 @@ export const PageHeaderWithBreadcrumbs: Story = {
   render: () => (
     <PageHeader
       title="Order details"
-      breadcrumbs={[{ label: 'Patient home', to: '/patient' }, { label: 'Orders', to: '/patient/orders' }, { label: 'Order details' }]}
-      actions={<Link to="/patient/orders">Back to orders</Link>}
+      breadcrumbs={[{ label: 'Patient home', to: paths.patient.root }, { label: 'Orders', to: paths.patient.orders }, { label: 'Order details' }]}
+      actions={<Link to={paths.patient.orders}>Back to orders</Link>}
     />
   ),
 };

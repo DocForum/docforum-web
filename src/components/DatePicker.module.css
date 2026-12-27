@@ -8,10 +8,20 @@
   margin-bottom: var(--space-4);
 }
 
+.labelRow {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25rem;
+}
+
 .label {
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--color-text);
+}
+
+.requiredMark {
+  font-weight: 700;
 }
 
 .srOnly {

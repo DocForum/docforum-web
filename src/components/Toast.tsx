@@ -83,6 +83,7 @@ function ToastItem({ toast }: { toast: Toast }) {
   };
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- toast container pauses auto-dismiss on hover/focus and handles Escape (https://github.com/DocForum/docforum-web/issues/458)
     <div
       className={`${styles.toast} ${styles[toast.tone]}`}
       data-testid="toast"

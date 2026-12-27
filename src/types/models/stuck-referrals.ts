@@ -15,6 +15,9 @@ export interface Specialty {
   id: string;
   name: string;
   slug: string;
+  /** Sent on the doctor's own assignments. A retired specialty leaves the
+   * catalog and can't be newly claimed, but existing assignments keep it. */
+  isRetired?: boolean;
 }
 
 /** `snapshotNotes` is deliberately absent: it's encrypted clinical text that

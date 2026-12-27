@@ -1,5 +1,6 @@
 import { Navigate, Outlet } from 'react-router-dom';
 import { useAuthStore } from '../store/auth-store';
+import { paths } from './paths';
 import type { Role } from '../types/models';
 
 /**
@@ -15,8 +16,8 @@ export function RoleGate({ allowedRoles }: { allowedRoles: readonly Role[] }) {
   const status = useAuthStore((state) => state.status);
 
   if (status !== 'resolving') {
-    if (!user) return <Navigate to="/login" replace />;
-    if (!allowedRoles.includes(user.role)) return <Navigate to="/" replace />;
+    if (!user) return <Navigate to={paths.login} replace />;
+    if (!allowedRoles.includes(user.role)) return <Navigate to={paths.home} replace />;
   }
   return <Outlet />;
 }

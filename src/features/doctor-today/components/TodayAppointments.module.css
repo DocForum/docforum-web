@@ -70,6 +70,17 @@
   font-weight: 700;
 }
 
+@media (max-width: 640px) {
+  .rowButton {
+    grid-template-columns: 1fr auto auto;
+  }
+
+  .time {
+    grid-column: 1 / -1;
+    font-size: var(--text-sm);
+  }
+}
+
 .patient {
   display: flex;
   flex-direction: column;

@@ -1,0 +1,1 @@
+Patient order details, payment receipts and ready data exports now expose print/PDF documents. Doctor availability queries use the visible week in the patient's time zone with a 31-day cap, and credential and lab-result uploads use the shared upload control while preserving cancellation, validation and original lab image bytes (issues #479, #482, #481 and #480).

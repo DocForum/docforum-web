@@ -14,6 +14,7 @@ import { DoctorResultCard } from './DoctorResultCard';
 import { JoinWaitlistDialog } from '../../waitlist/components/JoinWaitlistDialog';
 import { SymptomCombobox } from './SymptomCombobox';
 import type { AvailabilityFilter as AvailabilityFilterValue } from '../../../types/models';
+import { paths } from '../../../routes/paths';
 import styles from './DoctorSearch.module.css';
 
 /** The availability id is an API value; each phrase is a static catalogue
@@ -206,7 +207,7 @@ export function DoctorSearchView() {
             'Describe a symptom — like “rash” or “chest pain” — and we’ll show doctors from the specialties that treat it. No medical training required.',
           )}
           {' '}
-          <Link to="/patient/doctors">Browse by specialty</Link>
+          <Link to={paths.patient.doctors}>Browse by specialty</Link>
         </p>
       </header>
 
