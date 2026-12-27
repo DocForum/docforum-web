@@ -1,10 +1,12 @@
 {
-  "$comment": "Performance budgets (issue #99). `bundle` is enforced by scripts/check-bundle-budget.mjs after every CI build (gzip sizes, deterministic). Lighthouse CI (.lighthouserc.json) enforces the page-level metrics. Raise a number only in a PR that explains why; never to make an unrelated PR pass. The named jspdf override is a lazy-only exception for issue #479; first-load JS remains under the 185 kB cap.",
+  "$comment": "Performance budgets (issue #99). `bundle` is enforced by scripts/check-bundle-budget.mjs after every CI build (gzip sizes, deterministic). Lighthouse CI (.lighthouserc.json) enforces the page-level metrics. Raise a number only in a PR that explains why; never to make an unrelated PR pass. The named jspdf override is a lazy-only exception for issue #479; first-load JS remains under the 185 kB cap. The en and es overrides cover the message catalogues, which grew by about 570 strings when the admin, consultation and patient record screens were translated (issues #444, #445, #447). Only the active language is downloaded.",
   "bundle": {
     "firstLoadJsGzipKb": 185,
     "maxLazyChunkGzipKb": 60,
     "lazyChunkOverrides": {
-      "jspdf.es.min": 130
+      "jspdf.es.min": 130,
+      "assets/en-": 66,
+      "assets/es-": 72
     }
   }
 }
