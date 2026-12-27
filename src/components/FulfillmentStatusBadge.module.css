@@ -19,7 +19,9 @@
 .partially_fulfilled {
   background: color-mix(in srgb, var(--color-accent-2) 14%, transparent);
   border-color: color-mix(in srgb, var(--color-accent-2) 40%, transparent);
-  color: var(--color-accent-2);
+  /* Mix toward the theme text colour so the small badge clears WCAG AA
+     contrast (4.5:1) on its tinted background in both light and dark themes. */
+  color: color-mix(in srgb, var(--color-accent-2) 80%, var(--color-text));
 }
 
 .fulfilled {

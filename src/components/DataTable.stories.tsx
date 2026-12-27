@@ -4,7 +4,6 @@
 // are stubbed locally so the file typechecks today without @storybook/react.
 
 import type { ReactNode } from 'react';
-import { MemoryRouter } from 'react-router-dom';
 import { DataTable, type ColumnDefinition, type FilterDefinition } from './DataTable';
 
 // ─── Local CSF stubs (remove once @storybook/react is installed) ────────
@@ -12,7 +11,6 @@ import { DataTable, type ColumnDefinition, type FilterDefinition } from './DataT
 interface Meta {
   title: string;
   component: typeof DataTable;
-  decorators: ((story: () => ReactNode) => ReactNode)[];
   tags: string[];
 }
 
@@ -59,9 +57,6 @@ const filters: FilterDefinition[] = [
 const meta: Meta = {
   title: 'Components/DataTable',
   component: DataTable,
-  decorators: [
-    (story) => <MemoryRouter>{story()}</MemoryRouter>,
-  ],
   tags: ['autodocs'],
 };
 
