@@ -158,13 +158,16 @@ test('patient recovers when the chosen slot was just taken (409) and books anoth
   await page.getByRole('link', { name: 'Choose another time' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Dr. Dana Placeholder (fake)' })).toBeVisible();
   await waitForAvailabilityCalendar(page);
-  const slotButtons = page.getByRole('button', {
-    name: /^Book .* with Dr\. Dana Placeholder \(fake\)$/,
-  });
-  const secondSlotButton = slotButtons.nth(1);
-  await expect(secondSlotButton).toBeVisible();
-  expect(await secondSlotButton.getAttribute('aria-label')).not.toBe(firstSlot);
-  await secondSlotButton.click();
+  // The mock's openings are two, three and four days ahead, so late in the week
+  // the next one is only in the following week's calendar.
+  const otherSlots = page
+    .getByRole('button', { name: /^Book .* with Dr\. Dana Placeholder \(fake\)$/ })
+    .and(page.locator(`button:not([aria-label="${firstSlot}"])`));
+  for (let week = 0; week < 2 && (await otherSlots.count()) === 0; week += 1) {
+    await page.getByRole('button', { name: 'Next week' }).click();
+    await waitForAvailabilityCalendar(page);
+  }
+  await otherSlots.first().click();
   await expect(page.getByRole('heading', { name: 'What brings you in?' })).toBeVisible();
   await fillIntakeAndConfirm(page);
   await expect(page.getByRole('heading', { name: "You're booked" })).toBeVisible();
@@ -263,21 +266,23 @@ test('doctor closes a visit, issues a prescription and a lab order, and the pati
   await page.getByRole('button', { name: 'Close consultation' }).click();
   await expect(page.getByText('Consultation closed')).toBeVisible();
 
-  // Prescription: two medications with a manual price.
+  // Prescription: one vocabulary medication, one unlisted, with a manual price.
   await page.getByLabel('Dispensing pharmacy').selectOption('fac-main');
-  await page.getByLabel('Medication', { exact: true }).nth(0).fill('Amoxicillin (fake)');
+  await page.getByRole('combobox', { name: 'Medication 1' }).fill('amox');
+  await page.getByRole('option', { name: /Amoxicillin \(fake\) 500 mg capsule/ }).click();
   await page.getByLabel('Dose', { exact: true }).nth(0).fill('500 mg');
   await page.getByLabel('Frequency', { exact: true }).nth(0).fill('every 8 hours');
   await page.getByLabel('Duration', { exact: true }).nth(0).fill('5 days');
   await page.getByRole('button', { name: 'Add another medication' }).click();
-  await page.getByLabel('Medication', { exact: true }).nth(1).fill('Ibuprofen (fake)');
+  await page.getByRole('combobox', { name: 'Medication 2' }).fill('Ibuprofen (fake)');
+  await page.getByRole('option', { name: /Use an unlisted medication/ }).click();
   await page.getByLabel('Dose', { exact: true }).nth(1).fill('200 mg');
   await page.getByLabel('Frequency', { exact: true }).nth(1).fill('twice daily');
   await page.getByLabel('Duration', { exact: true }).nth(1).fill('3 days');
   await page.getByLabel('Price (XLM)').fill('2.5');
   await page.getByRole('button', { name: 'Issue prescription' }).click();
   await expect(
-    page.getByText('Prescription · Amoxicillin (fake), Ibuprofen (fake)'),
+    page.getByText('Prescription · Amoxicillin (fake) 500 mg capsule, Ibuprofen (fake)'),
   ).toBeVisible();
 
   // Lab order: one test priced from the facility catalog.
@@ -285,7 +290,7 @@ test('doctor closes a visit, issues a prescription and a lab order, and the pati
   await page.getByLabel('Fulfilling lab').selectOption('fac-demo-lab');
   await page.getByLabel('Test 1').fill('Full blood count (fake)');
   await page.getByRole('radio', { name: 'Facility price list' }).check();
-  await page.getByLabel('Catalog item code').fill('cbc-panel');
+  await page.getByLabel('Price list item').selectOption('LAB-FBC');
   await page.getByRole('button', { name: 'Issue lab order' }).click();
   await expect(page.getByText('Lab order · Full blood count (fake)')).toBeVisible();
 
@@ -304,15 +309,15 @@ test('doctor closes a visit, issues a prescription and a lab order, and the pati
   expect(labPosts).toHaveLength(1);
 
   const prescriptionBody = JSON.parse(prescriptionPosts[0].body ?? '{}');
-  expect(prescriptionBody.items.map((item: { drugName: string }) => item.drugName)).toEqual([
-    'Amoxicillin (fake)',
-    'Ibuprofen (fake)',
-  ]);
+  expect(prescriptionBody.items[0].medicationId).toBeTruthy();
+  expect(prescriptionBody.items[0]).not.toHaveProperty('drugName');
+  expect(prescriptionBody.items[1].drugName).toBe('Ibuprofen (fake)');
+  expect(prescriptionBody.items[1]).not.toHaveProperty('medicationId');
   expect(prescriptionBody.amountStroops).toBe('25000000');
   expect(prescriptionBody).not.toHaveProperty('catalogItemCode');
   const labBody = JSON.parse(labPosts[0].body ?? '{}');
   expect(labBody.testType).toBe('Full blood count (fake)');
-  expect(labBody.catalogItemCode).toBe('cbc-panel');
+  expect(labBody.catalogItemCode).toBe('LAB-FBC');
   expect(labBody).not.toHaveProperty('amountStroops');
   for (const body of [prescriptionBody, labBody]) {
     expect(Boolean(body.catalogItemCode) !== Boolean(body.amountStroops)).toBe(true);
@@ -329,7 +334,7 @@ test('doctor closes a visit, issues a prescription and a lab order, and the pati
   await ordersLink.click();
   await expect(page.getByRole('heading', { name: 'Your orders' })).toBeVisible();
   await expect(
-    page.getByRole('heading', { name: 'Amoxicillin (fake), Ibuprofen (fake)' }),
+    page.getByRole('heading', { name: 'Amoxicillin (fake) 500 mg capsule, Ibuprofen (fake)' }),
   ).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Full blood count (fake)', exact: true })).toBeVisible();
 });
@@ -489,7 +494,7 @@ test('admin creates, funds and releases exactly one payment intent', async ({ pa
   await page.getByRole('button', { name: 'Fund escrow' }).click();
   await expect(page.getByRole('button', { name: 'Release to facility' })).toBeVisible();
   await page.getByRole('button', { name: 'Release to facility' }).click();
-  await expect(page.getByText('released', { exact: true })).toBeVisible();
+  await expect(page.locator('.statusPill')).toHaveText('Released');
   calls.push(...await page.evaluate(() => (window as Window & { __paymentCalls?: string[] }).__paymentCalls ?? []));
   expect(calls).toHaveLength(3);
   expect(calls[0]).toBe('POST /payments/intents');
@@ -850,6 +855,95 @@ test('guardian acts for a dependent and the switch scopes every screen', async (
   await expect(page.getByRole('heading', { level: 1, name: 'Your orders' })).toBeVisible();
   await expect(page.locator('a[href*="ord-demo-rx-102"]')).toBeVisible();
   await expect(page.getByText('Demo Child Paracetamol 120mg (fake)')).toHaveCount(0);
+});
+
+test('patient resets a forgotten password and signs in with the new one', async ({ page, visit }) => {
+  await visit('/patient');
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+
+  // Request a reset from the public forgot-password screen.
+  await page.getByRole('link', { name: 'Forgot password?' }).click();
+  await expect(page.getByRole('heading', { name: 'Forgot password?' })).toBeVisible();
+  await page.getByLabel('Email').fill('pat.placeholder@example.test');
+  await page.getByRole('button', { name: 'Send reset link' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'If an account exists for that email' }),
+  ).toBeVisible();
+
+  // Open the reset link with the fixed mock token, set a new password and sign in.
+  await page.goto('/#/reset-password?token=mock-reset-token');
+  await expect(page.getByRole('heading', { name: 'Reset your password' })).toBeVisible();
+  await expect(page).not.toHaveURL(/token=/);
+  await page.getByLabel('New password').fill('new-password-123');
+  await page.getByRole('button', { name: 'Update password' }).click();
+  await expect(page.getByText('Your password has been updated. Sign in with your new password.')).toBeVisible();
+  await expect(page).toHaveURL(/#\/login/);
+
+  await page.getByLabel('Email').fill('pat.placeholder@example.test');
+  await page.getByLabel('Password').fill('new-password-123');
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page).toHaveURL(/#\/patient$/);
+  await expect(page.getByRole('heading', { name: 'What needs your attention' })).toBeVisible();
+});
+
+test('patient signs in with a two-factor code and can use a recovery code', async ({ page, visit }) => {
+  await visit('/patient');
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+
+  await page.getByLabel('Email').fill('two-factor@docforum.org');
+  await page.getByLabel('Password').fill('password-123');
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page.getByRole('heading', { name: 'Two-factor sign-in' })).toBeVisible();
+
+  // A wrong code is rejected without leaving the challenge.
+  await page.getByLabel('Authenticator or recovery code').fill('000000');
+  await page.getByRole('button', { name: 'Verify and sign in' }).click();
+  await expect(page.getByRole('alert')).toContainText('That code is incorrect');
+  await expect(page.getByRole('heading', { name: 'Two-factor sign-in' })).toBeVisible();
+
+  // A fixed recovery code from the mock fixture completes the sign-in.
+  await page.getByLabel('Authenticator or recovery code').fill('AAAAA-11111');
+  await page.getByRole('button', { name: 'Verify and sign in' }).click();
+  // The app says a recovery code was spent before it finishes signing in.
+  await expect(page.getByText('You signed in with a recovery code')).toBeVisible();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page).toHaveURL(/#\/patient$/);
+  await expect(page.getByRole('heading', { name: 'What needs your attention' })).toBeVisible();
+});
+
+test('patient switches to Spanish and keeps it across navigation and reload', async ({ page, visit }) => {
+  await visit('/patient');
+
+  await page.getByRole('combobox', { name: 'Language' }).selectOption('es');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+
+  // Header navigation labels follow the Spanish catalogue.
+  const mainNav = page.getByRole('navigation', { name: 'Principal' });
+  await expect(mainNav.getByRole('link', { name: 'Mis órdenes' })).toBeVisible();
+  await expect(mainNav.getByRole('link', { name: 'Pagos' })).toBeVisible();
+
+  // Two patient screens render their translated headings.
+  await mainNav.getByRole('link', { name: 'Mis órdenes' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Tus pedidos' })).toBeVisible();
+  await mainNav.getByRole('link', { name: 'Pagos' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Tus pagos' })).toBeVisible();
+
+  // The seeded escrowed payment (2026-10-17T10:00Z) uses the Spanish date layout.
+  const spanishDate = await page.evaluate(() =>
+    new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeZone: 'Africa/Lagos' }).format(
+      new Date('2026-10-17T10:00:00.000Z'),
+    ),
+  );
+  await expect(page.getByText(spanishDate).first()).toBeVisible();
+
+  // The stored preference survives a reload, and the URL keeps its screen.
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(page.getByRole('heading', { level: 1, name: 'Tus pagos' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Mis órdenes' })).toBeVisible();
+  await expect(page.getByText(spanishDate).first()).toBeVisible();
 });
 
 // Issue #469: hovering a nav link fetches that page's code chunk, but no data,

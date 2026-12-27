@@ -99,7 +99,7 @@ export function ReadinessPanel({ readiness, now }: ReadinessPanelProps) {
                   </div>
                   <StatusPill tone={display.tone} label={display.label} />
                   <span className={styles.checkDuration}>
-                    {check.durationMs === null ? '—' : formatDuration(check.durationMs, t)}
+                    <bdi dir="ltr">{check.durationMs === null ? '—' : formatDuration(check.durationMs, t)}</bdi>
                   </span>
                   {check.message && <p className={styles.checkMessage}>{check.message}</p>}
                 </li>

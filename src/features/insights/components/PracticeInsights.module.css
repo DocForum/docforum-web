@@ -39,9 +39,9 @@
 }
 
 .caveatBanner {
-  background: #fff8e6;
-  color: #7a5000;
-  border: 1px solid #e6c875;
+  background: var(--color-warning-surface);
+  color: var(--color-warning);
+  border: 1px solid var(--color-warning);
   border-radius: var(--radius-md);
   padding: var(--space-3) var(--space-4);
   font-size: var(--text-sm);
@@ -55,9 +55,9 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  background: #fdf3d8;
-  color: #8c5b00;
-  border: 1px solid #ebd08c;
+  background: var(--color-warning-surface);
+  color: var(--color-warning);
+  border: 1px solid var(--color-warning);
   border-radius: var(--radius-full);
   padding: 0.15rem 0.5rem;
   font-size: var(--text-xs);
@@ -221,6 +221,14 @@
   font-weight: 600;
 }
 
+.statValueDanger {
+  color: var(--color-danger);
+}
+
+.statValueWarning {
+  color: var(--color-warning);
+}
+
 .statHint {
   font-size: var(--text-xs);
   color: var(--color-text-muted);
@@ -259,6 +267,51 @@
   width: 12px;
   height: 12px;
   border-radius: 2px;
+}
+
+.chart1 {
+  background: var(--color-chart-1);
+}
+
+.chart2 {
+  background: var(--color-chart-2);
+}
+
+.chart3 {
+  background: var(--color-chart-3);
+}
+
+.chart4 {
+  background: var(--color-chart-4);
+}
+
+.chart5 {
+  background: var(--color-chart-5);
+}
+
+.chart6 {
+  background: var(--color-chart-6);
+}
+
+.segmentDanger {
+  background: var(--color-danger);
+}
+
+.segmentWarning {
+  background: var(--color-warning);
+}
+
+.segmentNeutral {
+  background: var(--color-surface-hover);
+}
+
+.legendNeutral {
+  background: var(--color-surface-hover);
+  border: 1px solid var(--color-border);
+}
+
+.totalRow {
+  font-weight: 600;
 }
 
 /* Progress / Distribution Bar */

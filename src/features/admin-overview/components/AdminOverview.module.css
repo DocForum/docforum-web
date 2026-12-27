@@ -35,24 +35,24 @@
   flex-direction: column;
   gap: 0.4rem;
   padding: 1.1rem 1.2rem;
-  border: 1px solid var(--color-border);
-  border-left-width: 4px;
+  border: 1px solid var(--border, #dfe5e1);
+  border-inline-start-width: 4px;
   border-radius: 0.6rem;
   background: var(--color-surface);
 }
 
 .attention {
-  border-left-color: #b06b00;
+  border-inline-start-color: #b06b00;
 }
 
 .clear {
-  border-left-color: #2f6f4f;
+  border-inline-start-color: #2f6f4f;
 }
 
 .unavailable {
-  border-left-color: #9aa5a0;
-  background: var(--color-surface-alt);
-  color: var(--color-text-muted);
+  border-inline-start-color: #9aa5a0;
+  background: var(--surface-muted, #f6f7f6);
+  color: var(--text-muted, #52605a);
 }
 
 .cardTitle {
@@ -97,4 +97,9 @@
   .grid {
     grid-template-columns: 1fr;
   }
+}
+
+.count {
+  direction: ltr;
+  unicode-bidi: isolate;
 }

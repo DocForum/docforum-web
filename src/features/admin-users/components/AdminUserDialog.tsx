@@ -5,12 +5,10 @@ import { Dialog } from '../../../components/Dialog';
 import { ApiError } from '../../../services/api-client';
 import type { AdminUser } from '../../../types/models';
 import { useDeactivateAdminUser, useReactivateAdminUser } from '../hooks/useAdminUsers';
-import { isLastAdminError, validateDeactivationReason } from '../query';
+import { accountState, accountStateLabel, adminRoleLabel, isLastAdminError, validateDeactivationReason } from '../query';
 import styles from './AdminUsers.module.css';
 import { formatInstant } from '../../../i18n/format';
 import { useT } from '../../../i18n/useT';
-import { EMPTY_FILTERS, toAuditSearch } from '../../admin-audit/filters';
-import { paths } from '../../../routes/paths';
 
 interface AdminUserDialogProps {
   user: AdminUser;
@@ -24,7 +22,7 @@ function formatDate(iso: string | null | undefined): string {
 }
 
 /**
- * User detail (issue #70): role, status, live session count, and the
+ * User detail (issue #70): role, status, account dates, and the
  * deactivate/reactivate action. Deactivation is destructive, so it needs a
  * written reason (10–500 characters, kept for the audit trail) and states what
  * happens to the user's sessions. The last-active-admin conflict is surfaced
@@ -41,6 +39,7 @@ export function AdminUserDialog({ user, onClose }: AdminUserDialogProps) {
   const deactivate = useDeactivateAdminUser(user.id);
   const reactivate = useReactivateAdminUser(user.id);
 
+  const isActive = accountState(user) === 'active';
   const failure = deactivate.error ?? reactivate.error;
   const auditHref = `${paths.admin.audit}?${toAuditSearch({ ...EMPTY_FILTERS, actor: user.id }).toString()}`;
 
@@ -50,7 +49,7 @@ export function AdminUserDialog({ user, onClose }: AdminUserDialogProps) {
       setConfirming(true);
       return;
     }
-    const result = validateDeactivationReason(reason);
+    const result = validateDeactivationReason(reason, t);
     if ('error' in result) {
       setReasonError(result.error);
       return;
@@ -63,54 +62,40 @@ export function AdminUserDialog({ user, onClose }: AdminUserDialogProps) {
     <Dialog open onClose={onClose} labelledBy={headingId}>
       <div className={styles.panel}>
         <h2 id={headingId} className={styles.panelTitle}>
-          {user.fullName}
+          {user.email}
         </h2>
 
         <dl className={styles.detailList}>
-          <dt>Email</dt>
-          <dd>{user.email}</dd>
-          <dt>Role</dt>
-          <dd className={styles.capitalise}>{user.role}</dd>
-          <dt>Status</dt>
+          <dt>{t('adminUserDialog.role', 'Role')}</dt>
+          <dd className={styles.capitalise}>{adminRoleLabel(user.role, t)}</dd>
+          <dt>{t('adminUserDialog.status', 'Status')}</dt>
           <dd>
-            <span className={user.status === 'active' ? styles.statusActive : styles.statusOff}>
-              {user.status === 'active' ? 'Active' : 'Deactivated'}
+            <span className={isActive ? styles.statusActive : styles.statusOff}>
+              {accountStateLabel(accountState(user), t)}
             </span>
           </dd>
-          <dt>Signed-in sessions</dt>
-          <dd>{user.activeSessionCount}</dd>
-          <dt>Created</dt>
+          <dt>{t('adminUserDialog.emailVerified', 'Email verified')}</dt>
+          <dd>{user.emailVerifiedAt ? formatDate(user.emailVerifiedAt) : t('adminUserDialog.notVerified', 'Not verified')}</dd>
+          <dt>{t('adminUserDialog.created', 'Created')}</dt>
           <dd>{formatDate(user.createdAt)}</dd>
-          <dt>Last active</dt>
-          <dd>{formatDate(user.lastActiveAt)}</dd>
-          {user.status === 'deactivated' && (
+          {!isActive && (
             <>
-              <dt>Deactivated</dt>
+              <dt>{t('adminUserDialog.deactivated', 'Deactivated')}</dt>
               <dd>{formatDate(user.deactivatedAt)}</dd>
-              <dt>Reason on record</dt>
-              <dd>{user.deactivationReason ?? '—'}</dd>
             </>
           )}
         </dl>
 
-        <Link
-          to={auditHref}
-          state={{ focusAuditHeading: true }}
-          className={styles.auditLink}
-          onClick={onClose}
-        >
-          {t('adminUsers.viewAuditTrail', 'View activity in the audit trail')}
-        </Link>
-
-        {user.status === 'active' ? (
+        {isActive ? (
           <div className={styles.actionBlock}>
             <p className={styles.notice}>
-              Deactivating this account ends its {user.activeSessionCount} active{' '}
-              {user.activeSessionCount === 1 ? 'session' : 'sessions'} immediately. The person will not be able to
-              sign in, but their records are kept.
+              {t(
+                'adminUserDialog.deactivationNotice',
+                'Deactivating this account signs the person out everywhere immediately. They will not be able to sign in, but their records are kept.',
+              )}
             </p>
             <label htmlFor={reasonId} className={styles.label}>
-              Why are you deactivating this account?
+              {t('adminUserDialog.reasonLabel', 'Why are you deactivating this account?')}
             </label>
             <textarea
               id={reasonId}
@@ -122,10 +107,15 @@ export function AdminUserDialog({ user, onClose }: AdminUserDialogProps) {
                 setReason(event.target.value);
                 setReasonError(null);
               }}
-              placeholder="For example: account compromised, or staff member has left."
+              placeholder={t(
+                'adminUserDialog.reasonPlaceholder',
+                'For example: account compromised, or staff member has left.',
+              )}
               aria-describedby={reasonError ? `${reasonId}-error` : undefined}
             />
-            <p className={styles.hint}>10–500 characters. Admins can see this in the audit trail.</p>
+            <p className={styles.hint}>
+              {t('adminUserDialog.reasonHint', '10–500 characters. Admins can see this in the audit trail.')}
+            </p>
             {reasonError && (
               <p id={`${reasonId}-error`} className={styles.error} role="alert">
                 {reasonError}
@@ -133,7 +123,7 @@ export function AdminUserDialog({ user, onClose }: AdminUserDialogProps) {
             )}
             <div className={styles.panelActions}>
               <Button variant="secondary" onClick={onClose} disabled={deactivate.isPending}>
-                Keep account active
+                {t('adminUserDialog.keepActive', 'Keep account active')}
               </Button>
               <Button
                 variant="danger"
@@ -141,31 +131,38 @@ export function AdminUserDialog({ user, onClose }: AdminUserDialogProps) {
                 loading={deactivate.isPending}
                 disabled={!reason.trim()}
               >
-                {confirming ? 'Confirm deactivation' : 'Deactivate account'}
+                {confirming
+                  ? t('adminUserDialog.confirmDeactivation', 'Confirm deactivation')
+                  : t('adminUserDialog.deactivate', 'Deactivate account')}
               </Button>
             </div>
             {confirming && (
               <p className={styles.confirmNote} role="status">
-                Press <strong>Confirm deactivation</strong> to end the account&apos;s sessions. This cannot be undone
-                from this screen without reactivating it.
+                {t(
+                  'adminUserDialog.confirmNote',
+                  "Press {action} to end the account's sessions. This cannot be undone from this screen without reactivating it.",
+                  { action: t('adminUserDialog.confirmDeactivation', 'Confirm deactivation') },
+                )}
               </p>
             )}
           </div>
         ) : (
           <div className={styles.actionBlock}>
             <p className={styles.notice}>
-              Reactivating restores the account. The person will need to sign in again; their previous sessions
-              stay ended.
+              {t(
+                'adminUserDialog.reactivationNotice',
+                'Reactivating restores the account. The person will need to sign in again; their previous sessions stay ended.',
+              )}
             </p>
             <div className={styles.panelActions}>
               <Button variant="secondary" onClick={onClose} disabled={reactivate.isPending}>
-                Close
+                {t('adminUserDialog.close', 'Close')}
               </Button>
               <Button
                 onClick={() => reactivate.mutate(undefined, { onSuccess: onClose })}
                 loading={reactivate.isPending}
               >
-                Reactivate account
+                {t('adminUserDialog.reactivate', 'Reactivate account')}
               </Button>
             </div>
           </div>
@@ -174,10 +171,16 @@ export function AdminUserDialog({ user, onClose }: AdminUserDialogProps) {
         {failure && (
           <p className={styles.error} role="alert">
             {isLastAdminError(failure)
-              ? "This is the last active admin, so this account can't be deactivated. Invite or reactivate another admin first, then try again."
+              ? t(
+                  'adminUserDialog.error.lastAdmin',
+                  "This is the last active admin, so this account can't be deactivated. Invite or reactivate another admin first, then try again.",
+                )
               : failure instanceof ApiError && failure.status === 409
-                ? 'This account changed since it was loaded. Close this dialog and reopen it to see the latest details.'
-                : "That didn't go through, so nothing has changed. Please try again."}
+                ? t(
+                    'adminUserDialog.error.conflict',
+                    'This account changed since it was loaded. Close this dialog and reopen it to see the latest details.',
+                  )
+                : t('adminUserDialog.error.generic', "That didn't go through, so nothing has changed. Please try again.")}
           </p>
         )}
       </div>

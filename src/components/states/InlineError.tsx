@@ -1,3 +1,4 @@
+import { SupportReference } from './SupportReference';
 import styles from './InlineError.module.css';
 
 export interface InlineErrorProps {
@@ -8,6 +9,8 @@ export interface InlineErrorProps {
   /** Retry affordance — shown only when the caller can actually retry. */
   onRetry?: () => void;
   retryLabel?: string;
+  /** Request id shown as a copyable support reference on server errors. */
+  reference?: string | null;
   className?: string;
 }
 
@@ -21,6 +24,7 @@ export function InlineError({
   title = "Couldn't load this",
   onRetry,
   retryLabel = 'Try again',
+  reference,
   className,
 }: InlineErrorProps) {
   return (
@@ -28,6 +32,7 @@ export function InlineError({
       <div className={styles.copy}>
         {title && <p className={styles.title}>{title}</p>}
         <p className={styles.message}>{message}</p>
+        {reference && <SupportReference reference={reference} />}
       </div>
       {onRetry && (
         <button type="button" className={styles.retry} onClick={onRetry}>

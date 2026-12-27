@@ -109,7 +109,7 @@
 .hint {
   font-size: var(--text-xs);
   color: var(--color-text-faint);
-  margin-right: auto;
+  margin-inline-end: auto;
 }
 
 .hiddenInput {

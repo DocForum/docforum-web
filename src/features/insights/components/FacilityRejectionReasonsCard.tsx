@@ -8,7 +8,14 @@ interface FacilityRejectionReasonsCardProps {
   reasons: FacilityRejectionReason[];
 }
 
-const REASON_COLORS = ['var(--color-accent)', '#b87b28', '#d9a94a', '#8c5b00', '#6b4423', '#4a2f18'];
+const REASON_TONES = [
+  styles.chart1,
+  styles.chart2,
+  styles.chart3,
+  styles.chart4,
+  styles.chart5,
+  styles.chart6,
+];
 
 export function FacilityRejectionReasonsCard({ reasons }: FacilityRejectionReasonsCardProps) {
   const t = useT();
@@ -51,34 +58,25 @@ export function FacilityRejectionReasonsCard({ reasons }: FacilityRejectionReaso
           {viewMode === 'chart' ? (
             <div>
               {reasons.map((reason, index) => (
-                <div key={reason.code} style={{ marginBottom: 'var(--space-3)' }}>
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      fontSize: 'var(--text-sm)',
-                      marginBottom: 'var(--space-1)',
-                    }}
-                  >
+                <div key={reason.code} className={styles.reasonRow}>
+                  <div className={styles.reasonHeader}>
                     <span>{rejectionReasonLabel(reason.code, reason.label)}</span>
-                    <span style={{ color: 'var(--color-text-muted)' }}>
+                    <span className={styles.reasonCount}>
                       {reason.count} ({reason.percentage.toFixed(1)}%)
                     </span>
                   </div>
                   <div
-                    className={styles.distributionBar}
+                    className={`${styles.distributionBar} ${styles.reasonBar}`}
                     role="img"
                     aria-label={t('insights.rejections.barLabel', '{reason}: {count, plural, one {# reject} other {# rejects}}', {
                       reason: rejectionReasonLabel(reason.code, reason.label),
                       count: reason.count,
                     })}
-                    style={{ height: 10 }}
                   >
                     <div
-                      className={styles.distributionSegment}
+                      className={`${styles.distributionSegment} ${REASON_TONES[index % REASON_TONES.length]}`}
                       style={{
                         width: `${(reason.count / maxCount) * 100}%`,
-                        background: REASON_COLORS[index % REASON_COLORS.length],
                       }}
                     />
                   </div>
@@ -113,7 +111,7 @@ export function FacilityRejectionReasonsCard({ reasons }: FacilityRejectionReaso
                     <td className="num">{reason.percentage.toFixed(1)}%</td>
                   </tr>
                 ))}
-                <tr style={{ fontWeight: 600 }}>
+                <tr className={styles.totalRow}>
                   <th scope="row">{t('insights.rejections.total', 'Total rejections')}</th>
                   <td>—</td>
                   <td className="num">{totalRejections}</td>

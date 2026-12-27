@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
+import { useIntl } from 'react-intl';
 import { Link } from 'react-router-dom';
 import { Button } from '../../../components/Button';
 import { FormError } from '../../../components/FormError';
+import { useT } from '../../../i18n/useT';
 import { useErrorMessage } from '../../../hooks/useErrorText';
 import { ApiError } from '../../../services/api-client';
 import type { WaitlistEntry } from '../../../types/models';
@@ -11,19 +13,26 @@ import styles from './Waitlist.module.css';
 import { formatInstant } from '../../../i18n/format';
 import { paths } from '../../../routes/paths';
 
-function formatSlot(start: string, end: string): string {
-  const day = formatInstant(start, {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-  });
-  const time = formatInstant(start, { hour: '2-digit', minute: '2-digit' });
-  const endTime = formatInstant(end, { hour: '2-digit', minute: '2-digit' });
+/** Slot time in the active locale, e.g. "lunes, 5 de enero, 12:00–12:30". */
+function formatSlot(start: string, end: string, locale: string): string {
+  const day = formatInstant(
+    start,
+    {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+    },
+    locale,
+  );
+  const time = formatInstant(start, { hour: '2-digit', minute: '2-digit' }, locale);
+  const endTime = formatInstant(end, { hour: '2-digit', minute: '2-digit' }, locale);
   return `${day}, ${time}–${endTime}`;
 }
 
 function OfferCard({ entry }: { entry: WaitlistEntry }) {
   const offer = entry.offer!;
+  const t = useT();
+  const intl = useIntl();
   const query = useWaitlist();
   const acceptMutation = useAcceptWaitlistOffer();
   const declineMutation = useDeclineWaitlistOffer();
@@ -45,18 +54,22 @@ function OfferCard({ entry }: { entry: WaitlistEntry }) {
     const { appointmentId, requiresIntake } = acceptMutation.data.result;
     return (
       <div className={styles.booked} role="status" aria-live="polite">
-        <h2 className={styles.offerHeading}>Appointment booked</h2>
+        <h2 className={styles.offerHeading}>{t('waitlist.offer.bookedTitle', 'Appointment booked')}</h2>
         <p>
-          The slot is yours — {formatSlot(offer.startsAt, offer.endsAt)} with {offer.doctorName}.
+          {t(
+            'waitlist.offer.bookedBody',
+            'The slot is yours — {slot} with {doctor}.',
+            { slot: formatSlot(offer.startsAt, offer.endsAt, intl.locale), doctor: offer.doctorName },
+          )}
         </p>
         <div className={styles.dialogActions}>
           {requiresIntake && (
             <Link className={styles.primaryLink} to={paths.patient.intake(appointmentId)}>
-              Finish your intake
+              {t('waitlist.offer.finishIntake', 'Finish your intake')}
             </Link>
           )}
           <Link className={styles.secondaryLink} to={paths.appointment(appointmentId)}>
-            View the appointment
+            {t('waitlist.offer.viewAppointment', 'View the appointment')}
           </Link>
         </div>
       </div>
@@ -66,12 +79,17 @@ function OfferCard({ entry }: { entry: WaitlistEntry }) {
   if (countdown.expired) {
     return (
       <div className={styles.expired} role="status">
-        <h2 className={styles.offerHeading}>This offer expired</h2>
+        <h2 className={styles.offerHeading}>
+          {t('waitlist.offer.expiredTitle', 'This offer expired')}
+        </h2>
         <p>
-          The held slot went back into the doctor’s calendar. You’re still on the waitlist for{' '}
-          {offer.specialtyName} — we’ll offer you the next one.
+          {t(
+            'waitlist.offer.expiredBody',
+            'The held slot went back into the doctor’s calendar. You’re still on the waitlist for {specialty} — we’ll offer you the next one.',
+            { specialty: offer.specialtyName },
+          )}
         </p>
-        <Link to={paths.patient.waitlist}>See my waitlists</Link>
+        <Link to={paths.patient.waitlist}>{t('waitlist.seeMyWaitlists', 'See my waitlists')}</Link>
       </div>
     );
   }
@@ -80,32 +98,43 @@ function OfferCard({ entry }: { entry: WaitlistEntry }) {
     <div className={styles.offer} role="region" aria-labelledby={`offer-${offer.id}`}>
       <div className={styles.offerTop}>
         <div>
-          <p className={styles.offerEyebrow}>A slot opened up</p>
+          <p className={styles.offerEyebrow}>{t('waitlist.offer.eyebrow', 'A slot opened up')}</p>
           <h2 id={`offer-${offer.id}`} className={styles.offerHeading}>
-            {formatSlot(offer.startsAt, offer.endsAt)}
+            {formatSlot(offer.startsAt, offer.endsAt, intl.locale)}
           </h2>
           <p className={styles.offerDetail}>
             {offer.doctorName} · {offer.specialtyName}
           </p>
         </div>
+        {/* `aria-live="off"` keeps the once-a-second change out of the screen
+            reader queue; the plural sentence is the timer's accessible name. */}
         <div
           className={`${styles.countdown} ${countdown.urgent ? styles.countdownUrgent : ''}`}
           role="timer"
           aria-live="off"
+          aria-label={countdown.labelText}
         >
-          <span className={styles.countdownLabel}>Held for you</span>
+          <span className={styles.countdownLabel}>
+            {t('waitlist.offer.heldForYou', 'Held for you')}
+          </span>
           <span className={styles.countdownValue}>{countdown.label}</span>
         </div>
       </div>
 
       <p className={styles.offerNote}>
-        Accept before the countdown ends to book it. After that the slot goes to the next person.
+        {t(
+          'waitlist.offer.note',
+          'Accept before the countdown ends to book it. After that the slot goes to the next person.',
+        )}
       </p>
 
       <FormError
         message={
           conflict
-            ? 'That slot was taken just before you accepted. You’re still on the waitlist for the next opening.'
+            ? t(
+                'waitlist.errors.offerTaken',
+                'That slot was taken just before you accepted. You’re still on the waitlist for the next opening.',
+              )
             : errorMessage(acceptMutation.error) ?? errorMessage(declineMutation.error)
         }
       />
@@ -116,7 +145,7 @@ function OfferCard({ entry }: { entry: WaitlistEntry }) {
           loading={acceptMutation.isPending}
           disabled={declineMutation.isPending}
         >
-          Accept this slot
+          {t('waitlist.offer.accept', 'Accept this slot')}
         </Button>
         <Button
           variant="secondary"
@@ -124,7 +153,7 @@ function OfferCard({ entry }: { entry: WaitlistEntry }) {
           loading={declineMutation.isPending}
           disabled={acceptMutation.isPending}
         >
-          Decline
+          {t('waitlist.offer.decline', 'Decline')}
         </Button>
       </div>
     </div>

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '../store/auth-store';
 import { CreatePaymentIntentForm } from '../features/payments/components/CreatePaymentIntentForm';
 import { PaymentIntentPanel } from '../features/payments/components/PaymentIntentPanel';
+import { PendingWalletLinks } from '../features/payments/components/PendingWalletLinks';
 import { TextField } from '../components/TextField';
 import { Button } from '../components/Button';
 import { ErrorBoundary } from '../components/ErrorBoundary';
@@ -96,6 +97,10 @@ export function AdminPaymentsConsolePage() {
           <PaymentIntentPanel intentId={selectedIntentId} />
         </ErrorBoundary>
       )}
+
+      <ErrorBoundary level="section">
+        <PendingWalletLinks />
+      </ErrorBoundary>
     </div>
   );
 }

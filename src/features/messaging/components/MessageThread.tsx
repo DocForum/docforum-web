@@ -14,6 +14,7 @@ import { AttachmentPreview } from './AttachmentPreview';
 import { MessageComposer } from './MessageComposer';
 import styles from './MessageThread.module.css';
 import { ZonedTime } from '../../../i18n/components/ZonedTime';
+import { useT } from '../../../i18n/useT';
 
 interface Props {
   threadId: string;
@@ -85,6 +86,7 @@ function makeTempId(): string {
  *   an explanation.
  */
 export function MessageThread({ threadId }: Props) {
+  const t = useT();
   const accessToken = useAuthStore((state) => state.accessToken);
   const threadQuery = useThread(threadId);
   const messagesQuery = useMessages(threadId);
@@ -137,7 +139,9 @@ export function MessageThread({ threadId }: Props) {
       setNextCursor(page.nextCursor);
     } catch (error) {
       setOlderError(
-        error instanceof ApiError ? error.message : 'Could not load older messages.',
+        error instanceof ApiError
+          ? error.message
+          : t('messageThread.olderError', 'Could not load older messages.'),
       );
     } finally {
       setLoadingOlder(false);
@@ -189,14 +193,19 @@ export function MessageThread({ threadId }: Props) {
 
   return (
     <div className={styles.thread} ref={threadRef}>
-      <h1 className={styles.title}>Consultation messages</h1>
+      <h1 className={styles.title}>{t('messageThread.title', 'Consultation messages')}</h1>
       <p className={styles.privacy}>
-        Messages are part of your record. Only you and your care team can read them.
+        {t(
+          'messageThread.privacy',
+          'Messages are part of your record. Only you and your care team can read them.',
+        )}
       </p>
 
       {cursor && (
         <button type="button" className={styles.loadOlder} onClick={handleLoadOlder} disabled={loadingOlder}>
-          {loadingOlder ? 'Loading…' : 'Load older messages'}
+          {loadingOlder
+            ? t('messageThread.loadingOlder', 'Loading…')
+            : t('messageThread.loadOlder', 'Load older messages')}
         </button>
       )}
       {olderError && (
@@ -205,20 +214,27 @@ export function MessageThread({ threadId }: Props) {
 
       {messagesQuery.isLoading ? (
         <div className={styles.loading}>
-          <Skeleton lines={4} height="1.1rem" label="Loading messages" />
+          <Skeleton
+            lines={4}
+            height="1.1rem"
+            label={t('messageThread.loading', 'Loading messages')}
+          />
         </div>
       ) : messagesQuery.error && serverMessages.length === 0 ? (
         <InlineError
-          title="This thread couldn't be loaded"
+          title={t('messageThread.loadErrorTitle', "This thread couldn't be loaded")}
           message={queryErrorMessage(messagesQuery.error)}
           onRetry={() => void messagesQuery.refetch()}
         />
       ) : !hasMessages ? (
         <EmptyState
-          title="No messages yet"
-          description="Ask a question, share how you're feeling, or send a photo of a document. Replies arrive here."
+          title={t('messageThread.emptyTitle', 'No messages yet')}
+          description={t(
+            'messageThread.emptyDescription',
+            "Ask a question, share how you're feeling, or send a photo of a document. Replies arrive here.",
+          )}
           action={{
-            label: 'Write the first message',
+            label: t('messageThread.emptyAction', 'Write the first message'),
             onClick: () => threadRef.current?.querySelector('textarea')?.focus(),
           }}
         />
@@ -237,15 +253,21 @@ export function MessageThread({ threadId }: Props) {
               {message.body && <MessageBody body={message.body} />}
               <div className={styles.outboxFooter}>
                 <span className={styles.outboxStatus} role="status">
-                  {message.status === 'sending' ? 'Sending…' : 'Not sent'}
+                  {message.status === 'sending'
+                    ? t('messageThread.sending', 'Sending…')
+                    : t('messageThread.notSent', 'Not sent')}
                 </span>
                 {message.status === 'failed' && (
                   <div className={styles.outboxActions}>
                     <button type="button" className={styles.linkButton} onClick={() => retry(message)}>
-                      Retry
+                      {t('messageThread.retry', 'Retry')}
                     </button>
-                    <button type="button" className={styles.linkButton} onClick={() => discard(message.id)}>
-                      Discard
+                    <button
+                      type="button"
+                      className={styles.linkButton}
+                      onClick={() => discard(message.id)}
+                    >
+                      {t('messageThread.discard', 'Discard')}
                     </button>
                   </div>
                 )}
@@ -257,13 +279,16 @@ export function MessageThread({ threadId }: Props) {
 
       {messagesQuery.error && serverMessages.length > 0 && (
         <p className={styles.error} role="alert">
-          Couldn’t refresh this thread. The messages above are still loaded.
+          {t(
+            'messageThread.refreshError',
+            'Couldn’t refresh this thread. The messages above are still loaded.',
+          )}
         </p>
       )}
 
       {isClosed ? (
         <p className={styles.closed} role="status">
-          This consultation is closed — new messages can’t be sent.
+          {t('messageThread.closed', 'This consultation is closed — new messages can’t be sent.')}
         </p>
       ) : (
         <MessageComposer threadId={threadId} onSend={queueMessage} />

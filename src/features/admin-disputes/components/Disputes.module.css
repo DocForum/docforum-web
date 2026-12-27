@@ -323,7 +323,7 @@
 
 .reportText {
   padding: var(--space-3);
-  border-left: 3px solid var(--color-warning);
+  border-inline-start: 3px solid var(--color-warning);
   border-radius: var(--radius-sm);
   background: var(--color-warning-surface);
   color: var(--color-text);
@@ -355,7 +355,7 @@
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-border-strong);
-  border-left: 4px solid var(--color-accent-2);
+  border-inline-start: 4px solid var(--color-accent-2);
   border-radius: var(--radius-md);
   background: var(--color-accent-2-subtle);
 }
@@ -452,8 +452,9 @@
   flex-direction: column;
   gap: var(--space-4);
   margin: 0;
-  padding: 0 0 0 var(--space-4);
-  border-left: 2px solid var(--color-border);
+  padding: 0;
+  padding-inline-start: var(--space-4);
+  border-inline-start: 2px solid var(--color-border);
   list-style: none;
 }
 
@@ -468,7 +469,7 @@
 .timelineItem::before {
   content: '';
   position: absolute;
-  left: calc(-1 * var(--space-4) - 5px);
+  inset-inline-start: calc(-1 * var(--space-4) - 5px);
   top: 0.45rem;
   width: 8px;
   height: 8px;
@@ -501,7 +502,7 @@
   gap: var(--space-2);
   padding: var(--space-4);
   border: 1px solid var(--color-border);
-  border-left: 4px solid var(--color-success);
+  border-inline-start: 4px solid var(--color-success);
   border-radius: var(--radius-md);
   background: var(--color-success-surface);
 }
@@ -678,4 +679,12 @@
   .dialogActions > * {
     flex: 1 1 auto;
   }
+}
+
+.mono,
+.amount,
+.age,
+.timelineTime {
+  direction: ltr;
+  unicode-bidi: isolate;
 }

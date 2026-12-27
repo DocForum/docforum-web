@@ -3,7 +3,6 @@
 // Story Format so Storybook picks them up once #97 installs it, and they
 // typecheck today without @storybook/react.
 import type { ReactNode } from 'react';
-import { MemoryRouter } from 'react-router-dom';
 import { EmptyState } from './EmptyState';
 import { InlineError } from './InlineError';
 import { PageError } from './PageError';
@@ -13,7 +12,6 @@ import { Skeleton } from './Skeleton';
 interface Meta {
   title: string;
   component: typeof Skeleton;
-  decorators: ((story: () => ReactNode) => ReactNode)[];
   tags: string[];
 }
 
@@ -22,7 +20,6 @@ type StoryObj = { render: () => ReactNode };
 const meta: Meta = {
   title: 'Components/States',
   component: Skeleton,
-  decorators: [(story) => <MemoryRouter>{story()}</MemoryRouter>],
   tags: ['autodocs'],
 };
 
@@ -81,6 +78,30 @@ export const PageLevelError: StoryObj = {
     <PageError
       title="Your orders couldn't be loaded"
       message="The server had a problem. Try again in a moment."
+      onRetry={() => {}}
+      fallback={{ label: 'Back to your care hub', to: '/patient' }}
+    />
+  ),
+};
+
+export const InlineWithReference: StoryObj = {
+  render: () => (
+    <div style={{ maxWidth: 600 }}>
+      <InlineError
+        message="The server had a problem. Try again in a moment."
+        reference="abcd1234-5678-90ef-1122-334455667788"
+        onRetry={() => {}}
+      />
+    </div>
+  ),
+};
+
+export const PageLevelErrorWithReference: StoryObj = {
+  render: () => (
+    <PageError
+      title="Your orders couldn't be loaded"
+      message="The server had a problem. Try again in a moment."
+      reference="abcd1234-5678-90ef-1122-334455667788"
       onRetry={() => {}}
       fallback={{ label: 'Back to your care hub', to: '/patient' }}
     />
