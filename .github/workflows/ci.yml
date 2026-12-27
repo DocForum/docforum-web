@@ -138,6 +138,26 @@ jobs:
       - name: Build Storybook
         run: npm run build-storybook
 
+  storybook-tests:
+    name: Storybook tests (play functions + a11y)
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Runs every story in Chromium via Storybook's Vitest addon: each story
+      # renders, its play function runs, and a11y violations fail the job
+      # (issue #461). Reuses the Playwright image so no browser install step
+      # is needed, and runs in parallel with the other jobs.
+      - name: Storybook play functions and accessibility tests
+        run: npm run test:storybook
+
   lighthouse:
     name: Lighthouse (performance budgets)
     runs-on: ubuntu-latest
@@ -195,12 +215,16 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Journeys, accessibility and landscape checks: real behaviour, so they
-      # block like any test.
+      # Journeys (Chromium, WebKit and Firefox — the pinned Playwright image
+      # bundles all three browsers), accessibility and landscape checks: real
+      # behaviour, so they block like any test. Visual stays Chromium-only.
       - name: Journeys + accessibility
         run: npm run test:e2e
         env:
           E2E_SKIP_VISUAL: '1'
+          # Firefox refuses to start when $HOME is owned by another user
+          # (the Playwright image's /github/home belongs to pwuser).
+          HOME: /root
       # Screenshot comparisons only report. Contributors can't reproduce CI's
       # exact pixels locally, so a diff is a maintainer's to review: after the
       # merge, visual-baselines.yml regenerates the baselines on a branch for

@@ -84,6 +84,15 @@ to view stories locally; the deployment includes them at `/storybook/`.
 Every PR also builds Storybook in CI (`npm run build-storybook`), so a broken
 story fails the PR before it can block the Pages deploy.
 
+Every PR also runs every story as a test with `npm run test:storybook`
+(Storybook's Vitest addon in Chromium): the story renders, its play function
+runs, and axe accessibility violations fail the PR. The a11y addon uses
+`test: 'error'` globally in `.storybook/preview.tsx`. If a story must opt out,
+set `parameters: { a11y: { test: 'todo' } }` (keeps the warning visible) or
+`'off'` (skips it) on that story and add a comment that gives the reason.
+Story tests are a separate Vitest project and are not part of the unit-test
+coverage gate.
+
 ## 2. Find something to work on
 
 Open issues are scoped, real, and tagged with a complexity/point value
@@ -125,7 +134,8 @@ scoped (and why).
 - Keep doc edits to your own lines: new lines go in `docs.d/`, and don't
   rewrite other people's paragraphs. See `AGENTS.md` → "Shared docs".
 - Run `npm run typecheck && npm run test && npm run build` locally —
-  this is exactly what CI checks.
+  this is exactly what CI checks. To add a new screen, follow
+  [docs/adding-a-screen.md](docs/adding-a-screen.md) from route to tests.
 - Run `npm run check:css-tokens` if you add or change styles. It fails when a
   stylesheet or inline style uses a `var(--name)` that no stylesheet defines.
   Colour and spacing tokens live in `src/styles/global.css` (define a colour

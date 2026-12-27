@@ -10,6 +10,7 @@
 import { create } from 'zustand';
 import { resolveLocale, type Locale } from '../i18n/locales';
 import { directionFor, type AppLocale } from '../i18n/format';
+import { readStoredLocale, storeLocale } from '../i18n/locale-preference';
 
 // Normalize the patient locale to an AppLocale for formatting consistency
 function patientLocaleToAppLocale(locale: Locale): AppLocale {
@@ -57,17 +58,23 @@ function syncDirection(locale: AppLocale): void {
   }
 }
 
+const storedLocale = readStoredLocale();
+const initialLocale = storedLocale ?? browserLocale();
+
 export const useLocaleStore = create<LocaleState>((set, get) => {
   const applyPatientLocale = (locale: Locale, manualOverride: boolean) => {
     const formattingLocale = patientLocaleToAppLocale(locale);
+    // A choice the person picked survives reloads; restoring the browser or
+    // server default clears it.
+    storeLocale(manualOverride ? locale : null);
     set({ patientLocale: locale, formattingLocale, manualOverride });
     syncDirection(formattingLocale);
   };
 
   return {
-    patientLocale: browserLocale(),
-    formattingLocale: formattingLocaleFor(browserLocale()),
-    manualOverride: false,
+    patientLocale: initialLocale,
+    formattingLocale: formattingLocaleFor(initialLocale),
+    manualOverride: storedLocale !== null,
     setPatientLocale: (locale) => applyPatientLocale(locale, true),
     setFormattingLocale: (locale) => {
       set({ formattingLocale: locale, manualOverride: true });
