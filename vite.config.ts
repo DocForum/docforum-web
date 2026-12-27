@@ -232,25 +232,56 @@ export default defineConfig(({ command, isSsrBuild }) => {
     // transpile it rather than pre-bundle it.
     optimizeDeps: { exclude: ['@docforum/api-client'] },
     test: {
-      exclude: [...configDefaults.exclude, 'e2e/**'],
-      environment: 'happy-dom',
-      testTimeout: 10000,
-      // Tests parse the real index.html template, which references the
-      // self-hosted /fonts/fonts.css and /loading-shell.css — happy-dom must
-      // not try to fetch them during a run (network noise, and a hidden CI
-      // dependency). The link then reports a normal 'load' instead of
-      // erroring on every parse.
-      environmentOptions: {
-        happyDOM: {
-          settings: {
-            disableCSSFileLoading: true,
-            handleDisabledFileLoadingAsSuccess: true,
+      // Unit tests and Storybook tests run as separate projects. Unit scripts
+      // pass `--project=unit`, so `npm run test:coverage` never includes story
+      // tests in the coverage gate (issue #461).
+      projects: [
+        {
+          extends: true,
+          test: {
+            name: 'unit',
+            exclude: [...configDefaults.exclude, 'e2e/**'],
+            environment: 'happy-dom',
+            testTimeout: 10000,
+            // Tests parse the real index.html template, which references the
+            // self-hosted /fonts/fonts.css and /loading-shell.css — happy-dom must
+            // not try to fetch them during a run (network noise, and a hidden CI
+            // dependency). The link then reports a normal 'load' instead of
+            // erroring on every parse.
+            environmentOptions: {
+              happyDOM: {
+                settings: {
+                  disableCSSFileLoading: true,
+                  handleDisabledFileLoadingAsSuccess: true,
+                },
+              },
+            },
+            globals: true,
+            include: ['src/**/*.{test,spec}.{ts,tsx}', 'scripts/**/*.test.ts'],
+            setupFiles: ['./src/test/setup.ts'],
           },
         },
-      },
-      globals: true,
-      include: ['src/**/*.{test,spec}.{ts,tsx}', 'scripts/**/*.test.ts'],
-      setupFiles: ['./src/test/setup.ts'],
+        {
+          extends: true,
+          plugins: [
+            storybookTest({
+              configDir: join(rootDir, '.storybook'),
+              storybookScript: 'npm run storybook -- --no-open',
+            }),
+          ],
+          test: {
+            name: 'storybook',
+            // Browser mode runs every story in real Chromium: play functions
+            // and the a11y addon's error-level checks both run as tests.
+            browser: {
+              enabled: true,
+              headless: true,
+              provider: playwright({}),
+              instances: [{ browser: 'chromium' }],
+            },
+          },
+        },
+      ],
       // Coverage gate (issue #105, widened by issue #292). Measures the
       // folders that hold logic reachable from any screen: `features/`,
       // `services/`, and since #292 the shared `components/` and `hooks/` —
