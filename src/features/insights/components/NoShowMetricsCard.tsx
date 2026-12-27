@@ -62,7 +62,7 @@ export function NoShowMetricsCard({ metrics }: NoShowMetricsCardProps) {
       <div className={styles.summaryGrid}>
         <div className={styles.summaryStat}>
           <span className={styles.statLabel}>{t('insights.noShow.rateLabel', 'No-show rate')}</span>
-          <span className={styles.statValue} style={{ color: metrics.noShowRate > 10 ? '#b3261e' : 'inherit' }}>
+          <span className={`${styles.statValue} ${metrics.noShowRate > 10 ? styles.statValueDanger : ''}`}>
             {formatPercent(metrics.noShowRate)}
           </span>
           <span className={styles.statHint}>
@@ -73,7 +73,7 @@ export function NoShowMetricsCard({ metrics }: NoShowMetricsCardProps) {
         </div>
         <div className={styles.summaryStat}>
           <span className={styles.statLabel}>{t('insights.noShow.lateCancelRateLabel', 'Late cancel rate')}</span>
-          <span className={styles.statValue} style={{ color: metrics.lateCancelRate > 10 ? '#b87b28' : 'inherit' }}>
+          <span className={`${styles.statValue} ${metrics.lateCancelRate > 10 ? styles.statValueWarning : ''}`}>
             {formatPercent(metrics.lateCancelRate)}
           </span>
           <span className={styles.statHint}>
@@ -95,8 +95,8 @@ export function NoShowMetricsCard({ metrics }: NoShowMetricsCardProps) {
         <div aria-label={t('insights.noShow.visualLabel', 'Visit outcome visual distribution')}>
           <div className={styles.distributionBar} role="img" aria-label={t('insights.noShow.barLabel', 'Appointment outcome proportions')}>
             <div
-              className={styles.distributionSegment}
-              style={{ width: `${completedPct}%`, background: 'var(--color-accent)' }}
+              className={`${styles.distributionSegment} ${styles.chart1}`}
+              style={{ width: `${completedPct}%` }}
               title={t('insights.common.segmentTitle', '{label}: {count} ({percent})', {
                 label: t('insights.noShow.legendCompleted', 'Completed'),
                 count: formatNumber(metrics.completedVisits),
@@ -104,8 +104,8 @@ export function NoShowMetricsCard({ metrics }: NoShowMetricsCardProps) {
               })}
             />
             <div
-              className={styles.distributionSegment}
-              style={{ width: `${noShowPct}%`, background: '#b3261e' }}
+              className={`${styles.distributionSegment} ${styles.segmentDanger}`}
+              style={{ width: `${noShowPct}%` }}
               title={t('insights.common.segmentTitle', '{label}: {count} ({percent})', {
                 label: t('insights.noShow.legendNoShows', 'No-shows'),
                 count: formatNumber(metrics.noShows),
@@ -113,8 +113,8 @@ export function NoShowMetricsCard({ metrics }: NoShowMetricsCardProps) {
               })}
             />
             <div
-              className={styles.distributionSegment}
-              style={{ width: `${lateCancelPct}%`, background: '#b87b28' }}
+              className={`${styles.distributionSegment} ${styles.segmentWarning}`}
+              style={{ width: `${lateCancelPct}%` }}
               title={t('insights.common.segmentTitle', '{label}: {count} ({percent})', {
                 label: t('insights.noShow.legendLateCancels', 'Late cancellations'),
                 count: formatNumber(metrics.lateCancellations),
@@ -122,8 +122,8 @@ export function NoShowMetricsCard({ metrics }: NoShowMetricsCardProps) {
               })}
             />
             <div
-              className={styles.distributionSegment}
-              style={{ width: `${onTimeCancelPct}%`, background: 'var(--color-surface-hover)' }}
+              className={`${styles.distributionSegment} ${styles.segmentNeutral}`}
+              style={{ width: `${onTimeCancelPct}%` }}
               title={t('insights.common.segmentTitle', '{label}: {count} ({percent})', {
                 label: t('insights.noShow.legendOnTimeCancels', 'On-time cancellations'),
                 count: formatNumber(metrics.onTimeCancellations),
@@ -134,7 +134,7 @@ export function NoShowMetricsCard({ metrics }: NoShowMetricsCardProps) {
 
           <div className={styles.chartLegend}>
             <div className={styles.legendItem}>
-              <span className={styles.legendColor} style={{ background: 'var(--color-accent)' }} />
+              <span className={`${styles.legendColor} ${styles.chart1}`} />
               <span>
                 {t('insights.common.labelWithCount', '{label} ({count})', {
                   label: t('insights.noShow.legendCompleted', 'Completed'),
@@ -143,7 +143,7 @@ export function NoShowMetricsCard({ metrics }: NoShowMetricsCardProps) {
               </span>
             </div>
             <div className={styles.legendItem}>
-              <span className={styles.legendColor} style={{ background: '#b3261e' }} />
+              <span className={`${styles.legendColor} ${styles.segmentDanger}`} />
               <span>
                 {t('insights.common.labelWithCount', '{label} ({count})', {
                   label: t('insights.noShow.legendNoShows', 'No-shows'),
@@ -152,7 +152,7 @@ export function NoShowMetricsCard({ metrics }: NoShowMetricsCardProps) {
               </span>
             </div>
             <div className={styles.legendItem}>
-              <span className={styles.legendColor} style={{ background: '#b87b28' }} />
+              <span className={`${styles.legendColor} ${styles.segmentWarning}`} />
               <span>
                 {t('insights.common.labelWithCount', '{label} ({count})', {
                   label: t('insights.noShow.legendLateCancelsShort', 'Late cancels (<24h)'),
@@ -161,7 +161,7 @@ export function NoShowMetricsCard({ metrics }: NoShowMetricsCardProps) {
               </span>
             </div>
             <div className={styles.legendItem}>
-              <span className={styles.legendColor} style={{ background: 'var(--color-surface-hover)', border: '1px solid var(--color-border)' }} />
+              <span className={`${styles.legendColor} ${styles.legendNeutral}`} />
               <span>
                 {t('insights.common.labelWithCount', '{label} ({count})', {
                   label: t('insights.noShow.legendOnTimeCancelsShort', 'On-time cancels'),
@@ -209,7 +209,7 @@ export function NoShowMetricsCard({ metrics }: NoShowMetricsCardProps) {
               <td className="num">{formatPercent(onTimeCancelPct)}</td>
               <td>{t('insights.noShow.noteOnTimeCancellations', 'Cancelled with >= 24 hours advance notice')}</td>
             </tr>
-            <tr style={{ fontWeight: 600 }}>
+            <tr className={styles.totalRow}>
               <th scope="row">{t('insights.noShow.rowTotalScheduled', 'Total Scheduled')}</th>
               <td className="num">{formatNumber(metrics.totalScheduled)}</td>
               <td className="num">{formatPercent(100)}</td>

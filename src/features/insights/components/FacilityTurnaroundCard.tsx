@@ -20,10 +20,10 @@ export function FacilityTurnaroundCard({ metrics }: FacilityTurnaroundCardProps)
   const over24hPct = pct(metrics.over24h);
 
   const buckets = [
-    { id: 'under1h', label: t('insights.turnaround.bucketUnder1h', 'Under 1 hour'), count: metrics.within1h, pct: within1hPct, color: 'var(--color-accent)' },
-    { id: '1to4h', label: t('insights.turnaround.bucket1to4h', '1 to 4 hours'), count: metrics.within4h - metrics.within1h, pct: within4hPct, color: '#b87b28' },
-    { id: '4to24h', label: t('insights.turnaround.bucket4to24h', '4 to 24 hours'), count: metrics.within24h - metrics.within4h, pct: within24hPct, color: '#d9a94a' },
-    { id: 'over24h', label: t('insights.turnaround.bucketOver24h', 'Over 24 hours'), count: metrics.over24h, pct: over24hPct, color: '#8c5b00' },
+    { id: 'under1h', label: t('insights.turnaround.bucketUnder1h', 'Under 1 hour'), count: metrics.within1h, pct: within1hPct, tone: styles.chart1 },
+    { id: '1to4h', label: t('insights.turnaround.bucket1to4h', '1 to 4 hours'), count: metrics.within4h - metrics.within1h, pct: within4hPct, tone: styles.chart2 },
+    { id: '4to24h', label: t('insights.turnaround.bucket4to24h', '4 to 24 hours'), count: metrics.within24h - metrics.within4h, pct: within24hPct, tone: styles.chart3 },
+    { id: 'over24h', label: t('insights.turnaround.bucketOver24h', 'Over 24 hours'), count: metrics.over24h, pct: over24hPct, tone: styles.chart4 },
   ];
 
   return (
@@ -96,8 +96,8 @@ export function FacilityTurnaroundCard({ metrics }: FacilityTurnaroundCardProps)
             {buckets.map((bucket) => (
               <div
                 key={bucket.id}
-                className={styles.distributionSegment}
-                style={{ width: `${bucket.pct}%`, background: bucket.color }}
+                className={`${styles.distributionSegment} ${bucket.tone}`}
+                style={{ width: `${bucket.pct}%` }}
                 title={t('insights.common.labelCount', '{label}: {count}', { label: bucket.label, count: bucket.count })}
               />
             ))}
@@ -105,7 +105,7 @@ export function FacilityTurnaroundCard({ metrics }: FacilityTurnaroundCardProps)
           <div className={styles.chartLegend}>
             {buckets.map((bucket) => (
               <div key={bucket.id} className={styles.legendItem}>
-                <span className={styles.legendColor} style={{ background: bucket.color }} />
+                <span className={`${styles.legendColor} ${bucket.tone}`} />
                 <span>
                   {t('insights.common.labelWithCount', '{label} ({count})', { label: bucket.label, count: bucket.count })}
                 </span>
@@ -137,7 +137,7 @@ export function FacilityTurnaroundCard({ metrics }: FacilityTurnaroundCardProps)
                 <td className="num">{bucket.pct.toFixed(1)}%</td>
               </tr>
             ))}
-            <tr style={{ fontWeight: 600 }}>
+            <tr className={styles.totalRow}>
               <th scope="row">{t('insights.turnaround.totalFulfilled', 'Total fulfilled')}</th>
               <td className="num">{metrics.fulfilledCount}</td>
               <td className="num">100.0%</td>

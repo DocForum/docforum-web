@@ -64,6 +64,14 @@ const PAIRS = [
   ['info', 'info-surface'],
 ] as const;
 
+const CHART_TOKENS = [
+  'chart-1',
+  'chart-2',
+  'chart-3',
+  'chart-4',
+  'chart-5',
+  'chart-6',
+] as const;
 const BORDER_TOKENS = ['success-border', 'warning-border', 'danger-border', 'info-border'] as const;
 
 describe.each([
@@ -79,6 +87,16 @@ describe.each([
     expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it.each(CHART_TOKENS)(
+    '--color-%s on --color-surface meets WCAG 1.4.11 non-text contrast (3:1)',
+    (chartToken) => {
+      const fg = tokens[`--color-${chartToken}`];
+      const bg = tokens['--color-surface'];
+      expect(fg, `--color-${chartToken} must be a hex token`).toBeTruthy();
+      expect(bg, '--color-surface must be a hex token').toBeTruthy();
+      expect(contrast(fg, bg)).toBeGreaterThanOrEqual(3);
+    },
+  );
   it.each(BORDER_TOKENS)('--color-%s is defined', (token) => {
     expect(tokens[`--color-${token}`], `--color-${token} must be a hex token`).toMatch(/^#[0-9a-fA-F]{6}$/);
   });
