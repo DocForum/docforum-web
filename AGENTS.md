@@ -10,6 +10,8 @@ apply here identically.
 ## Rules specific to this repo
 - Follow `ARCHITECTURE_ESSENTIALS.md` in this repo, especially hard rule 1
   (never call `docforum-escrow`/Stellar directly from this repo).
+- Adding a screen? Follow [`docs/adding-a-screen.md`](docs/adding-a-screen.md)
+  for every place a route touches, from `paths.ts` to the browser tests.
 - Every PR that adds/changes a screen tied to a PRD core flow should note
   which flow (PRD §4, in `docforum-core`) it implements, in the PR
   description.

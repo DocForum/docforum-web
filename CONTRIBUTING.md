@@ -125,7 +125,8 @@ scoped (and why).
 - Keep doc edits to your own lines: new lines go in `docs.d/`, and don't
   rewrite other people's paragraphs. See `AGENTS.md` → "Shared docs".
 - Run `npm run typecheck && npm run test && npm run build` locally —
-  this is exactly what CI checks.
+  this is exactly what CI checks. To add a new screen, follow
+  [docs/adding-a-screen.md](docs/adding-a-screen.md) from route to tests.
 - Run `npm run check:css-tokens` if you add or change styles. It fails when a
   stylesheet or inline style uses a `var(--name)` that no stylesheet defines.
   Colour and spacing tokens live in `src/styles/global.css` (define a colour
