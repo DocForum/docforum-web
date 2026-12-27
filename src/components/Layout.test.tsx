@@ -123,7 +123,12 @@ describe('Layout — role-aware navigation', () => {
     expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/doctor');
     expect(screen.getByRole('link', { name: 'Messages' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Insights' })).toBeInTheDocument();
-    expect(desktopNavHrefs()).toEqual(['/doctor', '/doctor/messages', '/doctor/insights']);
+    expect(desktopNavHrefs()).toEqual([
+      '/doctor',
+      '/doctor/messages',
+      '/doctor/consultations',
+      '/doctor/insights',
+    ]);
   });
 
   it('shows every routed facility screen in the nav, with settings grouped', () => {

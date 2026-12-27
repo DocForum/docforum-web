@@ -9,6 +9,7 @@ import { SlotPicker } from '../../appointments/components/SlotPicker';
 import { selectableSlots } from '../../appointments/slots';
 import { formatSlotDateTime } from '../../appointments/slots';
 import styles from './FollowUpRequests.module.css';
+import { paths } from '../../../routes/paths';
 
 const TABS: { key: FollowUpStatus; label: string }[] = [
   { key: 'open', label: 'Open' },
@@ -131,6 +132,7 @@ export function FollowUpRequests() {
     <section className={styles.section} aria-labelledby="follow-up-heading">
       <h3 id="follow-up-heading">Follow-up requested by your doctor</h3>
 
+      {/* eslint-disable-next-line jsx-a11y/interactive-supports-focus -- composite tablist widget: roving focus lives on the tab buttons inside (https://github.com/DocForum/docforum-web/issues/458) */}
       <div className={styles.tabs} role="tablist" aria-label="Follow-up requests" onKeyDown={onTabKeyDown}>
         {TABS.map((item, index) => (
           <button
@@ -233,7 +235,7 @@ export function FollowUpRequests() {
               {request.bookedAppointmentId && (
                 <Link
                   className={styles.action}
-                  to={`/patient/appointments/${request.bookedAppointmentId}`}
+                  to={paths.patient.appointment(request.bookedAppointmentId)}
                 >
                   View appointment
                 </Link>
@@ -255,7 +257,7 @@ export function FollowUpRequests() {
               arrange another appointment.
             </p>
             {request.notesSnapshot && <p className={styles.note}>{request.notesSnapshot}</p>}
-            <Link to="/patient/search">Find another appointment</Link>
+            <Link to={paths.patient.search}>Find another appointment</Link>
           </article>
         ))}
       </div>

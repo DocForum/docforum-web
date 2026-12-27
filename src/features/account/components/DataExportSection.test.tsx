@@ -108,7 +108,7 @@ describe('DataExportSection', () => {
     await user.click(screen.getByRole('button', { name: /^request export$/i }));
 
     expect(await screen.findByText(/ready for download/i)).toBeInTheDocument();
-    expect(screen.getByText(/1.0 MB/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/1.0 MB/i)[0]).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /download export file/i }));
 

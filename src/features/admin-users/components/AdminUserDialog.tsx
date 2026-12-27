@@ -4,7 +4,7 @@ import { Dialog } from '../../../components/Dialog';
 import { ApiError } from '../../../services/api-client';
 import type { AdminUser } from '../../../types/models';
 import { useDeactivateAdminUser, useReactivateAdminUser } from '../hooks/useAdminUsers';
-import { adminRoleLabel, adminUserStatusLabel, isLastAdminError, validateDeactivationReason } from '../query';
+import { accountState, accountStateLabel, adminRoleLabel, isLastAdminError, validateDeactivationReason } from '../query';
 import styles from './AdminUsers.module.css';
 import { formatInstant } from '../../../i18n/format';
 import { useT } from '../../../i18n/useT';
@@ -21,7 +21,7 @@ function formatDate(iso: string | null | undefined): string {
 }
 
 /**
- * User detail (issue #70): role, status, live session count, and the
+ * User detail (issue #70): role, status, account dates, and the
  * deactivate/reactivate action. Deactivation is destructive, so it needs a
  * written reason (10–500 characters, kept for the audit trail) and states what
  * happens to the user's sessions. The last-active-admin conflict is surfaced
@@ -38,6 +38,7 @@ export function AdminUserDialog({ user, onClose }: AdminUserDialogProps) {
   const deactivate = useDeactivateAdminUser(user.id);
   const reactivate = useReactivateAdminUser(user.id);
 
+  const isActive = accountState(user) === 'active';
   const failure = deactivate.error ?? reactivate.error;
 
   function handleDeactivate() {
@@ -59,43 +60,36 @@ export function AdminUserDialog({ user, onClose }: AdminUserDialogProps) {
     <Dialog open onClose={onClose} labelledBy={headingId}>
       <div className={styles.panel}>
         <h2 id={headingId} className={styles.panelTitle}>
-          {user.fullName}
+          {user.email}
         </h2>
 
         <dl className={styles.detailList}>
-          <dt>{t('adminUserDialog.email', 'Email')}</dt>
-          <dd>{user.email}</dd>
           <dt>{t('adminUserDialog.role', 'Role')}</dt>
           <dd className={styles.capitalise}>{adminRoleLabel(user.role, t)}</dd>
           <dt>{t('adminUserDialog.status', 'Status')}</dt>
           <dd>
-            <span className={user.status === 'active' ? styles.statusActive : styles.statusOff}>
-              {adminUserStatusLabel(user.status, t)}
+            <span className={isActive ? styles.statusActive : styles.statusOff}>
+              {accountStateLabel(accountState(user), t)}
             </span>
           </dd>
-          <dt>{t('adminUserDialog.signedInSessions', 'Signed-in sessions')}</dt>
-          <dd>{user.activeSessionCount}</dd>
+          <dt>{t('adminUserDialog.emailVerified', 'Email verified')}</dt>
+          <dd>{user.emailVerifiedAt ? formatDate(user.emailVerifiedAt) : t('adminUserDialog.notVerified', 'Not verified')}</dd>
           <dt>{t('adminUserDialog.created', 'Created')}</dt>
           <dd>{formatDate(user.createdAt)}</dd>
-          <dt>{t('adminUserDialog.lastActive', 'Last active')}</dt>
-          <dd>{formatDate(user.lastActiveAt)}</dd>
-          {user.status === 'deactivated' && (
+          {!isActive && (
             <>
               <dt>{t('adminUserDialog.deactivated', 'Deactivated')}</dt>
               <dd>{formatDate(user.deactivatedAt)}</dd>
-              <dt>{t('adminUserDialog.reasonOnRecord', 'Reason on record')}</dt>
-              <dd>{user.deactivationReason ?? '—'}</dd>
             </>
           )}
         </dl>
 
-        {user.status === 'active' ? (
+        {isActive ? (
           <div className={styles.actionBlock}>
             <p className={styles.notice}>
               {t(
                 'adminUserDialog.deactivationNotice',
-                'Deactivating this account ends its {count, plural, one {# active session} other {# active sessions}} immediately. The person will not be able to sign in, but their records are kept.',
-                { count: user.activeSessionCount },
+                'Deactivating this account signs the person out everywhere immediately. They will not be able to sign in, but their records are kept.',
               )}
             </p>
             <label htmlFor={reasonId} className={styles.label}>

@@ -112,13 +112,14 @@ export function getEligibleFacilities(
  * One facility's public price history. Every version is returned, including
  * scheduled (future-dated) ones — callers pick the row in force.
  */
-export function getFacilityPriceHistory(
+export async function getFacilityPriceHistory(
   facilityId: string,
   accessToken?: string | null,
   signal?: AbortSignal,
 ): Promise<FacilityPrice[]> {
-  return apiFetch<FacilityPrice[]>(
+  const { prices } = await apiFetch<{ prices: FacilityPrice[] }>(
     `/facilities/${encodeURIComponent(facilityId)}/prices`,
     { accessToken, signal },
   );
+  return prices;
 }

@@ -269,6 +269,13 @@ export const BREADCRUMB_ROUTES: BreadcrumbRoute[] = [
     roles: ['doctor'],
   },
   {
+    pattern: 'doctor/consultations',
+    label: 'Past consultations',
+    messageId: 'breadcrumb.pastConsultations',
+    parent: 'doctor',
+    roles: ['doctor'],
+  },
+  {
     pattern: 'doctor/consultation/:appointmentId',
     label: 'Consultation note',
     messageId: 'breadcrumb.consultationNote',

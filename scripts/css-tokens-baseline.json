@@ -1,0 +1,223 @@
+{
+  "unknownTokens": {
+    "--accent": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/features/appointments/components/CancelAppointmentDialog.module.css": 1
+      }
+    },
+    "--border": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/features/admin-overview/components/AdminOverview.module.css": 1,
+        "src/features/appointments/components/CancelAppointmentDialog.module.css": 1
+      }
+    },
+    "--color-background": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/features/admin-verification/components/Verifications.module.css": 3,
+        "src/features/payments/components/PayWithWallet.module.css": 1
+      }
+    },
+    "--color-bg-primary": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/features/orders/components/OrderConfirmPanel.module.css": 1
+      }
+    },
+    "--color-bg-secondary": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/features/orders/components/OrderConfirmPanel.module.css": 1
+      }
+    },
+    "--color-bg-tertiary": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/features/orders/components/OrderConfirmPanel.module.css": 1
+      }
+    },
+    "--color-bg-warning": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/features/orders/components/OrderConfirmPanel.module.css": 1
+      }
+    },
+    "--color-border-soft": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/components/CommandPalette.module.css": 1,
+        "src/features/consultation/components/ConsultationNote.module.css": 1,
+        "src/features/doctor-today/components/TodayAppointments.module.css": 1,
+        "src/features/orders/components/OrdersList.module.css": 1
+      }
+    },
+    "--color-danger-text": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/features/admin-verification/components/Verifications.module.css": 4
+      }
+    },
+    "--color-primary": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/features/order-verify/components/OrderVerify.module.css": 2,
+        "src/features/payments/components/FacilityPayoutLedger.module.css": 1
+      }
+    },
+    "--color-success-text": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/features/admin-verification/components/Verifications.module.css": 1,
+        "src/features/payments/components/PayWithWallet.module.css": 1
+      }
+    },
+    "--color-surface-subtle": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/pages/PaymentHistoryPage.module.css": 1
+      }
+    },
+    "--color-text-primary": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/features/orders/components/OrderConfirmPanel.module.css": 5
+      }
+    },
+    "--color-text-secondary": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/features/orders/components/OrderConfirmPanel.module.css": 3
+      }
+    },
+    "--color-text-tertiary": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/features/orders/components/OrderConfirmPanel.module.css": 1
+      }
+    },
+    "--color-warning-text": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/features/admin-verification/components/Verifications.module.css": 1,
+        "src/features/auth/components/LockoutNotice.module.css": 1
+      }
+    },
+    "--danger": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/features/appointments/components/CancelAppointmentDialog.module.css": 1
+      }
+    },
+    "--font-body": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/components/PrintLayout.module.css": 1
+      }
+    },
+    "--leading-relaxed": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/features/search/components/DoctorSearch.module.css": 1
+      }
+    },
+    "--radius-pill": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/features/admin-verification/components/Verifications.module.css": 2,
+        "src/features/payments/components/PayWithWallet.module.css": 1
+      }
+    },
+    "--radius-xs": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/components/DataTable.module.css": 1
+      }
+    },
+    "--space-10": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/features/orders/components/OrderFulfillment.module.css": 1
+      }
+    },
+    "--space-5": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/components/CommandPalette.module.css": 1,
+        "src/components/ShortcutsHelp.module.css": 1,
+        "src/features/account/components/SessionsSection.module.css": 1,
+        "src/features/admin-disputes/components/Disputes.module.css": 1,
+        "src/features/admin-metrics/components/AdminMetricsDashboard.module.css": 2,
+        "src/features/admin-verification/components/Verifications.module.css": 2,
+        "src/features/booking/components/BookingFlow.module.css": 1,
+        "src/features/consultation/components/ConsultationNote.module.css": 1,
+        "src/features/consultation/components/ConsultationOutcomePanel.module.css": 2,
+        "src/features/dependents/components/DependentsList.module.css": 2,
+        "src/features/dependents/components/HandoverNotice.module.css": 2,
+        "src/features/doctor-search/components/DoctorDirectory.module.css": 1,
+        "src/features/doctor-search/components/DoctorProfileView.module.css": 1,
+        "src/features/doctor-search/components/WeekAvailabilityCalendar.module.css": 1,
+        "src/features/doctor-today/components/TodayAppointments.module.css": 1,
+        "src/features/fulfillment/components/Fulfillment.module.css": 2,
+        "src/features/order-verify/components/OrderVerify.module.css": 1,
+        "src/features/orders/components/OrderFulfillment.module.css": 5,
+        "src/features/orders/components/OrdersList.module.css": 2,
+        "src/features/payments/components/FacilityPayoutLedger.module.css": 1,
+        "src/features/payments/components/PayoutBlockedBanner.module.css": 2,
+        "src/features/referrals/components/PatientReferralList.module.css": 2,
+        "src/features/search/components/DoctorSearch.module.css": 3,
+        "src/features/waitlist/components/Waitlist.module.css": 2,
+        "src/pages/AppointmentsPage.tsx": 1,
+        "src/pages/BookingPage.tsx": 1,
+        "src/pages/DoctorConsultationPage.module.css": 1,
+        "src/pages/DoctorDashboardPage.module.css": 1,
+        "src/pages/DoctorMessagesPage.tsx": 1,
+        "src/pages/DoctorProfilePage.tsx": 1,
+        "src/pages/DoctorReferralsPage.module.css": 1,
+        "src/pages/DoctorVerificationPage.module.css": 2,
+        "src/pages/WaitlistPage.tsx": 1
+      }
+    },
+    "--surface": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/features/admin-overview/components/AdminOverview.module.css": 1,
+        "src/features/appointments/components/CancelAppointmentDialog.module.css": 1
+      }
+    },
+    "--surface-muted": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/features/admin-overview/components/AdminOverview.module.css": 1,
+        "src/features/appointments/components/CancelAppointmentDialog.module.css": 1
+      }
+    },
+    "--text-md": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/features/admin-verification/components/Verifications.module.css": 1,
+        "src/features/consultation/components/ConsultationOutcomePanel.module.css": 1
+      }
+    },
+    "--text-muted": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/features/admin-overview/components/AdminOverview.module.css": 3,
+        "src/features/appointments/components/CancelAppointmentDialog.module.css": 1
+      }
+    },
+    "--warning": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/features/appointments/components/CancelAppointmentDialog.module.css": 1
+      }
+    },
+    "--warning-surface": {
+      "reason": "Legacy unknown token; pending token-name cleanup (issue #511).",
+      "files": {
+        "src/features/appointments/components/CancelAppointmentDialog.module.css": 1
+      }
+    }
+  }
+}

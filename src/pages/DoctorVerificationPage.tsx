@@ -30,9 +30,12 @@ function deriveRejectionReason(
   claims: readonly DoctorSpecialtyClaim[],
 ): string | null {
   const rejected = [
-    ...credentials.filter((item) => item.status === 'rejected'),
-    ...claims.filter((item) => item.status === 'rejected'),
-  ].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+    ...credentials.map((item) => ({ ...item, at: item.updatedAt })),
+    ...claims.map((item) => ({ ...item, at: item.reviewedAt ?? '' })),
+  ]
+    .filter((item) => item.status === 'rejected')
+    // ISO timestamps sort as text; an undated one comes last.
+    .sort((a, b) => b.at.localeCompare(a.at));
   return rejected[0]?.rejectionReason ?? null;
 }
 
@@ -110,14 +113,15 @@ export function DoctorVerificationPage() {
         <h2 id="verification-specialties-title">Specialty claims</h2>
         <SpecialtyClaimPicker
           catalog={catalogQuery.data ?? []}
-          claims={claims}
-          isLoading={catalogQuery.isPending}
-          error={
-            catalogQuery.isError
-              ? errorText(catalogQuery.error) ?? 'The specialty catalog could not be loaded.'
-              : null
-          }
-          onRetry={() => void catalogQuery.refetch()}
+          claims={claimsQuery.data ?? null}
+          isLoading={catalogQuery.isPending || claimsQuery.isPending}
+          // Without the current list a save could drop specialties, so a failed
+          // read of either blocks the picker.
+          error={errorText(catalogQuery.error ?? claimsQuery.error)}
+          onRetry={() => {
+            if (catalogQuery.isError) void catalogQuery.refetch();
+            if (claimsQuery.isError) void claimsQuery.refetch();
+          }}
         />
       </section>
     </div>

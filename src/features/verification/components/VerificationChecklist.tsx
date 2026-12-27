@@ -76,8 +76,12 @@ export function deriveChecklistItems(
     };
   });
 
-  const claimItems: ChecklistItem[] = claims.map((claim) => ({
-    key: `claim:${claim.id}`,
+  // A claim whose review status core doesn't report has no checklist state.
+  const reviewed = claims.filter(
+    (claim): claim is DoctorSpecialtyClaim & { status: ClaimItemStatus } => claim.status !== null,
+  );
+  const claimItems: ChecklistItem[] = reviewed.map((claim) => ({
+    key: `claim:${claim.specialtyId}`,
     label: t('verification.checklist.claimLabel', 'Specialty claim: {name}', {
       name: claim.specialty.name,
     }),

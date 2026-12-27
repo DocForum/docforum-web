@@ -1,0 +1,21 @@
+{
+  "$schema": "https://unpkg.com/knip@latest/schema.json",
+
+  // Intentional unused modules — features waiting to be wired up. Raised in
+  // the PR for maintainers to decide; not deleted here.
+  //   - Admin closures rework (#217): AdminClosuresPage + its components/hooks
+  //   - Unmounted patient/doctor pages: AdminMetricsPage, DoctorAvailabilityPage, MedicationSchedulePage
+  //   - MedicationSchedulePage's component: PrescriptionSourceList
+  //   - Fulfillment hook waiting to be wired: useFulfillment
+  "ignore": [
+    "src/features/admin-closures/components/AffectedAppointments.tsx",
+    "src/features/admin-closures/components/ClosureList.tsx",
+    "src/features/admin-closures/hooks/useClosures.ts",
+    "src/features/fulfillment/hooks/useFulfillment.ts",
+    "src/features/medications/components/PrescriptionSourceList.tsx",
+    "src/pages/AdminClosuresPage.tsx",
+    "src/pages/AdminMetricsPage.tsx",
+    "src/pages/DoctorAvailabilityPage.tsx",
+    "src/pages/MedicationSchedulePage.tsx"
+  ]
+}

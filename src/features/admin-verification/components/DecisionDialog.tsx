@@ -126,6 +126,7 @@ export function DecisionDialog({ detail, status, onClose, onDecided }: DecisionD
   }
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- backdrop mouse-down dismiss; keyboard users dismiss via Escape (https://github.com/DocForum/docforum-web/issues/458)
     <div
       className={styles.overlay}
       ref={overlayRef}

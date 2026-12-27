@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FormProvider } from 'react-hook-form';
+import { useIntl } from 'react-intl';
 import { Button } from '../../../components/Button';
 import { FormError } from '../../../components/FormError';
 import { Spinner } from '../../../components/Spinner';
@@ -9,7 +10,7 @@ import { PasswordField } from '../../../components/PasswordField';
 import { useZodForm } from '../../../hooks/useZodForm';
 import { mapServerErrors } from '../../../utils/form';
 import { useSlowRequestHint } from '../../../hooks/useSlowRequestHint';
-import { useT } from '../../../i18n/useT';
+import { useT, type Translate } from '../../../i18n/useT';
 import { useErrorMessage } from '../../../hooks/useErrorText';
 import { useSignup } from '../hooks/useSignup';
 import { z } from 'zod';
@@ -18,13 +19,25 @@ import { useRetryAfterCountdown } from '../../../hooks/useRetryAfterCountdown';
 import { LockoutNotice } from './LockoutNotice';
 import type { SelfServeRole } from '../../../types/models';
 
-const signupSchema = z.object({
-  fullName: z.string().trim().min(1, 'Full name is required.'),
-  email: z.string().trim().min(1, 'Email is required.').email('Enter a valid email address.'),
-  password: z.string().min(1, 'Password is required.').min(8, 'Password must be at least 8 characters.'),
-});
+function createSignupSchema(t: Translate) {
+  return z.object({
+    fullName: z
+      .string()
+      .trim()
+      .min(1, t('auth.validation.fullNameRequired', 'Full name is required.')),
+    email: z
+      .string()
+      .trim()
+      .min(1, t('auth.validation.emailRequired', 'Email is required.'))
+      .email(t('auth.validation.emailInvalid', 'Enter a valid email address.')),
+    password: z
+      .string()
+      .min(1, t('auth.validation.passwordRequired', 'Password is required.'))
+      .min(8, t('auth.validation.passwordMinLength', 'Password must be at least 8 characters.')),
+  });
+}
 
-type SignupFormData = z.infer<typeof signupSchema>;
+type SignupFormData = z.infer<ReturnType<typeof createSignupSchema>>;
 
 export interface SignupFormProps {
   onSuccess?: () => void;
@@ -32,15 +45,37 @@ export interface SignupFormProps {
 
 export function SignupForm({ onSuccess }: SignupFormProps) {
   const [role, setRole] = useState<SelfServeRole>('patient');
+  const intl = useIntl();
+  const t = useT();
+  const signupSchema = useMemo(
+    () =>
+      createSignupSchema((id, defaultMessage, values) =>
+        intl.formatMessage({ id, defaultMessage }, values),
+      ),
+    [intl],
+  );
   const form = useZodForm(signupSchema, { fullName: '', email: '', password: '' });
   const signupMutation = useSignup();
   const lockout = useRetryAfterCountdown();
   const isSlow = useSlowRequestHint(signupMutation.isPending);
-  const t = useT();
   const errorMessage = useErrorMessage();
   const [serverError, setServerError] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const prevLocaleRef = useRef(intl.locale);
   const { errors } = form.formState;
+
+  // Re-validate client-side errors when the locale switches so messages
+  // already visible on screen update immediately without clearing server errors.
+  useEffect(() => {
+    if (prevLocaleRef.current === intl.locale) return;
+    prevLocaleRef.current = intl.locale;
+    const clientErrorFields = (Object.entries(form.formState.errors) as Array<[keyof SignupFormData, { type?: string } | undefined]>)
+      .filter(([, err]) => err && err.type !== 'manual')
+      .map(([field]) => field);
+    if (clientErrorFields.length > 0) {
+      void form.trigger(clientErrorFields);
+    }
+  }, [intl.locale, form]);
 
   // Move focus to the first problem after a failed submit so keyboard and
   // screen-reader users do not have to hunt through the form.

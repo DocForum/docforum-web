@@ -1,8 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import * as verificationService from '../../../services/doctor-verification-service';
 import { getMyDoctorProfile } from '../../../services/doctor-service';
 import { useAuthStore } from '../../../store/auth-store';
+import type { DoctorSpecialtyClaim } from '../../../types/models';
 
 // Keys are exported so the mutation hooks invalidate exactly these reads and
 // nothing else in the cache.
@@ -50,12 +51,18 @@ export function useSpecialtyCatalog() {
   });
 }
 
+/** The doctor's specialties; `null` data means core can't list them. */
 export function useSpecialtyClaims() {
   const accessToken = useAuthStore((state) => state.accessToken);
+  const queryClient = useQueryClient();
 
   return useQuery({
     queryKey: specialtyClaimsKey,
-    queryFn: () => verificationService.listMySpecialtyClaims(accessToken!),
+    queryFn: async ({ signal }) =>
+      (await verificationService.getMySpecialties(accessToken!, signal)) ??
+      // Unreadable, but a save earlier in this session told us the full set.
+      queryClient.getQueryData<DoctorSpecialtyClaim[] | null>(specialtyClaimsKey) ??
+      null,
     enabled: Boolean(accessToken),
   });
 }

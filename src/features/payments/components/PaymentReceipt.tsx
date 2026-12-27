@@ -5,6 +5,7 @@ import type { PaymentHistoryEntry } from '../../../types/models';
 import { useT } from '../../../i18n/useT';
 import styles from './PaymentReceipt.module.css';
 import { formatInstant } from '../../../i18n/format';
+import { PaymentReceiptDocument } from './PaymentReceiptDocument';
 
 interface Props {
   entry: PaymentHistoryEntry;
@@ -98,6 +99,7 @@ export function PaymentReceipt({ entry, now, formatDate = defaultFormatDate }: P
       )}
 
       <p className={styles.note}>{statusCopy(entry.status, t)}</p>
+      <PaymentReceiptDocument entry={entry} now={now} />
     </div>
   );
 }

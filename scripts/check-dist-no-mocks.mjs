@@ -19,6 +19,8 @@ const FORBIDDEN_MARKERS = [
   'previewRole', // mock-only role preview parameter (mocks/roles.ts)
   'TanstackQueryDevtools', // @tanstack/react-query-devtools (issue #476)
   'tsqd-style-devtools-btn', // @tanstack/query-devtools stylesheet (issue #476)
+  'Pseudo-locale', // DevPanel dev-only pseudo-locale toggle (issue #515)
+  'ÅƁÇÐÉƑĜĤ', // i18n/pseudo.ts accent alphabet (issue #515)
 ];
 
 // Markers whose fixture already ships today. They are reported as warnings

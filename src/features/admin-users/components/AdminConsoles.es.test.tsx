@@ -49,12 +49,14 @@ const OVERVIEW: OperationsOverview = {
 const USER: AdminUser = {
   id: 'usr-admin-1',
   email: 'ada.admin@example.test',
-  fullName: 'Ada Admin (fake)',
   role: 'admin',
-  status: 'active',
-  activeSessionCount: 2,
+  emailVerifiedAt: '2026-01-08T09:05:00.000Z',
   createdAt: '2026-01-08T09:00:00.000Z',
-  lastActiveAt: '2026-11-18T16:20:00.000Z',
+  deactivatedAt: null,
+  deleted: false,
+  deletedAt: null,
+  locale: 'en',
+  updatedAt: '2026-01-08T09:00:00.000Z',
 };
 
 const METRICS: AdminSuccessMetrics = {
@@ -87,11 +89,9 @@ beforeEach(() => {
   vi.mocked(overviewService.getOperationsOverview).mockResolvedValue(OVERVIEW);
   vi.mocked(adminUsersService.listAdminUsers).mockResolvedValue({
     items: [USER],
-    total: 1,
-    page: 1,
-    pageSize: 10,
+    nextCursor: null,
   });
-  vi.mocked(adminUsersService.listAdminInvites).mockResolvedValue([]);
+  vi.mocked(adminUsersService.listAdminInvites).mockResolvedValue({ items: [], nextCursor: null });
   vi.mocked(adminMetricsService.getAdminSuccessMetrics).mockResolvedValue(METRICS);
   vi.mocked(catalogService.listSpecialties).mockResolvedValue(SPECIALTIES);
   vi.mocked(catalogService.listSymptoms).mockResolvedValue(SYMPTOMS);
@@ -104,7 +104,7 @@ describe('Admin consoles in Spanish (#445)', () => {
     renderWithProviders(<AdminDashboardPage />, { locale: 'es', route: '/admin', role: 'admin' });
 
     expect(await screen.findByRole('heading', { name: 'Resumen de operaciones' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Verificaciones de médicos' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Verificaciones de médicos' })).toBeInTheDocument();
     expect(screen.getByText('Más antiguo en espera: 2 días')).toBeInTheDocument();
     expect(
       screen.getByText(
@@ -130,14 +130,13 @@ describe('Admin consoles in Spanish (#445)', () => {
     renderWithProviders(<AdminUsersConsole />, { locale: 'es', route: '/admin/users', role: 'admin' });
 
     expect(await screen.findByRole('heading', { name: 'Usuarios' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Buscar por correo o nombre')).toBeInTheDocument();
+    expect(screen.getByLabelText('El correo empieza por')).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Todos los roles' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Nombre' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Correo' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Sesiones' })).toBeInTheDocument();
+    expect(await screen.findByRole('columnheader', { name: 'Correo' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Creado' })).toBeInTheDocument();
     expect(screen.getByText('Administrador')).toBeInTheDocument();
     expect(screen.getByText('Activo')).toBeInTheDocument();
-    expect(screen.getByText('Página 1 de 1 · 1 cuenta')).toBeInTheDocument();
+    expect(await screen.findByText('No hay invitaciones de administrador pendientes.')).toBeInTheDocument();
 
     expect(screen.getByRole('heading', { name: 'Invitar a un administrador' })).toBeInTheDocument();
     await user.type(screen.getByLabelText('Dirección de correo'), 'not-an-email');
@@ -146,11 +145,11 @@ describe('Admin consoles in Spanish (#445)', () => {
       screen.getByText('Introduce una dirección de correo válida, por ejemplo name@example.org.'),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Gestionar' }));
-    expect(screen.getByText('Sesiones iniciadas')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Gestionar ada.admin@example.test' }));
+    expect(screen.getByText('Correo verificado')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Desactivar esta cuenta finaliza de inmediato 2 sesiones activas. La persona no podrá iniciar sesión, pero sus registros se conservan.',
+        'Desactivar esta cuenta cierra de inmediato todas las sesiones de la persona. No podrá iniciar sesión, pero sus registros se conservan.',
       ),
     ).toBeInTheDocument();
     await user.type(screen.getByLabelText('¿Por qué desactivas esta cuenta?'), 'short');
@@ -169,7 +168,7 @@ describe('Admin consoles in Spanish (#445)', () => {
     expect(screen.getByLabelText('Desde')).toBeInTheDocument();
     expect(screen.getByLabelText('Hasta')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Aplicar rango de fechas' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Tasa de ausencias de pacientes' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Tasa de ausencias de pacientes' })).toBeInTheDocument();
     expect(
       screen.getByText(
         'Suprimido: menos de 5 citas elegibles. El recuento subyacente se oculta para proteger la privacidad.',
@@ -188,14 +187,14 @@ describe('Admin consoles in Spanish (#445)', () => {
 
     expect(await screen.findByRole('heading', { name: 'Gestión de catálogos' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Especialidades' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('columnheader', { name: 'Nombre' })).toBeInTheDocument();
+    expect(await screen.findByRole('columnheader', { name: 'Nombre' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Estado' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Acciones' })).toBeInTheDocument();
     expect(await screen.findByText('Cardiology')).toBeInTheDocument();
     expect(screen.getByText('Retirado')).toBeInTheDocument();
     expect(screen.getByText('2 elementos')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Crear especialidad' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Editar' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Editar' })).toHaveLength(SPECIALTIES.length);
 
     await user.type(screen.getByPlaceholderText('Buscar por nombre o slug'), 'cardio');
     expect(await screen.findByText('1 elemento')).toBeInTheDocument();

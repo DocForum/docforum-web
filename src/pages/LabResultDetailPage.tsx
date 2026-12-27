@@ -12,6 +12,7 @@ import {
 } from '../features/results/lab/flags';
 import { useLabResult } from '../features/results/lab/hooks/useLabResults';
 import { ApiError } from '../services/api-client';
+import { paths } from '../routes/paths';
 import styles from '../features/results/lab/components/LabResults.module.css';
 import { formatInstant } from '../i18n/format';
 import { useT, type Translator } from '../i18n/useT';
@@ -69,7 +70,7 @@ export function LabResultDetailPage() {
                 {t('labResultDetail.tryAgain', 'Try again')}
               </Button>
             )}
-            <Link to="/patient/results">{t('labResultDetail.allResults', 'All lab results')}</Link>
+            <Link to={paths.patient.results}>{t('labResultDetail.allResults', 'All lab results')}</Link>
           </div>
         </div>
       </div>
@@ -85,7 +86,7 @@ export function LabResultDetailPage() {
           <p>
             {t('labResultDetail.missingBody', "We couldn't find that result on your account.")}
           </p>
-          <Link to="/patient/results">{t('labResultDetail.allResults', 'All lab results')}</Link>
+          <Link to={paths.patient.results}>{t('labResultDetail.allResults', 'All lab results')}</Link>
         </div>
       </div>
     );
@@ -97,7 +98,7 @@ export function LabResultDetailPage() {
   return (
     <div className={`container ${styles.page}`}>
       <div className={styles.header}>
-        <Link to="/patient/results">{t('labResultDetail.back', '← All lab results')}</Link>
+        <Link to={paths.patient.results}>{t('labResultDetail.back', '← All lab results')}</Link>
         <div className={styles.itemHead}>
           <h1 className={styles.title}>{result.testName}</h1>
           <ResultFlagBadge flag={result.flag} />

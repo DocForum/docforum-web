@@ -39,6 +39,9 @@ export interface DatePickerProps {
   /** Error from the form (e.g. server validation); shown under the field. */
   error?: string;
   required?: boolean;
+  /** Show a visible `*` marker next to the label when `required` is set. */
+  requiredMarker?: boolean;
+  autoComplete?: string;
   disabled?: boolean;
   id?: string;
   name?: string;
@@ -74,6 +77,8 @@ export function DatePicker({
   hint,
   error,
   required,
+  requiredMarker,
+  autoComplete = 'off',
   disabled,
   id,
   name,
@@ -280,9 +285,16 @@ export function DatePicker({
 
   return (
     <div className={styles.field}>
-      <label id={`${inputId}-label`} htmlFor={inputId} className={hideLabel ? styles.srOnly : styles.label}>
-        {label}
-      </label>
+      <div className={hideLabel ? styles.srOnly : styles.labelRow}>
+        <label id={`${inputId}-label`} htmlFor={inputId} className={styles.label}>
+          {label}
+        </label>
+        {required && requiredMarker && !hideLabel && (
+          <span className={styles.requiredMark} aria-hidden="true">
+            *
+          </span>
+        )}
+      </div>
       <div className={styles.control}>
         <input
           id={inputId}
@@ -290,10 +302,11 @@ export function DatePicker({
           className={styles.input}
           type="text"
           inputMode="numeric"
-          autoComplete="off"
+          autoComplete={autoComplete}
           placeholder={pattern}
           value={text}
           required={required}
+          aria-required={required || undefined}
           disabled={disabled}
           aria-invalid={Boolean(shownError)}
           aria-describedby={describedBy}
@@ -339,6 +352,7 @@ export function DatePicker({
       )}
 
       {open && (
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- dialog container handles Escape and focus-trap Tab cycling (https://github.com/DocForum/docforum-web/issues/458)
         <div
           ref={dialogRef}
           id={dialogId}

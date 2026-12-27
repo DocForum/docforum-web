@@ -224,9 +224,9 @@ describe('FacilityQueuePanel', () => {
     render(<FacilityQueuePanel facilityId="fac-1" />);
 
     const file = new File(['%PDF-1.4 demo lab result'], 'demo-result.pdf', { type: 'application/pdf' });
-    const uploadInput = (await screen.findAllByLabelText(/attach lab result file/i))[0];
+    const zone = (await screen.findAllByTestId('upload-dropzone'))[0];
+    const uploadInput = zone.querySelector('input[type="file"]') as HTMLInputElement;
     await user.upload(uploadInput, file);
-    await user.click(screen.getByRole('button', { name: /upload lab result/i }));
 
     await waitFor(() => {
       expect(fulfillmentService.uploadFulfillmentLabResult).toHaveBeenCalledWith(
@@ -235,6 +235,7 @@ describe('FacilityQueuePanel', () => {
         file,
         'test-token',
         expect.any(Function),
+        expect.any(AbortSignal),
       );
     });
   });
@@ -242,14 +243,11 @@ describe('FacilityQueuePanel', () => {
   it('rejects unsupported files before uploading', async () => {
     render(<FacilityQueuePanel facilityId="fac-1" />);
 
-    const uploadInput = (await screen.findAllByLabelText(/attach lab result file/i))[0];
-    fireEvent.change(uploadInput, {
-      target: {
-        files: [new File(['demo'], 'demo-result.txt', { type: 'text/plain' })],
-      },
-    });
+    const zone = (await screen.findAllByTestId('upload-dropzone'))[0];
+    const uploadInput = zone.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(uploadInput, { target: { files: [new File(['demo'], 'demo-result.txt', { type: 'text/plain' })] } });
 
-    expect(await screen.findByText(/upload a pdf, jpeg, or png/i)).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/not accepted here|not supported/i);
     expect(fulfillmentService.uploadFulfillmentLabResult).not.toHaveBeenCalled();
   });
 
@@ -260,5 +258,41 @@ describe('FacilityQueuePanel', () => {
     expect(screen.getAllByRole('button', { name: /start processing/i })).toHaveLength(2);
     expect(screen.getAllByRole('button', { name: /^dispense$/i })).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: /^collect sample$/i })).toHaveLength(1);
+  });
+
+  it('marks flagged items and requires checkbox confirmation before dispensing', async () => {
+    const flagged: FulfillmentQueueItem = {
+      ...ITEMS[0],
+      id: 'fuq-flagged',
+      fulfillmentRecordId: 'ful-rec-flagged',
+      fulfillmentItemId: 'fit-flagged',
+      itemName: 'Demo Unlisted Compound (fake)',
+      flaggedForPharmacistReview: true,
+    };
+    vi.mocked(fulfillmentService.listFulfillmentQueue).mockResolvedValue([flagged]);
+    const user = userEvent.setup();
+    render(<FacilityQueuePanel facilityId="fac-1" />);
+
+    expect(await screen.findByText('Check: unlisted medicine')).toBeInTheDocument();
+    expect(screen.getByText(/entered as free text rather than selected from the catalogue/i)).toBeInTheDocument();
+
+    const dispenseButton = screen.getByRole('button', { name: /^dispense$/i });
+    expect(dispenseButton).toBeDisabled();
+
+    const confirmCheckbox = screen.getByRole('checkbox', {
+      name: /checked this unlisted medicine/i,
+    });
+    await user.click(confirmCheckbox);
+    expect(dispenseButton).toBeEnabled();
+
+    await user.click(dispenseButton);
+    await waitFor(() => {
+      expect(fulfillmentService.dispenseFulfillmentItem).toHaveBeenCalledWith(
+        'ful-rec-flagged',
+        'fit-flagged',
+        { quantity: 10 },
+        'test-token',
+      );
+    });
   });
 });

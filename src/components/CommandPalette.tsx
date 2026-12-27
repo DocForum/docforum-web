@@ -136,6 +136,7 @@ export function CommandPalette({ actions, open, onClose }: CommandPaletteProps) 
           filtered.map((action, index) => {
             const isFocused = index === focusedIndex;
             return (
+              // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- keyboard selection is handled via aria-activedescendant on the palette input (https://github.com/DocForum/docforum-web/issues/458)
               <li
                 key={action.id}
                 role="option"

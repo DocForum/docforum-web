@@ -7,9 +7,19 @@ interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: string;
   /** Persistent guidance, announced alongside an error. */
   hint?: string;
+  /** Show a visible `*` marker next to the label when `required` is set. */
+  requiredMarker?: boolean;
 }
 
-export function TextField({ label, error, hint, id, ...rest }: TextFieldProps) {
+export function TextField({
+  label,
+  error,
+  hint,
+  id,
+  required,
+  requiredMarker,
+  ...rest
+}: TextFieldProps) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const hintId = hint ? `${inputId}-hint` : undefined;
@@ -18,12 +28,21 @@ export function TextField({ label, error, hint, id, ...rest }: TextFieldProps) {
 
   return (
     <div className={styles.field}>
-      <label htmlFor={inputId} className={styles.label}>
-        {label}
-      </label>
+      <div className={styles.labelRow}>
+        <label htmlFor={inputId} className={styles.label}>
+          {label}
+        </label>
+        {required && requiredMarker && (
+          <span className={styles.requiredMark} aria-hidden="true">
+            *
+          </span>
+        )}
+      </div>
       <input
         id={inputId}
         className={styles.input}
+        required={required}
+        aria-required={required || undefined}
         aria-invalid={Boolean(error)}
         aria-describedby={describedBy}
         {...rest}

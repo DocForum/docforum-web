@@ -81,10 +81,12 @@ export function useUploadLabResult(facilityId: string) {
       itemId,
       file,
       onProgress,
+      signal,
     }: {
       itemId: string;
       file: File;
       onProgress?: (percent: number) => void;
+      signal?: AbortSignal;
     }) =>
       fulfillmentService.uploadFulfillmentLabResult(
         facilityId,
@@ -92,6 +94,7 @@ export function useUploadLabResult(facilityId: string) {
         file,
         accessToken!,
         onProgress,
+        signal,
       ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: facilityKeys.queue(facilityId) });

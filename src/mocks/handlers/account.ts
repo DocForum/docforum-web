@@ -3,13 +3,80 @@ import { http, HttpResponse } from 'msw';
 import { db } from '../db';
 import { notFound, respond } from '../helpers';
 import { useMockStore } from '../mock-store';
-import type { DataExport } from '../../types/models';
+import { parseIsoDate } from '../../utils/date-input';
+import type { DataExport, PatientProfile } from '../../types/models';
 
 function isReadyToDownload(exportData: DataExport, now = Date.now()): boolean {
   return exportData.status === 'ready' && (!exportData.expiresAt || Date.parse(exportData.expiresAt) > now);
 }
 
+/** Core's strong version validator (`middleware/optimistic-concurrency.ts`). */
+const VERSION_ETAG = /^"([1-9]\d*)"$/;
+
+function versionedProfile() {
+  return HttpResponse.json(db.patientProfile, {
+    headers: { ETag: `"${db.patientProfile.version}"` },
+  });
+}
+
+function profileProblem(status: number, code: string, message: string) {
+  return HttpResponse.json({ message, code }, { status });
+}
+
+/** Each tab has its own mock database. `mocks/browser.ts` sets this so a save
+ * in one tab reaches the others, which is how a `412` is forced by hand. */
+let onProfileSaved: ((profile: PatientProfile) => void) | null = null;
+export function setProfileSavedListener(listener: typeof onProfileSaved): void {
+  onProfileSaved = listener;
+}
+
 export const accountHandlers = [
+  // docforum-core's real contract (#272): the profile with a strong version
+  // `ETag`, and a write that must echo it in `If-Match`.
+  http.get('*/patients/me', respond('json', () => versionedProfile())),
+
+  http.patch(
+    '*/patients/me',
+    respond('json', async ({ request }) => {
+      const ifMatch = request.headers.get('If-Match');
+      if (!ifMatch) return profileProblem(428, 'IF_MATCH_REQUIRED', 'If-Match is required.');
+      const match = VERSION_ETAG.exec(ifMatch.trim());
+      if (!match) return profileProblem(400, 'INVALID_IF_MATCH', 'If-Match must be a strong version ETag.');
+
+      const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+      const { fullName, dateOfBirth, ...unknown } = body;
+      const nameOk =
+        fullName === undefined ||
+        (typeof fullName === 'string' && fullName.trim().length > 0 && fullName.trim().length <= 200);
+      const dobOk =
+        dateOfBirth === undefined ||
+        (typeof dateOfBirth === 'string' && parseIsoDate(dateOfBirth) !== null);
+      if (
+        Object.keys(unknown).length > 0 ||
+        (fullName === undefined && dateOfBirth === undefined) ||
+        !nameOk ||
+        !dobOk
+      ) {
+        return profileProblem(400, 'VALIDATION_FAILED', 'Invalid profile update.');
+      }
+      if (dateOfBirth !== undefined && Date.parse(String(dateOfBirth)) > Date.now()) {
+        return profileProblem(400, 'INVALID_DATE_OF_BIRTH', 'dateOfBirth cannot be in the future.');
+      }
+      if (Number(match[1]) !== db.patientProfile.version) {
+        return profileProblem(412, 'VERSION_CONFLICT', 'This record changed since you read it.');
+      }
+
+      db.patientProfile = {
+        ...db.patientProfile,
+        ...(fullName !== undefined ? { fullName: String(fullName).trim() } : {}),
+        ...(dateOfBirth !== undefined ? { dateOfBirth: `${String(dateOfBirth)}T00:00:00.000Z` } : {}),
+        version: (db.patientProfile.version ?? 0) + 1,
+      };
+      onProfileSaved?.(db.patientProfile);
+      return versionedProfile();
+    }),
+  ),
+
   // docforum-core's real contract (#40): `POST /patients/me/export` reads no
   // body and answers `202` with the status object plus a `Location` header.
   // If an export is already pending/processing, core returns that one.

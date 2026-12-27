@@ -61,10 +61,15 @@ export const searchHandlers = [
   // derives a single open 30-minute slot from it.
   http.get(
     '*/availability/doctors/:doctorProfileId/slots',
-    respond('list', ({ params }) => {
+    respond('list', ({ params, request }) => {
       const doctor = db.doctors.find((entry) => entry.id === String(params.doctorProfileId));
       if (!doctor?.nextAvailableAt) return [];
       const start = new Date(doctor.nextAvailableAt);
+      const query = new URL(request.url).searchParams;
+      const from = query.get('from');
+      const to = query.get('to');
+      if (from && start < new Date(from)) return [];
+      if (to && start >= new Date(to)) return [];
       const end = new Date(start.getTime() + 30 * 60_000);
       return [
         {

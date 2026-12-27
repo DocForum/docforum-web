@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
-import { render, screen, waitFor } from '../../../test/render';
+import { render, renderWithProviders, screen, waitFor } from '../../../test/render';
 import { LoginForm } from './LoginForm';
 import { useAuthStore } from '../../../store/auth-store';
 import { ApiError, RateLimitError } from '../../../services/api-client';
@@ -270,5 +270,22 @@ describe('LoginForm', () => {
     expect(await screen.findByText(/two-factor authentication is enabled/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/password/i)).toBeInTheDocument();
     expect(useAuthStore.getState().accessToken).toBeNull();
+  });
+
+  it('shows Spanish validation errors for empty and invalid fields', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<LoginForm />, { route: '/login', locale: 'es' });
+
+    await user.click(screen.getByRole('button', { name: /log in/i }));
+
+    expect(await screen.findByText('El correo electrónico es obligatorio.')).toBeInTheDocument();
+    expect(screen.getByText('La contraseña es obligatoria.')).toBeInTheDocument();
+    expect(authService.login).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText(/email/i), 'invalid-email');
+    await user.type(screen.getByLabelText(/password/i), 'short');
+
+    expect(await screen.findByText('Introduce una dirección de correo electrónico válida.')).toBeInTheDocument();
+    expect(screen.getByText('La contraseña debe tener al menos 8 caracteres.')).toBeInTheDocument();
   });
 });

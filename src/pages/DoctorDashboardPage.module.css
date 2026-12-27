@@ -13,6 +13,25 @@
   font-weight: 700;
 }
 
+.dashboardTitleBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.scheduleZone {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.settingsLink {
+  color: var(--color-accent);
+  font-weight: 600;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
 .dashboardHeaderRight {
   display: flex;
   align-items: center;

@@ -51,13 +51,18 @@ export function ClaimAccountForm({ token }: Props) {
       <p className={styles.description}>
         {t('claim.description', 'Your guardian has invited you to take over your health record. Set up your login below.')}
       </p>
+      <p className={styles.requiredNote}>
+        {t('common.requiredFieldsNote', 'Fields marked * are required.')}
+      </p>
       <TextField
         label={t('claim.email', 'Email')}
         type="email"
+        autoComplete="email"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         error={fieldErrors.email}
         required
+        requiredMarker
       />
       <PasswordInput
         label={t('claim.password', 'Password')}
@@ -66,6 +71,7 @@ export function ClaimAccountForm({ token }: Props) {
         onChange={(e) => setPassword(e.target.value)}
         error={fieldErrors.password}
         required
+        requiredMarker
       />
       <PasswordInput
         label={t('claim.confirmPassword', 'Confirm password')}
@@ -74,6 +80,7 @@ export function ClaimAccountForm({ token }: Props) {
         onChange={(e) => setConfirmPassword(e.target.value)}
         error={fieldErrors.confirmPassword}
         required
+        requiredMarker
       />
       <FormError message={errorMessage(claimMutation.error)} />
       <Button type="submit" loading={claimMutation.isPending}>

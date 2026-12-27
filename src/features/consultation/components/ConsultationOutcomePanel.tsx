@@ -30,6 +30,7 @@ import { LabOrderForm, PrescriptionForm } from './OrderForms';
 import styles from './ConsultationOutcomePanel.module.css';
 import { formatInstant } from '../../../i18n/format';
 import { useT, type Translator } from '../../../i18n/useT';
+import { paths } from '../../../routes/paths';
 
 function outcomeLabels(t: Translator): Record<ConsultationOutcome, string> {
   return {
@@ -431,7 +432,7 @@ function IssuedOrders({
               {patientProfileId && (
                 <Link
                   className={styles.issuedLink}
-                  to={`/doctor/patient-chart/${patientProfileId}`}
+                  to={paths.doctor.patientChart(patientProfileId)}
                 >
                   {t('consultation.issued.openChart', 'Open this patient’s chart')}
                 </Link>
@@ -619,7 +620,7 @@ export function ConsultationOutcomePanel({ appointmentId }: ConsultationOutcomeP
               'docforum-core only lets verified doctors issue orders. You can close the consultation, but prescriptions and lab orders will be rejected until verification is complete.',
             )}
           </p>
-          <Link className={styles.alertLink} to="/doctor/verification">
+          <Link className={styles.alertLink} to={paths.doctor.verification}>
             {t('consultation.verification.checkStatus', 'Check verification status')}
           </Link>
         </div>

@@ -226,6 +226,7 @@ export function Combobox({
           className={styles.listbox}
         >
           {options.map((option, index) => (
+            // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- keyboard selection is handled via aria-activedescendant on the combobox input (https://github.com/DocForum/docforum-web/issues/458)
             <li
               key={option.id}
               id={`${baseId}-option-${option.id}`}

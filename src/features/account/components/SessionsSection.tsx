@@ -229,6 +229,7 @@ export function SessionsSection() {
                 variant="secondary"
                 onClick={() => setPending(null)}
                 disabled={isBusy}
+                // eslint-disable-next-line jsx-a11y/no-autofocus -- destructive-action modal focuses safe Cancel button on open (https://github.com/DocForum/docforum-web/issues/458)
                 autoFocus
               >
                 {t('sessions.confirm.cancel', 'Cancel')}

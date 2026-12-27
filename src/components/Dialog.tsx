@@ -34,6 +34,7 @@ export function Dialog({
   if (!open) return null;
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- backdrop mouse-down dismiss; keyboard users dismiss via Escape in useFocusTrap (https://github.com/DocForum/docforum-web/issues/458)
     <div
       className={overlayClassName}
       onMouseDown={(event) => {

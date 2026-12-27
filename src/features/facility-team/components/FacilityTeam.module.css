@@ -42,9 +42,9 @@
 }
 
 .roleNoticeStaff {
-  background: #fdf3d8;
-  border: 1px solid #ebd08c;
-  color: #8c5b00;
+  background: var(--color-warning-surface);
+  border: 1px solid var(--color-warning-border);
+  color: var(--color-warning);
 }
 
 .card {
@@ -118,15 +118,15 @@
 }
 
 .badgeOwner {
-  background: #fdf3d8;
-  color: #8c5b00;
-  border: 1px solid #ebd08c;
+  background: var(--color-warning-surface);
+  color: var(--color-warning);
+  border: 1px solid var(--color-warning-border);
 }
 
 .badgeStaff {
-  background: #eef6f2;
-  color: var(--color-accent);
-  border: 1px solid #b8dfcb;
+  background: var(--color-success-surface);
+  color: var(--color-success);
+  border: 1px solid var(--color-success-border);
 }
 
 .youBadge {
@@ -150,11 +150,21 @@
   gap: var(--space-2);
 }
 
+/* Revoke keeps the secondary button shape but takes the danger token, so it
+   stays above 4.5:1 on the dark theme (issue #449). Nested so it wins over
+   the shared Button's own class. */
+.buttonGroup .dangerButton {
+  font-size: var(--text-xs);
+  padding: 0.2rem 0.6rem;
+  color: var(--color-danger);
+  border-color: color-mix(in srgb, var(--color-danger) 40%, transparent);
+}
+
 /* Modal / Dialog */
 .modalOverlay {
   position: fixed;
   inset: 0;
-  background: rgba(28, 24, 21, 0.45);
+  background: var(--color-overlay);
   backdrop-filter: blur(2px);
   display: flex;
   align-items: center;
@@ -284,21 +294,21 @@
 }
 
 .statusPending {
-  background: #fff8e6;
-  color: #8c5b00;
-  border: 1px solid #ebd08c;
+  background: var(--color-warning-surface);
+  color: var(--color-warning);
+  border: 1px solid var(--color-warning-border);
 }
 
 .statusFulfilled {
-  background: #eef6f2;
-  color: var(--color-accent);
-  border: 1px solid #b8dfcb;
+  background: var(--color-success-surface);
+  color: var(--color-success);
+  border: 1px solid var(--color-success-border);
 }
 
 .statusRejected {
-  background: #fdf2f2;
-  color: #b3261e;
-  border: 1px solid #f2b8b5;
+  background: var(--color-danger-surface);
+  color: var(--color-danger);
+  border: 1px solid var(--color-danger-border);
 }
 
 .emptyState {

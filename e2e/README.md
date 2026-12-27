@@ -2,7 +2,8 @@
 
 `npm run test:e2e` starts one Vite mock server and runs Playwright against the
 existing browser MSW handlers in `src/mocks/`. Fixtures are visibly fake and
-use `example.test` addresses. CI uses
+use `example.test` addresses. For the handler layout, helpers, scenarios and
+how to add an endpoint, see [`src/mocks/README.md`](../src/mocks/README.md). CI uses
 `mcr.microsoft.com/playwright:v1.64.1-noble` to keep Chromium and font
 rendering stable.
 

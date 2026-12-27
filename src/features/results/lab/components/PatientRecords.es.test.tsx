@@ -122,7 +122,7 @@ describe('Patient records screens in Spanish (#447)', () => {
     expect(
       await screen.findByRole('heading', { name: 'Resultados de laboratorio' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('En el rango habitual')).toBeInTheDocument();
+    expect(await screen.findByText('En el rango habitual')).toBeInTheDocument();
     expect(
       screen.getByText('Listo para ver — Ábrelo para ver el informe completo y qué significa.'),
     ).toBeInTheDocument();
@@ -189,7 +189,7 @@ describe('Patient records screens in Spanish (#447)', () => {
     });
 
     expect(await screen.findByRole('heading', { name: 'Sesiones activas' })).toBeInTheDocument();
-    expect(screen.getByText('Este dispositivo')).toBeInTheDocument();
+    expect(await screen.findByText('Este dispositivo')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Cerrar sesión en este dispositivo' }),
     ).toBeInTheDocument();

@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { DataExportSection } from '../features/account/components/DataExportSection';
+import { PersonalDetailsSection } from '../features/account/components/PersonalDetailsSection';
 import { DeleteAccountSection } from '../features/account/components/DeleteAccountSection';
 import { ActingForBanner } from '../features/dependents/components/ActingForBanner';
 import { SessionsSection } from '../features/account/components/SessionsSection';
@@ -31,6 +32,10 @@ export function AccountSettingsPage() {
           )}
         </p>
       </div>
+
+      <ErrorBoundary level="section">
+        <PersonalDetailsSection />
+      </ErrorBoundary>
 
       <TimeZonePreference />
 

@@ -291,22 +291,22 @@ describe('insights-service', () => {
 });
 
 describe('admin-users-service', () => {
-  const allQuery: AdminUserQuery = { search: '', role: 'all', status: 'all', page: 1, pageSize: 20 } as AdminUserQuery;
+  const allQuery: AdminUserQuery = { limit: 20 };
 
-  it('listAdminUsers sends only paging when every filter is "all"', async () => {
-    const recorded = recordRequests({ response: { users: [], total: 0 } });
+  it('listAdminUsers sends only the limit when nothing is filtered', async () => {
+    const recorded = recordRequests({ response: { items: [], nextCursor: null } });
     await listAdminUsers(allQuery, TOKEN);
-    expect(recorded).toEqual([get('/admin/users', 'page=1&pageSize=20')]);
+    expect(recorded).toEqual([get('/admin/users', 'limit=20')]);
   });
 
-  it('listAdminUsers sends the trimmed search, role and status', async () => {
-    const recorded = recordRequests({ response: { users: [], total: 0 } });
+  it('listAdminUsers sends only parameters core accepts, with a lower-case prefix', async () => {
+    const recorded = recordRequests({ response: { items: [], nextCursor: null } });
     await listAdminUsers(
-      { ...allQuery, search: '  ada ', role: 'doctor', status: 'active', page: 2 } as AdminUserQuery,
+      { ...allQuery, emailPrefix: '  Ada ', role: 'doctor', state: 'active', cursor: 'cur-1' },
       TOKEN,
     );
     expect(recorded).toEqual([
-      get('/admin/users', 'search=ada&role=doctor&status=active&page=2&pageSize=20'),
+      get('/admin/users', 'emailPrefix=ada&role=doctor&state=active&limit=20&cursor=cur-1'),
     ]);
   });
 
@@ -335,10 +335,14 @@ describe('admin-users-service', () => {
     expect(recorded).toEqual([send('POST', '/admin/users/usr-1/reactivate')]);
   });
 
-  it('listAdminInvites GETs /admin/invites', async () => {
-    const recorded = recordRequests({ response: [] });
-    await listAdminInvites(TOKEN);
-    expect(recorded).toEqual([get('/admin/invites')]);
+  it('listAdminInvites sends the status, limit and cursor', async () => {
+    const recorded = recordRequests({ response: { items: [], nextCursor: null } });
+    await listAdminInvites({ status: 'pending', limit: 10 }, TOKEN);
+    await listAdminInvites({ status: 'revoked', limit: 10, cursor: 'cur-1' }, TOKEN);
+    expect(recorded).toEqual([
+      get('/admin/invites', 'status=pending&limit=10'),
+      get('/admin/invites', 'status=revoked&limit=10&cursor=cur-1'),
+    ]);
   });
 
   it('sendAdminInvite POSTs the input', async () => {
@@ -349,7 +353,7 @@ describe('admin-users-service', () => {
   });
 
   it('revokeAdminInvite DELETEs the invite', async () => {
-    const recorded = recordRequests({ response: { success: true } });
+    const recorded = recordRequests({ response: { invite: {}, alreadyRevoked: false } });
     await revokeAdminInvite('inv-1', TOKEN);
     expect(recorded).toEqual([send('DELETE', '/admin/invites/inv-1')]);
   });

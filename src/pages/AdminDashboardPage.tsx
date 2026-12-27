@@ -5,10 +5,10 @@ import { Skeleton } from '../components/states/Skeleton';
 import { OverviewBoard } from '../features/admin-overview/components/OverviewBoard';
 import { useOperationsOverview } from '../features/admin-overview/hooks/useOperationsOverview';
 import { ApiError } from '../services/api-client';
+import { paths } from '../routes/paths';
 import styles from '../features/admin-overview/components/AdminOverview.module.css';
 import { formatInstant } from '../i18n/format';
 import { useT } from '../i18n/useT';
-import { paths } from '../routes/paths';
 
 /** The admin landing page: "what needs attention" across every queue
  * (issue #68). The payments console moved to `/admin/payments/console`.
@@ -82,17 +82,17 @@ export function AdminDashboardPage() {
       <section className="card" aria-labelledby="admin-consoles-heading">
         <h2 id="admin-consoles-heading">{t('adminDashboard.consolesTitle', 'Go to a console')}</h2>
         <ul className={styles.footerLinks}>
-          <li><Link to="/admin/users">{t('adminDashboard.console.users', 'Users')}</Link></li>
-          <li><Link to="/admin/payments/console">{t('adminDashboard.console.payments', 'Payments console')}</Link></li>
-          <li><Link to="/admin/verifications">{t('adminDashboard.console.doctorVerifications', 'Doctor verifications')}</Link></li>
-          <li><Link to="/admin/verification">{t('adminDashboard.console.specialtyClaims', 'Specialty claims')}</Link></li>
-          <li><Link to="/admin/referrals">{t('adminDashboard.console.referrals', 'Referrals')}</Link></li>
-          <li><Link to="/admin/disputes">{t('adminDashboard.console.disputes', 'Disputes')}</Link></li>
-          <li><Link to="/admin/audit">{t('adminDashboard.console.audit', 'Audit trail')}</Link></li>
-          <li><Link to="/admin/flags">{t('adminDashboard.console.flags', 'Feature flags')}</Link></li>
-          <li><Link to="/admin/catalogs">{t('adminDashboard.console.catalogs', 'Catalogs')}</Link></li>
+          <li><Link to={paths.admin.users}>{t('adminDashboard.console.users', 'Users')}</Link></li>
+          <li><Link to={paths.admin.paymentsConsole}>{t('adminDashboard.console.payments', 'Payments console')}</Link></li>
+          <li><Link to={paths.admin.verifications}>{t('adminDashboard.console.doctorVerifications', 'Doctor verifications')}</Link></li>
+          <li><Link to={paths.admin.verification}>{t('adminDashboard.console.specialtyClaims', 'Specialty claims')}</Link></li>
+          <li><Link to={paths.admin.referrals}>{t('adminDashboard.console.referrals', 'Referrals')}</Link></li>
+          <li><Link to={paths.admin.disputes}>{t('adminDashboard.console.disputes', 'Disputes')}</Link></li>
+          <li><Link to={paths.admin.audit}>{t('adminDashboard.console.audit', 'Audit trail')}</Link></li>
+          <li><Link to={paths.admin.flags}>{t('adminDashboard.console.flags', 'Feature flags')}</Link></li>
+          <li><Link to={paths.admin.catalogs}>{t('adminDashboard.console.catalogs', 'Catalogs')}</Link></li>
           <li><Link to={paths.admin.metrics}>{t('adminDashboard.console.metrics', 'Success metrics')}</Link></li>
-          <li><Link to="/admin/system">{t('adminDashboard.console.system', 'System health')}</Link></li>
+          <li><Link to={paths.admin.system}>{t('adminDashboard.console.system', 'System health')}</Link></li>
         </ul>
       </section>
     </div>

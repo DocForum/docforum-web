@@ -218,6 +218,46 @@ const CATALOGUE: Record<string, Entry> = {
     defaultActionMessage: 'Refresh',
   },
 
+  // Optimistic concurrency (`If-Match`, docforum-core#49)
+  VERSION_CONFLICT: {
+    messageId: 'errors.versionConflict',
+    defaultMessage:
+      'These details changed somewhere else since you opened them. Review the latest version, then save again.',
+    action: 'reload',
+    actionMessageId: 'errors.actions.refresh',
+    defaultActionMessage: 'Refresh',
+  },
+  IF_MATCH_REQUIRED: {
+    messageId: 'errors.ifMatchRequired',
+    defaultMessage: 'We could not tell which version you were editing. Review the latest details, then save again.',
+    action: 'reload',
+    actionMessageId: 'errors.actions.refresh',
+    defaultActionMessage: 'Refresh',
+  },
+  INVALID_DATE_OF_BIRTH: {
+    messageId: 'errors.invalidDateOfBirth',
+    defaultMessage: 'Enter a real date of birth that is not in the future.',
+    action: 'fix_input',
+    actionMessageId: 'errors.actions.reviewFields',
+    defaultActionMessage: 'Review fields',
+  },
+
+  // Specialty assignments
+  UNKNOWN_SPECIALTIES: {
+    messageId: 'errors.unknownSpecialties',
+    defaultMessage: 'One of those specialties is no longer in the catalog. Reload the page and choose again.',
+    action: 'reload',
+    actionMessageId: 'errors.actions.refresh',
+    defaultActionMessage: 'Refresh',
+  },
+  RETIRED_SPECIALTY: {
+    messageId: 'errors.retiredSpecialty',
+    defaultMessage: 'That specialty has been retired and cannot be claimed any more. Choose another one.',
+    action: 'fix_input',
+    actionMessageId: 'errors.actions.reviewFields',
+    defaultActionMessage: 'Review fields',
+  },
+
   // Booking
   SLOT_TAKEN: {
     messageId: 'errors.slotTaken',
@@ -437,12 +477,34 @@ const CATALOGUE: Record<string, Entry> = {
     defaultMessage: 'A wallet is already linked to this facility.',
     action: 'none',
   },
+
+  // New codes (issue #500)
+  REQUEST_BODY: {
+    messageId: 'errors.requestBody',
+    defaultMessage: 'The request body is invalid or missing required fields.',
+    action: 'fix_input',
+    actionMessageId: 'errors.actions.reviewFields',
+    defaultActionMessage: 'Review fields',
+  },
+  FOLLOW_UP: {
+    messageId: 'errors.followUp',
+    defaultMessage: 'A follow‑up is required to complete this action.',
+    action: 'none',
+  },
   WALLET_NOT_LINKED: {
     messageId: 'errors.walletNotLinked',
     defaultMessage: 'You must link a wallet before you can fund payments.',
     action: 'fix_input',
     actionMessageId: 'errors.actions.linkWallet',
     defaultActionMessage: 'Link wallet',
+  },
+  WALLET_LINK_COOLDOWN: {
+    messageId: 'errors.walletLinkCooldown',
+    defaultMessage:
+      'This payout wallet change is still in its 24-hour cool-down. The new address becomes active after the cool-down; payments keep going to the current address until then.',
+    action: 'wait',
+    actionMessageId: 'errors.actions.retry',
+    defaultActionMessage: 'Try again',
   },
   FACILITY_WALLET_NOT_LINKED: {
     messageId: 'errors.facilityWalletNotLinked',
@@ -458,6 +520,13 @@ const CATALOGUE: Record<string, Entry> = {
     actionMessageId: 'errors.actions.contactSupport',
     defaultActionMessage: 'Contact support',
   },
+  ATTACHMENT_LINK: {
+    messageId: 'errors.attachmentLink',
+    defaultMessage: 'Could not generate an attachment link. Try again.',
+    action: 'retry',
+    actionMessageId: 'errors.actions.retry',
+    defaultActionMessage: 'Try again',
+  },
   PRICE_ON_REQUEST: {
     messageId: 'errors.priceOnRequest',
     defaultMessage: 'This service requires price on request. Contact the facility before creating an order.',
@@ -471,6 +540,11 @@ const CATALOGUE: Record<string, Entry> = {
     action: 'retry',
     actionMessageId: 'errors.actions.retry',
     defaultActionMessage: 'Try again',
+  },
+  DUPLICATE_RECORD: {
+    messageId: 'errors.duplicateRecord',
+    defaultMessage: 'A record with that identifier already exists.',
+    action: 'none',
   },
 
   // Pagination / Keyset cursors
@@ -486,6 +560,10 @@ const CATALOGUE: Record<string, Entry> = {
 /** docforum-core refuses to create or settle a facility's payments while no
  * payout wallet is linked (issue #279). */
 export const FACILITY_WALLET_NOT_LINKED = 'FACILITY_WALLET_NOT_LINKED';
+
+/** docforum-core holds a re-linked payout wallet for a cool-down before it
+ * becomes the escrow payee (issue #422). */
+export const WALLET_LINK_COOLDOWN = 'WALLET_LINK_COOLDOWN';
 
 /** docforum-core refuses to settle because the linked payout wallet has no
  * trustline for the payout asset (issue #279). */
@@ -522,6 +600,8 @@ const STATUS_CODES: Record<number, string> = {
   403: 'FORBIDDEN',
   404: 'NOT_FOUND',
   409: 'CONFLICT',
+  412: 'VERSION_CONFLICT',
+  428: 'IF_MATCH_REQUIRED',
   429: 'RATE_LIMITED',
   500: 'INTERNAL_ERROR',
   502: 'SERVICE_UNAVAILABLE',
@@ -550,10 +630,25 @@ export function describeError(error: unknown): ErrorDescriptor {
   return { code: UNKNOWN_ERROR_CODE, ...FALLBACK };
 }
 
+/** True for failures where a support reference helps: server errors (5xx)
+ * and network-shaped failures. Validation errors the user can fix are not
+ * server failures and get no reference (issue #472). */
+export function isServerOrNetworkFailure(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false;
+  return error.code === NETWORK_ERROR_CODE || error.status === 0 || error.status >= 500;
+}
+
 /** Support reference to show with unknown errors — the backend request id. */
 export function supportReference(error: unknown): string | null {
   if (error instanceof ApiError && error.requestId) return error.requestId;
   return null;
+}
+
+/** Support reference for error screens: only 5xx and network-shaped failures
+ * with a request id (issue #472). */
+export function errorReference(error: unknown): string | null {
+  if (!isServerOrNetworkFailure(error)) return null;
+  return supportReference(error);
 }
 
 /** Codes the UI knows how to explain — used by tests and docs. */
