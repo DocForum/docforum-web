@@ -232,7 +232,7 @@ const rtlScreens = [
   { path: '/patient/book?doctorId=doc-demo-derm-1&slotId=slot-doc-demo-derm-1-open-1', role: 'patient', target: 'ol[aria-label="Booking steps"]' },
   { path: '/patient/messages/mth-demo-1', role: 'patient', target: 'main li time' },
   { path: '/admin/audit', role: 'admin', target: 'main tbody time' },
-  { path: '/admin/users', role: 'admin', target: 'main tbody td bdi' },
+  { path: '/admin/users', role: 'admin', target: 'main tbody td' },
 ] as const;
 
 for (const { path, role, target } of rtlScreens) {
@@ -251,13 +251,18 @@ for (const { path, role, target } of rtlScreens) {
       const positions = await steps.evaluateAll(items => items.map(item => item.getBoundingClientRect().x));
       expect(positions[0]).toBeGreaterThan(positions[1]);
       await expect(page.locator('main header strong').first()).toHaveCSS('direction', 'ltr');
+    } else if (path === '/admin/users') {
+      // This table has no numeric column: headings and cells both mirror.
+      await expect(page.locator('main th').first()).toHaveCSS('text-align', 'start');
+      await expect(value).toHaveCSS('direction', 'rtl');
+      await expect(value).toHaveCSS('text-align', 'start');
     } else {
       await expect(value).toHaveCSS('direction', 'ltr');
       if (role === 'admin') {
         await expect(page.locator('main th').first()).toHaveCSS('text-align', 'start');
         const cell = value.locator('xpath=ancestor::td[1]');
         await expect(cell).toHaveCSS('direction', 'rtl');
-        await expect(cell).toHaveCSS('text-align', path === '/admin/users' ? 'end' : 'start');
+        await expect(cell).toHaveCSS('text-align', 'start');
       } else {
         const messages = page.locator('main li').filter({ has: page.locator('time') });
         await expect(messages.first()).toHaveCSS('direction', 'rtl');
