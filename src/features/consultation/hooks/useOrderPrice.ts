@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useFacilityPriceHistory } from '../../orders/hooks/useFacilitySearch';
+import { useT } from '../../../i18n/useT';
 import { currentPriceOptions, resolvePricing, type PriceMode } from '../pricing';
 
 /**
@@ -8,6 +9,7 @@ import { currentPriceOptions, resolvePricing, type PriceMode } from '../pricing'
  * exactly one of the two on submit.
  */
 export function useOrderPrice(facilityId: string) {
+  const t = useT();
   const prices = useFacilityPriceHistory(facilityId || undefined);
   const [preferredMode, setMode] = useState<PriceMode>('manual');
   const [picked, setPicked] = useState({ facilityId: '', code: '' });
@@ -38,7 +40,7 @@ export function useOrderPrice(facilityId: string) {
     setCatalogItemCode: (code: string) => setPicked({ facilityId, code }),
     amountXlm,
     setAmountXlm,
-    resolve: () => resolvePricing(mode, catalogItemCode, amountXlm),
+    resolve: () => resolvePricing(mode, catalogItemCode, amountXlm, t),
     reset: () => {
       setPicked({ facilityId: '', code: '' });
       setAmountXlm('');

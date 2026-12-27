@@ -11,14 +11,8 @@ import type {
   CatalogKind,
 } from '../../../types/models';
 import styles from './CatalogConsole.module.css';
+import { useT, type Translator } from '../../../i18n/useT';
 
-const TABS: { key: CatalogKind | 'mappings'; label: string }[] = [
-  { key: 'specialties', label: 'Specialties' },
-  { key: 'symptoms', label: 'Symptoms' },
-  { key: 'medications', label: 'Medications' },
-  { key: 'lab-tests', label: 'Lab tests' },
-  { key: 'mappings', label: 'Symptom mappings' },
-];
 const PAGE_SIZE = 10;
 const blank = { name: '', slug: '', description: '' };
 
@@ -40,17 +34,20 @@ interface FieldErrors {
 }
 
 /** Map a duplicate-name/slug 409 to the field the admin needs to change. */
-function duplicateFieldErrors(error: unknown): FieldErrors {
+function duplicateFieldErrors(error: unknown, t: Translator): FieldErrors {
   if (!(error instanceof ApiError) || error.status !== 409) return {};
   const code = (error.code ?? '').toUpperCase();
   const text = `${code} ${error.message}`.toLowerCase();
   if (code.includes('SLUG') || text.includes('slug')) {
-    return { slug: 'That slug is already in use. Choose a different slug.' };
+    return { slug: t('adminCatalogs.error.slugTaken', 'That slug is already in use. Choose a different slug.') };
   }
   if (code.includes('NAME') || text.includes('name')) {
-    return { name: 'That name is already in use. Choose a different name.' };
+    return { name: t('adminCatalogs.error.nameTaken', 'That name is already in use. Choose a different name.') };
   }
-  return { form: error.message || 'An item with these details already exists.' };
+  return {
+    form:
+      error.message || t('adminCatalogs.error.duplicate', 'An item with these details already exists.'),
+  };
 }
 
 function isRealTab(tab: CatalogKind | 'mappings'): tab is RealTab {
@@ -58,6 +55,14 @@ function isRealTab(tab: CatalogKind | 'mappings'): tab is RealTab {
 }
 
 export function CatalogConsole() {
+  const t = useT();
+  const tabs: { key: CatalogKind | 'mappings'; label: string }[] = [
+    { key: 'specialties', label: t('adminCatalogs.tab.specialties', 'Specialties') },
+    { key: 'symptoms', label: t('adminCatalogs.tab.symptoms', 'Symptoms') },
+    { key: 'medications', label: t('adminCatalogs.tab.medications', 'Medications') },
+    { key: 'lab-tests', label: t('adminCatalogs.tab.labTests', 'Lab tests') },
+    { key: 'mappings', label: t('adminCatalogs.tab.mappings', 'Symptom mappings') },
+  ];
   const token = useAuthStore((s) => s.accessToken)!;
   const client = useQueryClient();
   const [tab, setTab] = useState<CatalogKind | 'mappings'>('specialties');
@@ -155,19 +160,19 @@ export function CatalogConsole() {
       setEditing(null);
       setNotice(
         tab === 'symptoms'
-          ? 'Symptom saved.'
+          ? t('adminCatalogs.notice.symptomSaved', 'Symptom saved.')
           : tab === 'specialties'
-            ? 'Specialty saved.'
-            : 'Catalog item saved.',
+            ? t('adminCatalogs.notice.specialtySaved', 'Specialty saved.')
+            : t('adminCatalogs.notice.itemSaved', 'Catalog item saved.'),
       );
       void refresh();
     },
     onError: (error) => {
-      const mapped = duplicateFieldErrors(error);
+      const mapped = duplicateFieldErrors(error, t);
       if (mapped.name || mapped.slug || mapped.form) {
         setFieldErrors(mapped);
       } else {
-        setFormError('Could not save this item. Refresh and try again.');
+        setFormError(t('adminCatalogs.error.save', 'Could not save this item. Refresh and try again.'));
       }
     },
   });
@@ -181,15 +186,26 @@ export function CatalogConsole() {
     onSuccess: (_data, row) => {
       setRetiring(null);
       if (tab === 'symptoms') {
-        setNotice(row.active ? 'Symptom retired. You can unretire it at any time.' : 'Symptom unretired.');
+        setNotice(
+          row.active
+            ? t('adminCatalogs.notice.symptomRetired', 'Symptom retired. You can unretire it at any time.')
+            : t('adminCatalogs.notice.symptomUnretired', 'Symptom unretired.'),
+        );
       } else if (tab === 'specialties') {
-        setNotice('Specialty retired. Retired items stay listed so existing records keep their snapshot.');
+        setNotice(
+          t(
+            'adminCatalogs.notice.specialtyRetired',
+            'Specialty retired. Retired items stay listed so existing records keep their snapshot.',
+          ),
+        );
       } else {
-        setNotice('Item retired. Existing records keep their saved snapshots.');
+        setNotice(
+          t('adminCatalogs.notice.itemRetired', 'Item retired. Existing records keep their saved snapshots.'),
+        );
       }
       void refresh();
     },
-    onError: () => setFormError('Could not update this item. Refresh and try again.'),
+    onError: () => setFormError(t('adminCatalogs.error.update', 'Could not update this item. Refresh and try again.')),
   });
 
   const startEdit = (item: Row) => {
@@ -208,17 +224,23 @@ export function CatalogConsole() {
 
   const slugReadOnly = tab === 'specialties' && Boolean(editing);
   const realKindLabel =
-    tab === 'symptoms' ? 'symptom' : tab === 'specialties' ? 'specialty' : 'item';
+    tab === 'symptoms'
+      ? t('adminCatalogs.kind.symptom', 'symptom')
+      : tab === 'specialties'
+        ? t('adminCatalogs.kind.specialty', 'specialty')
+        : tab === 'medications'
+          ? t('adminCatalogs.kind.medication', 'medication')
+          : t('adminCatalogs.kind.labTest', 'lab test');
 
   return (
     <div className={styles.page}>
       <header>
-        <p className={styles.eyebrow}>ADMIN</p>
-        <h1>Catalog management</h1>
-        <p>Curate the controlled vocabularies used for search, routing and fulfilment.</p>
+        <p className={styles.eyebrow}>{t('adminCatalogs.eyebrow', 'ADMIN')}</p>
+        <h1>{t('adminCatalogs.title', 'Catalog management')}</h1>
+        <p>{t('adminCatalogs.subtitle', 'Curate the controlled vocabularies used for search, routing and fulfilment.')}</p>
       </header>
-      <div className={styles.tabs} role="tablist" aria-label="Catalogs">
-        {TABS.map((item) => (
+      <div className={styles.tabs} role="tablist" aria-label={t('adminCatalogs.tabsLabel', 'Catalogs')}>
+        {tabs.map((item) => (
           <button
             key={item.key}
             role="tab"
@@ -239,15 +261,15 @@ export function CatalogConsole() {
       {notice && <p role="status" className={styles.notice}>{notice}</p>}
       {tab === 'mappings' ? (
         <section className={styles.mapping}>
-          <h2>Symptom to specialty weights</h2>
-          <p>Choose a symptom to review its specialty routing weights (1–5).</p>
+          <h2>{t('adminCatalogs.mappings.title', 'Symptom to specialty weights')}</h2>
+          <p>{t('adminCatalogs.mappings.description', 'Choose a symptom to review its specialty routing weights (1–5).')}</p>
           <label>
-            Symptom
+            {t('adminCatalogs.mappings.symptomLabel', 'Symptom')}
             <select
               value={selectedSymptomId}
               onChange={(e) => setSelectedSymptomId(e.target.value)}
             >
-              <option value="">Select a symptom</option>
+              <option value="">{t('adminCatalogs.mappings.selectSymptom', 'Select a symptom')}</option>
               {(symptomsQuery.data ?? []).map((item) => (
                 <option key={item.id} value={item.id}>{item.name}</option>
               ))}
@@ -261,7 +283,7 @@ export function CatalogConsole() {
                 symptom={symptom}
                 token={token}
                 onSaved={() => {
-                  setNotice('Symptom mappings saved.');
+                  setNotice(t('adminCatalogs.notice.mappingsSaved', 'Symptom mappings saved.'));
                 }}
               />
             ) : null;
@@ -271,18 +293,22 @@ export function CatalogConsole() {
         <>
           <div className={styles.toolbar}>
             <label>
-              Search
+              {t('adminCatalogs.searchLabel', 'Search')}
               <input
                 type="search"
                 value={search}
-                placeholder="Search name or slug"
+                placeholder={t('adminCatalogs.searchPlaceholder', 'Search name or slug')}
                 onChange={(e) => {
                   setSearch(e.target.value);
                   setPage(1);
                 }}
               />
             </label>
-            <span>{realTab ? `${total} items` : genericQuery.data ? `${total} items` : ''}</span>
+            <span>
+              {realTab || genericQuery.data
+                ? t('adminCatalogs.itemCount', '{count, plural, one {# item} other {# items}}', { count: total })
+                : ''}
+            </span>
           </div>
           <form
             className={styles.form}
@@ -293,12 +319,12 @@ export function CatalogConsole() {
           >
             <h2>
               {editing
-                ? `Edit ${editing.name}`
-                : `Add ${TABS.find((item) => item.key === tab)?.label.slice(0, -1)}`}
+                ? t('adminCatalogs.form.editTitle', 'Edit {name}', { name: editing.name })
+                : t('adminCatalogs.form.addTitle', 'Add {kind}', { kind: realKindLabel })}
             </h2>
             <div className={styles.fields}>
               <label>
-                Name
+                {t('adminCatalogs.field.name', 'Name')}
                 <input
                   required
                   maxLength={120}
@@ -317,7 +343,7 @@ export function CatalogConsole() {
                 )}
               </label>
               <label>
-                Slug
+                {t('adminCatalogs.field.slug', 'Slug')}
                 <input
                   required
                   maxLength={120}
@@ -333,7 +359,7 @@ export function CatalogConsole() {
                 />
                 {slugReadOnly && (
                   <span className={styles.fieldHint}>
-                    Specialty slugs cannot be changed after creation.
+                    {t('adminCatalogs.field.slugHint', 'Specialty slugs cannot be changed after creation.')}
                   </span>
                 )}
                 {fieldErrors.slug && (
@@ -344,7 +370,7 @@ export function CatalogConsole() {
               </label>
               {!isRealTab(tab) && (
                 <label>
-                  Description
+                  {t('adminCatalogs.field.description', 'Description')}
                   <input
                     maxLength={500}
                     value={draft.description ?? ''}
@@ -355,11 +381,15 @@ export function CatalogConsole() {
             </div>
             <div className={styles.formActions}>
               <Button type="submit" loading={save.isPending}>
-                {save.isPending ? 'Saving…' : editing ? 'Save changes' : `Create ${realKindLabel}`}
+                {save.isPending
+                  ? t('adminCatalogs.form.saving', 'Saving…')
+                  : editing
+                    ? t('adminCatalogs.form.saveChanges', 'Save changes')
+                    : t('adminCatalogs.form.create', 'Create {kind}', { kind: realKindLabel })}
               </Button>
               {editing && (
                 <Button type="button" variant="secondary" onClick={resetForm}>
-                  Cancel edit
+                  {t('adminCatalogs.form.cancelEdit', 'Cancel edit')}
                 </Button>
               )}
             </div>
@@ -372,40 +402,53 @@ export function CatalogConsole() {
 
           {listLoading ? (
             <p className={styles.loading}>
-              <Spinner size={20} /> Loading catalog…
+              <Spinner size={20} /> {t('adminCatalogs.loading', 'Loading catalog…')}
             </p>
           ) : listError ? (
             <p role="alert" className={styles.warning}>
-              Catalog unavailable. <button type="button" onClick={refetchList}>Try again</button>
+              {t('adminCatalogs.error.unavailable', 'Catalog unavailable.')}{' '}
+              <button type="button" onClick={refetchList}>
+                {t('adminCatalogs.tryAgain', 'Try again')}
+              </button>
             </p>
           ) : (
             <div className={styles.tableWrap}>
               <table>
                 <thead>
                   <tr>
-                    <th>Name</th>
-                    <th>Slug</th>
-                    {!realTab && <th>Usage</th>}
-                    <th>Status</th>
-                    <th>Actions</th>
+                    <th>{t('adminCatalogs.col.name', 'Name')}</th>
+                    <th>{t('adminCatalogs.col.slug', 'Slug')}</th>
+                    {!realTab && <th>{t('adminCatalogs.col.usage', 'Usage')}</th>}
+                    <th>{t('adminCatalogs.col.status', 'Status')}</th>
+                    <th>{t('adminCatalogs.col.actions', 'Actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {visibleRows.map((item) => (
                     <tr key={item.id}>
                       <td>{item.name}</td>
-                      <td><code>{item.slug}</code></td>
+                      <td>
+                        <code>{item.slug}</code>
+                      </td>
                       {!realTab && <td>{item.usageCount}</td>}
-                      <td>{item.active ? 'Active' : 'Retired'}</td>
+                      <td>
+                        {item.active
+                          ? t('adminCatalogs.status.active', 'Active')
+                          : t('adminCatalogs.status.retired', 'Retired')}
+                      </td>
                       <td className={styles.actions}>
-                        <button type="button" onClick={() => startEdit(item)}>Edit</button>
+                        <button type="button" onClick={() => startEdit(item)}>
+                          {t('adminCatalogs.action.edit', 'Edit')}
+                        </button>
                         {tab === 'symptoms' ? (
                           <button
                             type="button"
                             onClick={() => retire.mutate(item)}
                             disabled={retire.isPending}
                           >
-                            {item.active ? 'Retire' : 'Unretire'}
+                            {item.active
+                              ? t('adminCatalogs.action.retire', 'Retire')
+                              : t('adminCatalogs.action.unretire', 'Unretire')}
                           </button>
                         ) : (
                           item.active && (
@@ -417,7 +460,7 @@ export function CatalogConsole() {
                               }}
                               disabled={retire.isPending}
                             >
-                              Retire
+                              {t('adminCatalogs.action.retire', 'Retire')}
                             </button>
                           )
                         )}
@@ -426,22 +469,27 @@ export function CatalogConsole() {
                   ))}
                 </tbody>
               </table>
-              {visibleRows.length === 0 && <p className={styles.empty}>No catalog items found.</p>}
+              {visibleRows.length === 0 && (
+                <p className={styles.empty}>{t('adminCatalogs.empty', 'No catalog items found.')}</p>
+              )}
             </div>
           )}
-          <nav className={styles.pager} aria-label="Catalog pages">
+          <nav className={styles.pager} aria-label={t('adminCatalogs.pager.label', 'Catalog pages')}>
             <button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>
-              Previous
+              {t('adminCatalogs.pager.previous', 'Previous')}
             </button>
             <span>
-              Page {page} of {Math.max(1, Math.ceil(total / PAGE_SIZE))}
+              {t('adminCatalogs.pager.page', 'Page {page} of {totalPages}', {
+                page,
+                totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
+              })}
             </span>
             <button
               type="button"
               disabled={page * PAGE_SIZE >= total}
               onClick={() => setPage((value) => value + 1)}
             >
-              Next
+              {t('adminCatalogs.pager.next', 'Next')}
             </button>
           </nav>
         </>
@@ -454,24 +502,33 @@ export function CatalogConsole() {
             aria-modal="true"
             aria-labelledby="retire-title"
           >
-            <h2 id="retire-title">Retire {retiring.name}?</h2>
+            <h2 id="retire-title">
+              {t('adminCatalogs.retire.title', 'Retire {name}?', { name: retiring.name })}
+            </h2>
             {usage.isLoading ? (
-              <p>Checking usage…</p>
+              <p>{t('adminCatalogs.retire.checking', 'Checking usage…')}</p>
             ) : usage.error ? (
               <p role="alert">
-                Usage count could not be verified.{' '}
-                <button type="button" onClick={() => void usage.refetch()}>Try again</button> before retiring.
+                {t(
+                  'adminCatalogs.retire.usageError',
+                  'Usage count could not be verified before retiring.',
+                )}{' '}
+                <button type="button" onClick={() => void usage.refetch()}>
+                  {t('adminCatalogs.tryAgain', 'Try again')}
+                </button>
               </p>
             ) : (
               <p>
-                This item is used by {usage.data?.usageCount ?? retiring.usageCount}{' '}
-                {(usage.data?.usageCount ?? retiring.usageCount) === 1 ? 'record' : 'records'}. Retiring
-                prevents new use; existing records keep their saved snapshots.
+                {t(
+                  'adminCatalogs.retire.usage',
+                  'This item is used by {count, plural, one {# record} other {# records}}. Retiring prevents new use; existing records keep their saved snapshots.',
+                  { count: usage.data?.usageCount ?? retiring.usageCount },
+                )}
               </p>
             )}
             {retire.error && (
               <p role="alert" className={styles.warning}>
-                Retirement failed. Refresh the catalog and try again.
+                {t('adminCatalogs.retire.failed', 'Retirement failed. Refresh the catalog and try again.')}
               </p>
             )}
             <div className={styles.formActions}>
@@ -480,9 +537,11 @@ export function CatalogConsole() {
                 loading={retire.isPending}
                 onClick={() => retire.mutate(retiring)}
               >
-                Confirm retirement
+                {t('adminCatalogs.retire.confirm', 'Confirm retirement')}
               </Button>
-              <Button variant="secondary" onClick={() => setRetiring(null)}>Cancel</Button>
+              <Button variant="secondary" onClick={() => setRetiring(null)}>
+                {t('adminCatalogs.cancel', 'Cancel')}
+              </Button>
             </div>
           </section>
         </div>
@@ -505,8 +564,10 @@ function MappingEditor({
   token: string;
   onSaved: () => void;
 }) {
+  const t = useT();
   const [rows, setRows] = useState<MappingRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const weightsError = t('adminCatalogs.mappings.error.weights', 'Weights must be whole numbers from 1 to 5.');
   const mappings = useQuery({
     queryKey: catalogKeys.mappings(symptom.id),
     queryFn: ({ signal }) => service.listSymptomMappings(symptom.id, token, signal),
@@ -540,7 +601,7 @@ function MappingEditor({
       }));
       for (const entry of payload) {
         if (!Number.isInteger(entry.weight) || entry.weight < 1 || entry.weight > 5) {
-          throw new Error('Weights must be whole numbers from 1 to 5.');
+          throw new Error(weightsError);
         }
       }
       return service.saveSymptomMappings(symptom.id, payload, token);
@@ -552,9 +613,12 @@ function MappingEditor({
     },
     onError: (cause) => {
       setError(
-        cause instanceof Error && cause.message === 'Weights must be whole numbers from 1 to 5.'
+        cause instanceof Error && cause.message === weightsError
           ? cause.message
-          : 'Could not save mappings. Check the weights (1–5) and try again.',
+          : t(
+              'adminCatalogs.mappings.error.save',
+              'Could not save mappings. Check the weights (1–5) and try again.',
+            ),
       );
     },
   });
@@ -564,21 +628,27 @@ function MappingEditor({
 
   return (
     <div>
-      <h3>Mappings for {symptom.name}</h3>
+      <h3>{t('adminCatalogs.mappings.forSymptom', 'Mappings for {name}', { name: symptom.name })}</h3>
       <p className={styles.warning} role="note">
-        Saving replaces the whole set of specialties for this symptom. Any mapping row you remove
-        here is left out of the request and removed from this symptom.
+        {t(
+          'adminCatalogs.mappings.note',
+          'Saving replaces the whole set of specialties for this symptom. Any mapping row you remove here is left out of the request and removed from this symptom.',
+        )}
       </p>
       {mappings.isLoading ? (
-        <p>Loading mappings…</p>
+        <p>{t('adminCatalogs.mappings.loading', 'Loading mappings…')}</p>
       ) : mappings.error ? (
         <p role="alert" className={styles.warning}>
-          Mappings could not be loaded.{' '}
-          <button type="button" onClick={() => void mappings.refetch()}>Try again</button>
+          {t('adminCatalogs.mappings.loadError', 'Mappings could not be loaded.')}{' '}
+          <button type="button" onClick={() => void mappings.refetch()}>
+            {t('adminCatalogs.tryAgain', 'Try again')}
+          </button>
         </p>
       ) : (
         <>
-          {current.length === 0 && <p>No mappings are configured for this symptom.</p>}
+          {current.length === 0 && (
+            <p>{t('adminCatalogs.mappings.empty', 'No mappings are configured for this symptom.')}</p>
+          )}
           {current.map((row) => {
             const label = nameFor(row.specialtyId);
             const inputId = `mapping-weight-${row.specialtyId}`;
@@ -587,7 +657,7 @@ function MappingEditor({
                 <label htmlFor={inputId}>{label}</label>
                 <input
                   id={inputId}
-                  aria-label={`${label} weight`}
+                  aria-label={t('adminCatalogs.mappings.weightAria', '{specialty} weight', { specialty: label })}
                   type="number"
                   min={1}
                   max={5}
@@ -604,15 +674,15 @@ function MappingEditor({
                   type="button"
                   onClick={() => setRows(current.filter((entry) => entry.specialtyId !== row.specialtyId))}
                 >
-                  Remove {label}
+                  {t('adminCatalogs.mappings.remove', 'Remove {specialty}', { specialty: label })}
                 </button>
               </div>
             );
           })}
           <label>
-            Add specialty
+            {t('adminCatalogs.mappings.addSpecialty', 'Add specialty')}
             <select
-              aria-label="Add specialty"
+              aria-label={t('adminCatalogs.mappings.addSpecialty', 'Add specialty')}
               value=""
               onChange={(e) => {
                 if (e.target.value) {
@@ -620,7 +690,7 @@ function MappingEditor({
                 }
               }}
             >
-              <option value="">Choose specialty…</option>
+              <option value="">{t('adminCatalogs.mappings.chooseSpecialty', 'Choose specialty…')}</option>
               {available.map((item) => (
                 <option key={item.id} value={item.id}>{item.name}</option>
               ))}
@@ -631,7 +701,7 @@ function MappingEditor({
             loading={save.isPending}
             onClick={() => save.mutate()}
           >
-            Save mappings
+            {t('adminCatalogs.mappings.save', 'Save mappings')}
           </Button>
         </>
       )}

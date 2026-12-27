@@ -5,13 +5,16 @@ import { useTableUrlState } from '../../../components/DataTable';
 import { InlineError } from '../../../components/states/InlineError';
 import { Skeleton } from '../../../components/states/Skeleton';
 import { formatInstant } from '../../../i18n/format';
+import { useT } from '../../../i18n/useT';
 import { describeError } from '../../../services/error-catalogue';
-import type { AdminUser, AdminUserState } from '../../../types/models';
+import type { AdminUser } from '../../../types/models';
 import { useAdminUsers } from '../hooks/useAdminUsers';
 import {
   ADMIN_USER_FILTERS,
   ADMIN_USERS_TABLE_ID,
   accountState,
+  accountStateLabel,
+  adminRoleLabel,
   hasDroppedFilters,
   toAdminUserQuery,
 } from '../query';
@@ -21,18 +24,32 @@ import styles from './AdminUsers.module.css';
 
 const SELECT_FILTERS = ADMIN_USER_FILTERS.filter((filter) => filter.type === 'select');
 
-const ALL_LABEL: Record<string, string> = { role: 'All roles', state: 'All statuses' };
-
-const STATE_LABEL: Record<AdminUserState, string> = {
-  active: 'Active',
-  deactivated: 'Deactivated',
-  deleted: 'Deleted',
-};
-
 /** Filterable, cursor-paged account directory with deactivate/reactivate
  * (issues #70, #424). Filters and the cursor live in the URL so a refresh or a
  * shared link lands on the same view; invalid values are dropped and said so. */
 export function AdminUsersConsole() {
+  const t = useT();
+  const filterText: Record<string, { label: string; all: string; options: Record<string, string> }> = {
+    role: {
+      label: t('adminUsers.roleLabel', 'Role'),
+      all: t('adminUsers.roleFilter.all', 'All roles'),
+      options: {
+        patient: t('adminUsers.roleFilter.patient', 'Patients'),
+        doctor: t('adminUsers.roleFilter.doctor', 'Doctors'),
+        facility: t('adminUsers.roleFilter.facility', 'Facility staff'),
+        admin: t('adminUsers.roleFilter.admin', 'Admins'),
+      },
+    },
+    state: {
+      label: t('adminUsers.statusLabel', 'Status'),
+      all: t('adminUsers.statusFilter.all', 'All statuses'),
+      options: {
+        active: t('adminUsers.statusFilter.active', 'Active'),
+        deactivated: t('adminUsers.statusFilter.deactivated', 'Deactivated'),
+        deleted: t('adminUsers.statusFilter.deleted', 'Deleted'),
+      },
+    },
+  };
   const [searchParams] = useSearchParams();
   const { filterValues, cursor, setFilter, resetFilters, setCursor } = useTableUrlState({
     id: ADMIN_USERS_TABLE_ID,
@@ -80,16 +97,19 @@ export function AdminUsersConsole() {
     <div className={styles.page}>
       {hasDroppedFilters(searchParams, filterValues) && (
         <p className={styles.notice} role="status">
-          Some of the filters in the link weren&apos;t recognised, so they were ignored.
+          {t('adminUsers.invalidFilters', "Some of the filters in the link weren't recognised, so they were ignored.")}
         </p>
       )}
 
       <section className="card" aria-labelledby="admin-users-heading">
         <h1 id="admin-users-heading" className={styles.title}>
-          Users
+          {t('adminUsers.title', 'Users')}
         </h1>
         <p className={styles.muted}>
-          Find an account to deactivate or reactivate it. Lists show only the details needed to identify an account.
+          {t(
+            'adminUsers.subtitle',
+            'Find an account to deactivate or reactivate it. Lists show only the details needed to identify an account.',
+          )}
         </p>
 
         <form
@@ -102,7 +122,7 @@ export function AdminUsersConsole() {
         >
           <div className={styles.field}>
             <label htmlFor="user-search" className={styles.label}>
-              Email starts with
+              {t('adminUsers.searchLabel', 'Email starts with')}
             </label>
             <input
               id="user-search"
@@ -110,7 +130,7 @@ export function AdminUsersConsole() {
               className={styles.input}
               value={emailInput}
               onChange={(event) => setEmailInput(event.target.value)}
-              placeholder="name@example.org"
+              placeholder={t('adminUsers.searchPlaceholder', 'name@example.org')}
               maxLength={200}
               autoComplete="off"
               spellCheck={false}
@@ -120,7 +140,7 @@ export function AdminUsersConsole() {
           {SELECT_FILTERS.map((filter) => (
             <div key={filter.key} className={styles.field}>
               <label htmlFor={`user-${filter.key}`} className={styles.label}>
-                {filter.label}
+                {filterText[filter.key].label}
               </label>
               <select
                 id={`user-${filter.key}`}
@@ -128,10 +148,10 @@ export function AdminUsersConsole() {
                 value={filterValues[filter.key] ?? ''}
                 onChange={(event) => changeFilter(filter.key, event.target.value)}
               >
-                <option value="">{ALL_LABEL[filter.key]}</option>
+                <option value="">{filterText[filter.key].all}</option>
                 {filter.options?.map((option) => (
                   <option key={option.value} value={option.value}>
-                    {option.label}
+                    {filterText[filter.key].options[option.value]}
                   </option>
                 ))}
               </select>
@@ -139,7 +159,7 @@ export function AdminUsersConsole() {
           ))}
 
           <div className={styles.filterActions}>
-            <Button type="submit">Search</Button>
+            <Button type="submit">{t('adminUsers.search', 'Search')}</Button>
             <Button
               type="button"
               variant="secondary"
@@ -149,35 +169,37 @@ export function AdminUsersConsole() {
                 resetFilters();
               }}
             >
-              Clear
+              {t('adminUsers.clear', 'Clear')}
             </Button>
           </div>
         </form>
 
-        {users.isPending && <Skeleton lines={5} label="Loading users" />}
+        {users.isPending && <Skeleton lines={5} label={t('adminUsers.loading', 'Loading users')} />}
 
         {users.isError && (
           <InlineError
-            title="We couldn't load users"
-            message="Nothing has changed. Please try again."
+            title={t('adminUsers.errorTitle', "We couldn't load users")}
+            message={t('adminUsers.errorMessage', 'Nothing has changed. Please try again.')}
             onRetry={retry}
           />
         )}
 
         {users.data && users.data.items.length === 0 && (
-          <p className={styles.muted}>No accounts match those filters.</p>
+          <p className={styles.muted}>{t('adminUsers.empty', 'No accounts match those filters.')}</p>
         )}
 
         {users.data && users.data.items.length > 0 && (
           <table className={styles.table}>
-            <caption className={styles.srOnly}>Users matching the current filters, newest first</caption>
+            <caption className={styles.srOnly}>
+              {t('adminUsers.caption', 'Users matching the current filters, newest first')}
+            </caption>
             <thead>
               <tr>
-                <th scope="col">Email</th>
-                <th scope="col">Role</th>
-                <th scope="col">Status</th>
-                <th scope="col">Created</th>
-                <th scope="col">Action</th>
+                <th scope="col">{t('adminUsers.col.email', 'Email')}</th>
+                <th scope="col">{t('adminUsers.col.role', 'Role')}</th>
+                <th scope="col">{t('adminUsers.col.status', 'Status')}</th>
+                <th scope="col">{t('adminUsers.col.created', 'Created')}</th>
+                <th scope="col">{t('adminUsers.col.action', 'Action')}</th>
               </tr>
             </thead>
             <tbody>
@@ -185,25 +207,25 @@ export function AdminUsersConsole() {
                 const state = accountState(user);
                 return (
                   <tr key={user.id}>
-                    <th scope="row">{state === 'deleted' ? 'Deleted account' : user.email}</th>
-                    <td className={styles.capitalise}>{user.role}</td>
+                    <th scope="row">{state === 'deleted' ? t('adminUsers.deletedAccount', 'Deleted account') : user.email}</th>
+                    <td className={styles.capitalise}>{adminRoleLabel(user.role, t)}</td>
                     <td>
                       <span className={state === 'active' ? styles.statusActive : styles.statusOff}>
-                        {STATE_LABEL[state]}
+                        {accountStateLabel(state, t)}
                       </span>
                     </td>
                     <td>{formatInstant(user.createdAt, { dateStyle: 'medium' })}</td>
                     <td>
                       {state === 'deleted' ? (
-                        <span className={styles.muted}>None</span>
+                        <span className={styles.muted}>{t('adminUsers.noAction', 'None')}</span>
                       ) : (
                         <Button
                           variant="secondary"
                           size="small"
-                          aria-label={`Manage ${user.email}`}
+                          aria-label={t('adminUsers.manageUser', 'Manage {email}', { email: user.email })}
                           onClick={() => setSelected(user)}
                         >
-                          Manage
+                          {t('adminUsers.manage', 'Manage')}
                         </Button>
                       )}
                     </td>
@@ -215,9 +237,9 @@ export function AdminUsersConsole() {
         )}
 
         {users.data && (cursor || users.data.nextCursor) && (
-          <nav className={styles.pagination} aria-label="Users pages">
+          <nav className={styles.pagination} aria-label={t('adminUsers.pagesLabel', 'Users pages')}>
             <Button variant="secondary" size="small" disabled={!cursor} onClick={goPrevious}>
-              Previous
+              {t('adminUsers.previous', 'Previous')}
             </Button>
             <Button
               variant="secondary"
@@ -227,7 +249,7 @@ export function AdminUsersConsole() {
               disabled={!users.data.nextCursor || users.isPlaceholderData}
               onClick={goNext}
             >
-              Next
+              {t('adminUsers.next', 'Next')}
             </Button>
           </nav>
         )}

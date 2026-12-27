@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Combobox, type ComboboxOption } from '../../../components/Combobox';
+import { useT } from '../../../i18n/useT';
 import { MIN_MEDICATION_QUERY_LENGTH, useMedicationSearch } from '../hooks/useMedicationSearch';
 import styles from './ConsultationOutcomePanel.module.css';
 
@@ -29,6 +30,7 @@ interface MedicationFieldProps {
 /** Medication autocomplete over core's vocabulary, with an explicit way out
  * for a drug that isn't in it (issue #426). */
 export function MedicationField({ label, value, onChange }: MedicationFieldProps) {
+  const t = useT();
   const { text, choice } = value;
   const typed = text.trim();
   // Once something is chosen the text is a name, not a query.
@@ -45,18 +47,30 @@ export function MedicationField({ label, value, onChange }: MedicationFieldProps
       label: medication.displayName,
       hint: `${medication.strength} · ${medication.form}`,
     }));
-    let reason = 'Sent as you typed it';
-    if (isError) reason = 'The medication list couldn’t be searched';
-    else if (matches.length === 0) reason = 'Nothing in the list matches';
+    let hint = t(
+      'consultation.medication.unlistedHint.asTyped',
+      'Sent as you typed it. The pharmacist will be asked to review it.',
+    );
+    if (isError) {
+      hint = t(
+        'consultation.medication.unlistedHint.searchFailed',
+        'The medication list couldn’t be searched. The pharmacist will be asked to review it.',
+      );
+    } else if (matches.length === 0) {
+      hint = t(
+        'consultation.medication.unlistedHint.noMatch',
+        'Nothing in the list matches. The pharmacist will be asked to review it.',
+      );
+    }
     return [
       ...matches,
       {
         id: UNLISTED_OPTION_ID,
-        label: 'Use an unlisted medication',
-        hint: `${reason}. The pharmacist will be asked to review it.`,
+        label: t('consultation.medication.useUnlisted', 'Use an unlisted medication'),
+        hint,
       },
     ];
-  }, [choice.kind, isError, isSearching, medications, typed]);
+  }, [choice.kind, isError, isSearching, medications, t, typed]);
 
   function handleSelect(optionId: string | null) {
     if (optionId === null) {
@@ -91,12 +105,15 @@ export function MedicationField({ label, value, onChange }: MedicationFieldProps
         options={options}
         loading={isSearching}
         emptyMessage=""
-        placeholder="e.g. amoxicillin"
-        helpText="Search by generic name, then pick from the list."
+        placeholder={t('consultation.medication.placeholder', 'e.g. amoxicillin')}
+        helpText={t('consultation.medication.help', 'Search by generic name, then pick from the list.')}
       />
       {choice.kind === 'unlisted' && (
         <p className={styles.reviewNote} role="status">
-          Not in the medication list. This item will be flagged for the pharmacist to review.
+          {t(
+            'consultation.medication.unlistedNote',
+            'Not in the medication list. This item will be flagged for the pharmacist to review.',
+          )}
         </p>
       )}
     </div>

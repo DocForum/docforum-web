@@ -2,9 +2,10 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Button } from '../../../components/Button';
 import { DatePicker } from '../../../components/DatePicker';
-import { FILTER_OPTIONS } from '../copy';
+import { FILTER_OPTIONS, filterOptionLabel } from '../copy';
 import type { AccessLogFilters } from '../../../services/access-log-service';
 import type { AccessRecordType } from '../../../types/models';
+import { useT } from '../../../i18n/useT';
 import styles from './AccessLogFilters.module.css';
 
 interface Props {
@@ -15,6 +16,7 @@ interface Props {
 const ANY_TYPE = '';
 
 export function AccessLogFiltersForm({ onApply, busy }: Props) {
+  const t = useT();
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [recordType, setRecordType] = useState<AccessRecordType | typeof ANY_TYPE>(ANY_TYPE);
@@ -25,7 +27,7 @@ export function AccessLogFiltersForm({ onApply, busy }: Props) {
     // A reversed range is a request that can only ever return nothing, so it
     // is corrected here rather than sent and reported as an empty log.
     if (from && to && new Date(from) > new Date(to)) {
-      setRangeError('The first date must be before the second.');
+      setRangeError(t('accessLog.filters.reversedRange', 'The first date must be before the second.'));
       return;
     }
     setRangeError(null);
@@ -34,12 +36,22 @@ export function AccessLogFiltersForm({ onApply, busy }: Props) {
 
   return (
     <form className={styles.form} onSubmit={submit}>
-      <DatePicker label="From" value={from} onChange={setFrom} max={to || undefined} />
-      <DatePicker label="To" value={to} onChange={setTo} min={from || undefined} />
+      <DatePicker
+        label={t('accessLog.filters.from', 'From')}
+        value={from}
+        onChange={setFrom}
+        max={to || undefined}
+      />
+      <DatePicker
+        label={t('accessLog.filters.to', 'To')}
+        value={to}
+        onChange={setTo}
+        min={from || undefined}
+      />
 
       <div className={styles.field}>
         <label className={styles.label} htmlFor="access-log-type">
-          Type
+          {t('accessLog.filters.type', 'Type')}
         </label>
         <select
           id="access-log-type"
@@ -47,17 +59,17 @@ export function AccessLogFiltersForm({ onApply, busy }: Props) {
           value={recordType}
           onChange={(event) => setRecordType(event.target.value as AccessRecordType | typeof ANY_TYPE)}
         >
-          <option value={ANY_TYPE}>Everything</option>
+          <option value={ANY_TYPE}>{t('accessLog.filters.everything', 'Everything')}</option>
           {FILTER_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
-              {option.label}
+              {filterOptionLabel(option.value, t)}
             </option>
           ))}
         </select>
       </div>
 
       <Button type="submit" loading={busy}>
-        Apply
+        {t('accessLog.filters.apply', 'Apply')}
       </Button>
 
       {rangeError && (

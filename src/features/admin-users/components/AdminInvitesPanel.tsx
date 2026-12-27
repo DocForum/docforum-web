@@ -8,6 +8,7 @@ import { useTimeZone } from '../../../i18n/TimeZoneProvider';
 import { formatInstant } from '../../../i18n/format';
 import { formatDateTime } from '../../../i18n/time-zone';
 import { useFormat } from '../../../i18n/useFormat';
+import { useT, type Translate } from '../../../i18n/useT';
 import { ApiError } from '../../../services/api-client';
 import type { AdminInvite, AdminInviteStatus } from '../../../types/models';
 import { useAdminInvites, useRevokeAdminInvite, useSendAdminInvite } from '../hooks/useAdminUsers';
@@ -15,34 +16,60 @@ import styles from './AdminUsers.module.css';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const STATUS_OPTIONS: { value: AdminInviteStatus; label: string }[] = [
-  { value: 'pending', label: 'Pending' },
-  { value: 'redeemed', label: 'Accepted' },
-  { value: 'expired', label: 'Expired' },
-  { value: 'revoked', label: 'Revoked' },
-];
+const INVITE_STATUSES: AdminInviteStatus[] = ['pending', 'redeemed', 'expired', 'revoked'];
 
+function inviteStatusLabel(status: AdminInviteStatus, t: Translate): string {
+  switch (status) {
+    case 'pending':
+      return t('adminInvites.status.pending', 'Pending');
+    case 'redeemed':
+      return t('adminInvites.status.redeemed', 'Accepted');
+    case 'expired':
+      return t('adminInvites.status.expired', 'Expired');
+    default:
+      return t('adminInvites.status.revoked', 'Revoked');
+  }
+}
+
+// The labels here are never shown; the screen uses `inviteStatusLabel`.
 const INVITE_FILTERS: FilterDefinition[] = [
-  { key: 'status', label: 'Status', type: 'select', options: STATUS_OPTIONS },
+  {
+    key: 'status',
+    label: 'Status',
+    type: 'select',
+    options: INVITE_STATUSES.map((value) => ({ value, label: value })),
+  },
 ];
 
-const EMPTY_COPY: Record<AdminInviteStatus, string> = {
-  pending: 'No admin invitations are pending.',
-  redeemed: 'No admin invitations have been accepted.',
-  expired: 'No admin invitations have expired.',
-  revoked: 'No admin invitations have been revoked.',
-};
+function emptyCopy(status: AdminInviteStatus, t: Translate): string {
+  switch (status) {
+    case 'pending':
+      return t('adminInvites.empty', 'No admin invitations are pending.');
+    case 'redeemed':
+      return t('adminInvites.emptyRedeemed', 'No admin invitations have been accepted.');
+    case 'expired':
+      return t('adminInvites.emptyExpired', 'No admin invitations have expired.');
+    default:
+      return t('adminInvites.emptyRevoked', 'No admin invitations have been revoked.');
+  }
+}
 
 /** The one date that explains the current status, and its column heading. */
-const STATUS_DATE: Record<
-  AdminInviteStatus,
-  { heading: string; value: (invite: AdminInvite) => string | null }
-> = {
-  pending: { heading: 'Expires', value: (invite) => invite.expiresAt },
-  redeemed: { heading: 'Accepted', value: (invite) => invite.consumedAt },
-  expired: { heading: 'Expired', value: (invite) => invite.expiresAt },
-  revoked: { heading: 'Revoked', value: (invite) => invite.revokedAt },
-};
+function statusDateFor(
+  status: AdminInviteStatus,
+  t: Translate,
+): { heading: string; value: (invite: AdminInvite) => string | null } {
+  switch (status) {
+    case 'pending':
+      return { heading: t('adminInvites.col.expires', 'Expires'), value: (invite) => invite.expiresAt };
+    case 'redeemed':
+      return { heading: inviteStatusLabel(status, t), value: (invite) => invite.consumedAt };
+    case 'expired':
+      return { heading: inviteStatusLabel(status, t), value: (invite) => invite.expiresAt };
+    default:
+      return { heading: inviteStatusLabel(status, t), value: (invite) => invite.revokedAt };
+  }
+}
 
 /** Relative first, because that is the question; the exact time stays visible
  * underneath rather than in a tooltip touch and keyboard users can't reach. */
@@ -68,6 +95,7 @@ interface InviteTableProps {
 /** Rendered with `key={status}`: switching status replaces every row, which
  * the focus hook must not mistake for a removal or a rollback. */
 function InviteTable({ status, invites, headingRef, onNote }: InviteTableProps) {
+  const t = useT();
   const revoke = useRevokeAdminInvite();
   const rowsRef = useRef<HTMLTableSectionElement>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
@@ -76,7 +104,7 @@ function InviteTable({ status, invites, headingRef, onNote }: InviteTableProps) 
     invites.map((invite) => invite.id),
     { containerRef: rowsRef, fallbackRef: headingRef },
   );
-  const statusDate = STATUS_DATE[status];
+  const statusDate = statusDateFor(status, t);
   const canRevoke = status === 'pending';
 
   // Other rows' buttons stay enabled while a revoke is in flight: one of them
@@ -90,13 +118,21 @@ function InviteTable({ status, invites, headingRef, onNote }: InviteTableProps) 
       const result = await revoke.mutateAsync(invite.id);
       onNote(
         result.alreadyRevoked
-          ? `The invitation to ${invite.email} had already been revoked.`
-          : `The invitation to ${invite.email} was revoked.`,
+          ? t('adminInvites.note.alreadyRevoked', 'The invitation to {email} had already been revoked.', {
+              email: invite.email,
+            })
+          : t('adminInvites.note.revoked', 'The invitation to {email} was revoked.', { email: invite.email }),
       );
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         // The refetch drops the row, so focus still moves to its neighbour.
-        onNote(`${invite.email} has already accepted their invitation, so it can't be revoked.`);
+        onNote(
+          t(
+            'adminInvites.note.alreadyAccepted',
+            "{email} has already accepted their invitation, so it can't be revoked.",
+            { email: invite.email },
+          ),
+        );
       } else {
         forgetRemovedRow();
         setFailed(true);
@@ -109,16 +145,18 @@ function InviteTable({ status, invites, headingRef, onNote }: InviteTableProps) 
   return (
     <>
       {invites.length === 0 ? (
-        <p className={styles.muted}>{EMPTY_COPY[status]}</p>
+        <p className={styles.muted}>{emptyCopy(status, t)}</p>
       ) : (
         <table className={styles.table}>
-          <caption className={styles.srOnly}>Admin invitations with the selected status</caption>
+          <caption className={styles.srOnly}>
+            {t('adminInvites.tableCaption', 'Admin invitations with the selected status')}
+          </caption>
           <thead>
             <tr>
-              <th scope="col">Email</th>
-              <th scope="col">Invited</th>
+              <th scope="col">{t('adminInvites.col.email', 'Email')}</th>
+              <th scope="col">{t('adminInvites.col.invited', 'Invited')}</th>
               <th scope="col">{statusDate.heading}</th>
-              {canRevoke && <th scope="col">Action</th>}
+              {canRevoke && <th scope="col">{t('adminInvites.col.action', 'Action')}</th>}
             </tr>
           </thead>
           <tbody ref={rowsRef}>
@@ -139,22 +177,28 @@ function InviteTable({ status, invites, headingRef, onNote }: InviteTableProps) 
                           variant={confirming ? 'danger' : 'secondary'}
                           size="small"
                           loading={confirming && revoke.isPending}
-                          aria-label={`${confirming ? 'Confirm revoke' : 'Revoke'} invitation to ${invite.email}`}
+                          aria-label={
+                            confirming
+                              ? t('adminInvites.confirmRevokeFor', 'Confirm revoke invitation to {email}', { email: invite.email })
+                              : t('adminInvites.revokeFor', 'Revoke invitation to {email}', { email: invite.email })
+                          }
                           onClick={() =>
                             confirming ? void handleRevoke(invite) : setConfirmingId(invite.id)
                           }
                         >
-                          {confirming ? 'Confirm revoke' : 'Revoke'}
+                          {confirming
+                            ? t('adminInvites.confirmRevoke', 'Confirm revoke')
+                            : t('adminInvites.revoke', 'Revoke')}
                         </Button>
                         {confirming && (
                           <Button
                             variant="secondary"
                             size="small"
                             disabled={revoke.isPending}
-                            aria-label={`Keep invitation to ${invite.email}`}
+                            aria-label={t('adminInvites.keepFor', 'Keep invitation to {email}', { email: invite.email })}
                             onClick={() => setConfirmingId(null)}
                           >
-                            Keep
+                            {t('adminInvites.keep', 'Keep')}
                           </Button>
                         )}
                       </span>
@@ -169,7 +213,10 @@ function InviteTable({ status, invites, headingRef, onNote }: InviteTableProps) 
 
       {failed && (
         <p className={styles.error} role="alert">
-          We couldn&apos;t revoke that invitation, so it still works. Please try again.
+          {t(
+            'adminInvites.error.revoke',
+            "We couldn't revoke that invitation, so it still works. Please try again.",
+          )}
         </p>
       )}
     </>
@@ -178,6 +225,7 @@ function InviteTable({ status, invites, headingRef, onNote }: InviteTableProps) 
 
 /** Admin invites (issues #70, #425): send, list by status and revoke. */
 export function AdminInvitesPanel() {
+  const t = useT();
   const fieldId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const { filterValues, setFilter } = useTableUrlState({ id: 'invites', filters: INVITE_FILTERS });
@@ -194,7 +242,7 @@ export function AdminInvitesPanel() {
     if (send.isPending) return;
     const value = email.trim().toLowerCase();
     if (!EMAIL_PATTERN.test(value)) {
-      setFormError('Enter a valid email address, for example name@example.org.');
+      setFormError(t('adminInvites.error.invalidEmail', 'Enter a valid email address, for example name@example.org.'));
       return;
     }
     setFormError(null);
@@ -205,8 +253,8 @@ export function AdminInvitesPanel() {
         onError: (error) => {
           setFormError(
             error instanceof ApiError && error.status === 409
-              ? 'An invite is already pending for that address.'
-              : "We couldn't send that invite. Nothing was sent — please try again.",
+              ? t('adminInvites.error.alreadyPending', 'An invite is already pending for that address.')
+              : t('adminInvites.error.send', "We couldn't send that invite. Nothing was sent — please try again."),
           );
         },
       },
@@ -215,14 +263,17 @@ export function AdminInvitesPanel() {
 
   return (
     <section className="card" aria-labelledby="admin-invites-heading">
-      <h2 id="admin-invites-heading">Invite an admin</h2>
+      <h2 id="admin-invites-heading">{t('adminInvites.title', 'Invite an admin')}</h2>
       <p className={styles.muted}>
-        Invited people set their own password from the email link. Only admins can invite other admins.
+        {t(
+          'adminInvites.subtitle',
+          'Invited people set their own password from the email link. Only admins can invite other admins.',
+        )}
       </p>
 
       <form className={styles.inviteForm} onSubmit={handleSubmit} noValidate>
         <label htmlFor={fieldId} className={styles.label}>
-          Email address
+          {t('adminInvites.emailLabel', 'Email address')}
         </label>
         <div className={styles.inviteRow}>
           <input
@@ -236,11 +287,11 @@ export function AdminInvitesPanel() {
             }}
             aria-invalid={Boolean(formError)}
             aria-describedby={formError ? `${fieldId}-error` : undefined}
-            placeholder="name@example.org"
+            placeholder={t('adminInvites.emailPlaceholder', 'name@example.org')}
             autoComplete="email"
           />
           <Button type="submit" loading={send.isPending}>
-            Send invite
+            {t('adminInvites.send', 'Send invite')}
           </Button>
         </div>
         {formError && (
@@ -252,11 +303,11 @@ export function AdminInvitesPanel() {
 
       <div className={styles.listHeader}>
         <h3 ref={headingRef} tabIndex={-1} className={styles.listTitle}>
-          Invitations
+          {t('adminInvites.listTitle', 'Invitations')}
         </h3>
         <div className={styles.listFilter}>
           <label htmlFor={`${fieldId}-status`} className={styles.label}>
-            Invitation status
+            {t('adminInvites.statusLabel', 'Invitation status')}
           </label>
           <select
             id={`${fieldId}-status`}
@@ -267,9 +318,9 @@ export function AdminInvitesPanel() {
               setFilter('status', event.target.value);
             }}
           >
-            {STATUS_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
+            {INVITE_STATUSES.map((value) => (
+              <option key={value} value={value}>
+                {inviteStatusLabel(value, t)}
               </option>
             ))}
           </select>
@@ -281,11 +332,14 @@ export function AdminInvitesPanel() {
         {note}
       </p>
 
-      {invites.isPending && <Skeleton lines={2} label="Loading invitations" />}
+      {invites.isPending && <Skeleton lines={2} label={t('adminInvites.loading', 'Loading invitations')} />}
       {invites.isError && (
         <InlineError
-          title="Couldn't load invitations"
-          message="The list of invitations didn't load. Sending a new invite still works."
+          title={t('adminInvites.error.loadTitle', "Couldn't load invitations")}
+          message={t(
+            'adminInvites.error.loadMessage',
+            "The list of invitations didn't load. Sending a new invite still works.",
+          )}
           onRetry={() =>
             void (invites.isFetchNextPageError ? invites.fetchNextPage() : invites.refetch())
           }
@@ -308,7 +362,7 @@ export function AdminInvitesPanel() {
             loading={invites.isFetchingNextPage}
             onClick={() => void invites.fetchNextPage()}
           >
-            Load more
+            {t('adminInvites.loadMore', 'Load more')}
           </Button>
         </div>
       )}

@@ -1,3 +1,6 @@
+import { englishTranslator } from '../../i18n/englishTranslator';
+import type { Translate } from '../../i18n/useT';
+
 export interface MetricsWindow {
   from: string;
   to: string;
@@ -17,24 +20,32 @@ function parseDateInput(value: string): [number, number, number] | null {
   return [year, month, day];
 }
 
-export function metricsWindowFromDates(fromDate: string, throughDate: string): MetricsWindow {
+export function metricsWindowFromDates(
+  fromDate: string,
+  throughDate: string,
+  t: Translate = englishTranslator,
+): MetricsWindow {
   const start = parseDateInput(fromDate);
   const end = parseDateInput(throughDate);
-  if (!start || !end) throw new Error('Choose a valid start and end date.');
+  if (!start || !end) throw new Error(t('adminMetrics.error.invalidDates', 'Choose a valid start and end date.'));
   const inclusiveDays =
     (Date.UTC(end[0], end[1], end[2]) - Date.UTC(start[0], start[1], start[2])) / 86_400_000 + 1;
-  if (inclusiveDays < 1) throw new Error('The start date must be on or before the end date.');
-  if (inclusiveDays > 366) throw new Error('Choose a date range of 366 days or fewer.');
+  if (inclusiveDays < 1) {
+    throw new Error(t('adminMetrics.error.reversed', 'The start date must be on or before the end date.'));
+  }
+  if (inclusiveDays > 366) {
+    throw new Error(t('adminMetrics.error.tooLong', 'Choose a date range of 366 days or fewer.'));
+  }
 
   const from = new Date(start[0], start[1], start[2]);
   const to = new Date(end[0], end[1], end[2] + 1);
   if (to.getTime() - from.getTime() > 366 * 86_400_000) {
-    throw new Error('Choose a date range of 366 days or fewer.');
+    throw new Error(t('adminMetrics.error.tooLong', 'Choose a date range of 366 days or fewer.'));
   }
   return {
     from: from.toISOString(),
     to: to.toISOString(),
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'your local time zone',
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || t('adminMetrics.localTimeZone', 'your local time zone'),
   };
 }
 

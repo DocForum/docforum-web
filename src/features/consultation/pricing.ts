@@ -4,6 +4,7 @@
 // here and are unit-tested.
 import type { FacilityPrice, OrderPricingInput } from '../../types/models';
 import { priceInForce } from '../orders/facility-price';
+import { plainTranslate, type Translate } from '../../i18n/useT';
 
 const STROOPS_PER_UNIT = 10_000_000n;
 const XLM_PATTERN = /^\d+(\.\d{1,7})?$/;
@@ -69,14 +70,21 @@ export function resolvePricing(
   mode: PriceMode,
   catalogItemCode: string,
   amountXlm: string,
+  t: Translate = plainTranslate,
 ): PricingResult {
   if (mode === 'catalog') {
     const code = catalogItemCode.trim();
     if (!code) {
-      return { ok: false, error: 'Choose an item from the facility’s price list.' };
+      return {
+        ok: false,
+        error: t('consultation.pricing.catalogRequired', 'Choose an item from the facility’s price list.'),
+      };
     }
     if (code.length > 100) {
-      return { ok: false, error: 'Catalog item codes are at most 100 characters.' };
+      return {
+        ok: false,
+        error: t('consultation.pricing.catalogMaxLength', 'Catalog item codes are at most 100 characters.'),
+      };
     }
     return { ok: true, pricing: { catalogItemCode: code } };
   }
@@ -85,7 +93,10 @@ export function resolvePricing(
   if (!stroops) {
     return {
       ok: false,
-      error: 'Enter a positive amount in XLM with at most 7 decimal places.',
+      error: t(
+        'consultation.pricing.amountInvalid',
+        'Enter a positive amount in XLM with at most 7 decimal places.',
+      ),
     };
   }
   return { ok: true, pricing: { amountStroops: stroops } };
