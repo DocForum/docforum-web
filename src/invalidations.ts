@@ -109,7 +109,7 @@ export const invalidations = {
     adminUserKeys.all,
     overviewKeys.all,
   ],
-  /** Sending or revoking an admin invite changes only the pending list. */
+  /** Sending or revoking an admin invite changes only the invite lists. */
   'admin.invites.write': () => [adminUserKeys.invites()],
   /** Confirm receipt or report problem: the order detail and the patient's order list. */
   'order.confirm-action': (orderId: string) => [orderKeys.detail(orderId), orderKeys.mine()],

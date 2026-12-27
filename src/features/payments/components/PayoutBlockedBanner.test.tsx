@@ -30,6 +30,7 @@ const WALLET: WalletLink = {
   id: 'wl-1',
   facilityId: 'fac-main',
   stellarPublicKey: VALID_KEY,
+  effectiveAt: '2026-11-01T00:00:00.000Z',
   createdAt: '2026-11-01T00:00:00.000Z',
   updatedAt: '2026-11-01T00:00:00.000Z',
 };

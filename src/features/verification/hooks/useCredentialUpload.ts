@@ -110,6 +110,7 @@ export function useCredentialUpload() {
     // A cancel we asked for never reaches the error slot.
     error: isCancelled() ? null : mutation.error,
     progress,
+    isCancelled,
     abort: () => {
       abort();
       mutation.reset();
@@ -138,6 +139,7 @@ export function useCredentialResubmit() {
     isPending: mutation.isPending,
     error: isCancelled() ? null : mutation.error,
     progress,
+    isCancelled,
     abort: () => {
       abort();
       mutation.reset();

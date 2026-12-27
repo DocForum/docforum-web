@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Controller, FormProvider } from 'react-hook-form';
 import { Button } from '../../../components/Button';
+import { FormError } from '../../../components/FormError';
 import { FormField } from '../../../components/form/FormField';
 import { useZodForm } from '../../../hooks/useZodForm';
 import { useT } from '../../../i18n/useT';
@@ -173,17 +174,7 @@ export function CreateWebhookDialog({ facilityId, onClose }: CreateWebhookDialog
                         ))}
                       </div>
                       {errors.events ? (
-                        <p
-                          id="webhook-events-error"
-                          role="alert"
-                          style={{
-                            color: 'var(--color-danger)',
-                            fontSize: 'var(--text-sm)',
-                            margin: 0,
-                          }}
-                        >
-                          {errors.events.message}
-                        </p>
+                        <FormError id="webhook-events-error" message={errors.events.message ?? null} />
                       ) : (
                         <span className={styles.formHint}>
                           {t('integrations.webhookCreate.selectEvent', 'Select at least one event.')}
@@ -209,12 +200,14 @@ export function CreateWebhookDialog({ facilityId, onClose }: CreateWebhookDialog
                   </Button>
                 </div>
                 {createMutation.isError && (
-                  <p style={{ color: '#b3261e', fontSize: 'var(--text-sm)', margin: 0 }}>
-                    {t(
+                  <FormError
+                    id="webhook-create-error"
+                    message={t(
                       'integrations.webhookCreate.error',
                       'Failed to create endpoint. Please try again.',
                     )}
-                  </p>
+
+                  />
                 )}
               </form>
             </FormProvider>

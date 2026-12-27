@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useIntl } from 'react-intl';
 import { Button } from '../../../components/Button';
+import { Dialog } from '../../../components/Dialog';
 import { Spinner } from '../../../components/Spinner';
 import { DatePicker } from '../../../components/DatePicker';
 import { TextField } from '../../../components/TextField';
@@ -9,6 +10,7 @@ import { TimePicker } from '../../../components/TimePicker';
 import {
   useCreateFacilityPrice,
   useFacilityPrices,
+  useRetireFacilityPrice,
   useSearchCatalogItems,
 } from '../hooks/useFacilitySettings';
 import { useT } from '../../../i18n/useT';
@@ -29,7 +31,7 @@ interface PriceListEditorProps {
   onDirtyChange: (dirty: boolean) => void;
 }
 
-type PriceStatus = 'current' | 'scheduled' | 'superseded';
+type PriceStatus = 'current' | 'scheduled' | 'superseded' | 'retired' | 'retiring';
 
 function currentPriceFor(
   prices: FacilityPrice[],
@@ -55,6 +57,9 @@ function priceStatus(
   prices: FacilityPrice[],
   now = Date.now(),
 ): PriceStatus {
+  if (price.retired) {
+    return new Date(price.effectiveFrom).getTime() > now ? 'retiring' : 'retired';
+  }
   if (new Date(price.effectiveFrom).getTime() > now) return 'scheduled';
   const current = currentPriceFor(prices, price.catalogItemCode, price.asset, now);
   return current?.id === price.id ? 'current' : 'superseded';
@@ -69,6 +74,10 @@ export function PriceListEditor({ facilityId, onDirtyChange }: PriceListEditorPr
   const { data: prices = [], isLoading, error } = useFacilityPrices(facilityId);
   const searchMutation = useSearchCatalogItems();
   const createMutation = useCreateFacilityPrice(facilityId);
+  const retireMutation = useRetireFacilityPrice(facilityId);
+  const [retirePrice, setRetirePrice] = useState<FacilityPrice | null>(null);
+  const [retireOpen, setRetireOpen] = useState(false);
+  const [retireDate, setRetireDate] = useState(() => toLocalDateTimeInput(new Date()));
 
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<CatalogItem[] | null>(null);
@@ -168,7 +177,11 @@ export function PriceListEditor({ facilityId, onDirtyChange }: PriceListEditorPr
       ? t('facilitySettings.price.statusCurrent', 'Current')
       : status === 'scheduled'
         ? t('facilitySettings.price.statusScheduled', 'Scheduled')
-        : t('facilitySettings.price.statusSuperseded', 'Superseded');
+        : status === 'retired'
+          ? t('facilitySettings.price.statusRetired', 'Retired')
+          : status === 'retiring'
+            ? t('facilitySettings.price.statusRetiring', 'Retiring')
+            : t('facilitySettings.price.statusSuperseded', 'Superseded');
 
   return (
     <section className={styles.card} aria-labelledby="facility-prices-heading">
@@ -422,11 +435,26 @@ export function PriceListEditor({ facilityId, onDirtyChange }: PriceListEditorPr
                                 ? styles.statusCurrent
                                 : status === 'scheduled'
                                   ? styles.statusScheduled
-                                  : styles.statusSuperseded
+                                  : status === 'retired' || status === 'retiring'
+                                    ? styles.statusSuperseded
+                                    : styles.statusSuperseded
                             }`}
                           >
                             {statusLabel(status)}
                           </span>
+                          {status !== 'retired' && (
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              onClick={() => {
+                                setRetirePrice(price);
+                                setRetireOpen(true);
+                                setRetireDate(toLocalDateTimeInput(new Date()));
+                              }}
+                            >
+                              {t('facilitySettings.price.retire', 'Retire')}
+                            </Button>
+                          )}
                         </td>
                       </tr>
                     );
@@ -436,6 +464,44 @@ export function PriceListEditor({ facilityId, onDirtyChange }: PriceListEditorPr
           </table>
         </div>
       )}
+
+      <Dialog open={retireOpen} onClose={() => setRetireOpen(false)} labelledBy="retire-price-heading">
+        <div>
+          <h2 id="retire-price-heading">{t('facilitySettings.price.retireTitle', 'Retire item')}</h2>
+          <p>
+            {t(
+              'facilitySettings.price.retireNotice',
+              'Orders already priced keep their amount. Retiring stops new offers from this date.',
+            )}
+          </p>
+          <DatePicker
+            label={t('facilitySettings.price.retireDate', 'Retire from (date)')}
+            value={retireDate.slice(0, 10)}
+            onChange={(date) => setRetireDate(date ? `${date}T${retireDate.slice(11, 16) || '00:00'}` : '')}
+          />
+          <div className={styles.actions}>
+            <Button
+              type="button"
+              onClick={async () => {
+                if (!retirePrice) return;
+                const parsed = parseEffectiveFrom(retireDate, t);
+                await retireMutation.mutateAsync({
+                  catalogItemCode: retirePrice.catalogItemCode,
+                  asset: retirePrice.asset,
+                  effectiveFrom: parsed.iso ?? new Date().toISOString(),
+                });
+                setRetireOpen(false);
+              }}
+              loading={retireMutation.isPending}
+            >
+              {t('facilitySettings.price.retireNow', 'Retire')}
+            </Button>
+            <Button type="button" variant="secondary" onClick={() => setRetireOpen(false)}>
+              {t('facilitySettings.common.cancel', 'Cancel')}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
     </section>
   );
 }

@@ -1,0 +1,47 @@
+.reference {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.label {
+  overflow-wrap: anywhere;
+}
+
+.copy {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.copy:hover {
+  background: var(--color-surface-hover);
+}
+
+.copied {
+  font-size: var(--text-sm);
+  color: var(--color-text);
+}
+
+.copyTarget {
+  position: fixed;
+  inset-inline-start: -10000px;
+  width: 1px;
+  height: 1px;
+}
+
+@media (forced-colors: active) {
+  .copy {
+    border: 1px solid CanvasText;
+  }
+}

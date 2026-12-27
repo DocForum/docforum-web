@@ -1,16 +1,18 @@
-// Admin user management (issue #70). Checked against docforum-core@584634c (issue #525):
-// `GET /admin/users` and `GET /admin/invites` are real but take different
-// query parameters and page as `{items, nextCursor}` (tracked by #424 and
-// #425); deactivate/reactivate and invite create/revoke are real routes;
-// `GET /admin/users/:id` is still missing in core. See
+// Admin user management (issues #70, #424, #425). The directory, the invite
+// list and invite revocation follow docforum-core's `modules/users`: both lists
+// are strict about query parameters (anything unknown is a `400`) and page as
+// `{items, nextCursor}`. `GET /admin/users/:id` is still missing in core. See
 // ARCHITECTURE_ESSENTIALS.md "Known assumptions — Phase W6".
 import { apiFetch } from './api-client';
 import type {
-  AdminInvite,
+  AdminInvitePage,
+  AdminInviteQuery,
   AdminUser,
   AdminUserPage,
   AdminUserQuery,
+  CreatedAdminInvite,
   DeactivateAdminUserInput,
+  RevokeAdminInviteResult,
   SendAdminInviteInput,
 } from '../types/models';
 
@@ -20,11 +22,13 @@ export function listAdminUsers(
   signal?: AbortSignal,
 ): Promise<AdminUserPage> {
   const params = new URLSearchParams();
-  if (query.search.trim()) params.set('search', query.search.trim());
-  if (query.role !== 'all') params.set('role', query.role);
-  if (query.status !== 'all') params.set('status', query.status);
-  params.set('page', String(query.page));
-  params.set('pageSize', String(query.pageSize));
+  // Core stores addresses in lower case and compares the prefix exactly.
+  const emailPrefix = query.emailPrefix?.trim().toLowerCase();
+  if (emailPrefix) params.set('emailPrefix', emailPrefix);
+  if (query.role) params.set('role', query.role);
+  if (query.state) params.set('state', query.state);
+  params.set('limit', String(query.limit));
+  if (query.cursor) params.set('cursor', query.cursor);
 
   return apiFetch<AdminUserPage>(`/admin/users?${params.toString()}`, { accessToken, signal });
 }
@@ -58,16 +62,30 @@ export function reactivateAdminUser(userId: string, accessToken: string): Promis
   });
 }
 
-export function listAdminInvites(accessToken: string, signal?: AbortSignal): Promise<AdminInvite[]> {
-  return apiFetch<AdminInvite[]>('/admin/invites', { accessToken, signal });
+export function listAdminInvites(
+  query: AdminInviteQuery,
+  accessToken: string,
+  signal?: AbortSignal,
+): Promise<AdminInvitePage> {
+  const params = new URLSearchParams({ status: query.status, limit: String(query.limit) });
+  if (query.cursor) params.set('cursor', query.cursor);
+  return apiFetch<AdminInvitePage>(`/admin/invites?${params.toString()}`, { accessToken, signal });
 }
 
-export function sendAdminInvite(input: SendAdminInviteInput, accessToken: string): Promise<AdminInvite> {
-  return apiFetch<AdminInvite>('/admin/invites', { method: 'POST', body: input, accessToken });
+export function sendAdminInvite(
+  input: SendAdminInviteInput,
+  accessToken: string,
+): Promise<CreatedAdminInvite> {
+  return apiFetch<CreatedAdminInvite>('/admin/invites', { method: 'POST', body: input, accessToken });
 }
 
-export function revokeAdminInvite(inviteId: string, accessToken: string): Promise<{ success: boolean }> {
-  return apiFetch<{ success: boolean }>(`/admin/invites/${inviteId}`, {
+/** Idempotent: a second revoke is `200` with `alreadyRevoked: true`. An invite
+ * that was already accepted is a `409`. */
+export function revokeAdminInvite(
+  inviteId: string,
+  accessToken: string,
+): Promise<RevokeAdminInviteResult> {
+  return apiFetch<RevokeAdminInviteResult>(`/admin/invites/${inviteId}`, {
     method: 'DELETE',
     accessToken,
   });

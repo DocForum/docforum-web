@@ -1,0 +1,1 @@
+Phase W4: retire an item from the facility price list (issue #421): PriceListEditor adds a Retire action with a date picker and `retired`/`retiring` statuses. Mock API now serves `POST /facilities/me/prices/retire`.

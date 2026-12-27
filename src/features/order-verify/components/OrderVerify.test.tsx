@@ -204,4 +204,31 @@ describe('OrderVerifyView & Camera QR Scanner', () => {
     expect(await screen.findByText(/rate limit exceeded \(429\)/i)).toBeInTheDocument();
     expect(screen.getByText(/too many verification attempts/i)).toBeInTheDocument();
   });
+
+  it('marks verified orders flagged for pharmacist review', async () => {
+    vi.mocked(orderVerifyService.verifyOrderToken).mockResolvedValue({
+      status: 'valid',
+      token: 'ord_tok_flagged_123',
+      verifiedAt: '2026-10-18T12:00:00Z',
+      order: {
+        orderId: 'ord-flagged-1',
+        orderType: 'prescription',
+        patientName: 'Jordan Example (fake)',
+        medicationOrTest: 'Demo Herbal Compound Drop 50mg (fake)',
+        issuedAt: '2026-10-18T08:00:00Z',
+        expiresAt: '2026-11-18T08:00:00Z',
+        flaggedForPharmacistReview: true,
+      },
+    });
+
+    const user = userEvent.setup();
+    render(<OrderVerifyView />);
+
+    await user.click(screen.getByRole('tab', { name: /manual code entry/i }));
+    await user.type(screen.getByLabelText(/order verification token/i), 'ord_tok_flagged_123');
+    await user.click(screen.getByRole('button', { name: /verify order/i }));
+
+    expect(await screen.findByText('Check: unlisted medicine')).toBeInTheDocument();
+    expect(screen.getByText(/entered as free text rather than selected from the catalogue/i)).toBeInTheDocument();
+  });
 });

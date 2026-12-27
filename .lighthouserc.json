@@ -9,7 +9,11 @@
         "http://localhost/#/login",
         "http://localhost/?previewRole=patient#/patient",
         "http://localhost/?previewRole=patient#/payments",
-        "http://localhost/?previewRole=doctor#/doctor"
+        "http://localhost/?previewRole=doctor#/doctor",
+        "http://localhost/?previewRole=facility#/facility",
+        "http://localhost/?previewRole=facility#/facility/insights",
+        "http://localhost/?previewRole=admin#/admin",
+        "http://localhost/?previewRole=admin#/admin/audit"
       ],
       "settings": {
         "preset": "desktop",

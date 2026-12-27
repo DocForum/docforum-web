@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { resolvePricing, xlmToStroops } from './pricing';
+import type { FacilityPrice } from '../../types/models';
+import { currentPriceOptions, resolvePricing, xlmToStroops } from './pricing';
 
 describe('xlmToStroops', () => {
   it('converts whole and fractional XLM to integer stroops', () => {
@@ -38,5 +39,71 @@ describe('resolvePricing', () => {
   it('explains missing or invalid values instead of guessing', () => {
     expect(resolvePricing('catalog', '   ', '')).toMatchObject({ ok: false });
     expect(resolvePricing('manual', '', 'nope')).toMatchObject({ ok: false });
+  });
+});
+
+describe('currentPriceOptions (#427)', () => {
+  const NOW = Date.parse('2026-12-01T00:00:00.000Z');
+  const price = (
+    catalogItemCode: string,
+    amountStroops: string,
+    effectiveFrom: string,
+    overrides: Partial<FacilityPrice> = {},
+  ): FacilityPrice => ({
+    id: `${catalogItemCode}-${effectiveFrom}`,
+    facilityId: 'fac-1',
+    catalogItemCode,
+    catalogItemName: `${catalogItemCode} name`,
+    asset: 'XLM',
+    amountStroops,
+    effectiveFrom,
+    createdAt: effectiveFrom,
+    ...overrides,
+  });
+
+  it('offers the version in force, never a scheduled one', () => {
+    expect(
+      currentPriceOptions(
+        [
+          price('A', '30000000', '2027-01-01T00:00:00.000Z'),
+          price('A', '20000000', '2026-11-01T00:00:00.000Z'),
+          price('A', '10000000', '2026-01-01T00:00:00.000Z'),
+        ],
+        NOW,
+      ),
+    ).toEqual([{ code: 'A', name: 'A name', amountStroops: '20000000' }]);
+  });
+
+  it('marks items without an XLM price in force as price on request', () => {
+    const options = currentPriceOptions(
+      [
+        price('SOON', '30000000', '2027-01-01T00:00:00.000Z'),
+        price('USDC', '30000000', '2026-01-01T00:00:00.000Z', { asset: 'USDC' }),
+      ],
+      NOW,
+    );
+    expect(options.map((option) => option.amountStroops)).toEqual([null, null]);
+  });
+
+  it('leaves out retired items, which core publishes with a zero amount', () => {
+    expect(
+      currentPriceOptions(
+        [
+          price('OLD', '0', '2026-11-01T00:00:00.000Z'),
+          price('OLD', '10000000', '2026-01-01T00:00:00.000Z'),
+        ],
+        NOW,
+      ),
+    ).toEqual([]);
+  });
+
+  it('accepts core\'s "native" asset and falls back to the code for a name', () => {
+    const native = price('A', '9007199254740993', '2026-01-01T00:00:00.000Z', {
+      asset: 'native' as FacilityPrice['asset'],
+      catalogItemName: undefined,
+    });
+    expect(currentPriceOptions([native], NOW)).toEqual([
+      { code: 'A', name: 'A', amountStroops: '9007199254740993' },
+    ]);
   });
 });

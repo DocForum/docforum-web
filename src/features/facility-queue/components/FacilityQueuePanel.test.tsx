@@ -259,4 +259,40 @@ describe('FacilityQueuePanel', () => {
     expect(screen.getAllByRole('button', { name: /^dispense$/i })).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: /^collect sample$/i })).toHaveLength(1);
   });
+
+  it('marks flagged items and requires checkbox confirmation before dispensing', async () => {
+    const flagged: FulfillmentQueueItem = {
+      ...ITEMS[0],
+      id: 'fuq-flagged',
+      fulfillmentRecordId: 'ful-rec-flagged',
+      fulfillmentItemId: 'fit-flagged',
+      itemName: 'Demo Unlisted Compound (fake)',
+      flaggedForPharmacistReview: true,
+    };
+    vi.mocked(fulfillmentService.listFulfillmentQueue).mockResolvedValue([flagged]);
+    const user = userEvent.setup();
+    render(<FacilityQueuePanel facilityId="fac-1" />);
+
+    expect(await screen.findByText('Check: unlisted medicine')).toBeInTheDocument();
+    expect(screen.getByText(/entered as free text rather than selected from the catalogue/i)).toBeInTheDocument();
+
+    const dispenseButton = screen.getByRole('button', { name: /^dispense$/i });
+    expect(dispenseButton).toBeDisabled();
+
+    const confirmCheckbox = screen.getByRole('checkbox', {
+      name: /checked this unlisted medicine/i,
+    });
+    await user.click(confirmCheckbox);
+    expect(dispenseButton).toBeEnabled();
+
+    await user.click(dispenseButton);
+    await waitFor(() => {
+      expect(fulfillmentService.dispenseFulfillmentItem).toHaveBeenCalledWith(
+        'ful-rec-flagged',
+        'fit-flagged',
+        { quantity: 10 },
+        'test-token',
+      );
+    });
+  });
 });

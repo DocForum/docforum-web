@@ -37,7 +37,17 @@ export const followUpHandlers = [
   ),
   http.get(
     '*/availability/doctors/:doctorProfileId/slots',
-    respond('json', ({ params }) => openSlots(paramId(params, 'doctorProfileId'))),
+    // Honours `from`/`to` like core does: the doctor profile asks for this week,
+    // next week and later separately, so ignoring them repeats every slot.
+    respond('json', ({ params, request }) => {
+      const query = new URL(request.url).searchParams;
+      const from = Date.parse(query.get('from') ?? '');
+      const to = Date.parse(query.get('to') ?? '');
+      return openSlots(paramId(params, 'doctorProfileId')).filter((slot) => {
+        const start = Date.parse(slot.startTime);
+        return !(start < from) && !(start >= to);
+      });
+    }),
   ),
   http.post(
     '*/follow-ups/:followUpId/book',

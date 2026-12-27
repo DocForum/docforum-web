@@ -79,6 +79,44 @@
   font-weight: 700;
 }
 
+.reviewBanner {
+  border: 1px solid #d97706;
+  border-radius: var(--radius-sm);
+  background: #fffbeb;
+  color: #78350f;
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.reviewBadge {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--radius-full);
+  background: #fef3c7;
+  border: 1px solid #d97706;
+  color: #78350f;
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.reviewExplanation {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.reviewConfirm {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
 .itemMeta {
   margin: var(--space-1) 0 0 0;
   display: flex;

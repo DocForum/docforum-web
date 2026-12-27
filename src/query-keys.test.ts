@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  adminUserKeys,
+  medicationKeys,
   accountKeys,
   appointmentKeys,
   calendarKeys,
@@ -53,6 +55,8 @@ describe('query key factories', () => {
       [systemKeys.outbox(), systemKeys.all],
       [flagKeys.list(), flagKeys.all],
       [flagKeys.history(), flagKeys.all],
+      [adminUserKeys.inviteList('pending'), adminUserKeys.invites()],
+      [medicationKeys.search('amox'), medicationKeys.all],
       [accountKeys.dataExport(), accountKeys.all],
       [paymentKeys.intent('intent-1'), paymentKeys.all],
       [paymentKeys.walletLink(), paymentKeys.all],
