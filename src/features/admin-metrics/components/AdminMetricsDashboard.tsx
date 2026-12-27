@@ -146,13 +146,15 @@ function MetricCard({
             <tbody>
               <tr>
                 <th scope="row">{definition.title}</th>
-                <td>{value}</td>
-                <td>{cell.denominator}</td>
+                <td><bdi dir="ltr">{value}</bdi></td>
+                <td><bdi dir="ltr">{cell.denominator}</bdi></td>
               </tr>
               <tr>
                 <th scope="row">{t('adminMetrics.dateRange', 'Date range')}</th>
                 <td colSpan={2}>
-                  {from} – {to}
+                  <bdi dir="ltr">
+                    {from} – {to}
+                  </bdi>
                 </td>
               </tr>
             </tbody>

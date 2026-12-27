@@ -8,6 +8,7 @@ import { IntakeForm } from '../features/booking/components/IntakeForm';
 import { useAppointmentDetail } from '../features/appointments/hooks/useAppointments';
 import type { SubmittedIntake } from '../types/models';
 import { formatInstant } from '../i18n/format';
+import styles from './IntakePage.module.css';
 
 function formatSlot(start: string): string {
   return formatInstant(start, {
@@ -19,11 +20,9 @@ function formatSlot(start: string): string {
   });
 }
 
-const TITLE_STYLE = { fontFamily: 'var(--font-display)', fontSize: 'var(--text-xl)', margin: 0 } as const;
-
 /** The page's single <h1>, shown in every state (issue #238). */
 function IntakeTitle() {
-  return <h1 style={TITLE_STYLE}>Your intake</h1>;
+  return <h1 className={styles.title}>Your intake</h1>;
 }
 
 /** `/patient/appointments/:appointmentId/intake` (issue #36). */
@@ -82,14 +81,14 @@ export function IntakePage() {
 
       <div className="card">
         <IntakeTitle />
-        <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)' }}>
+        <p className={styles.description}>
           {formatSlot(slot.startTime)}. This saves your clinician time and means you won’t be asked
           the same questions at the visit.
         </p>
 
         {submitted ? (
-          <div role="status" style={{ marginTop: 'var(--space-4)' }}>
-            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--text-lg)' }}>
+          <div role="status" className={styles.section}>
+            <h2 className={styles.sectionTitle}>
               Intake submitted
             </h2>
             <p>Your clinician can see your answers now. You can still edit your health profile any time.</p>
@@ -98,8 +97,8 @@ export function IntakePage() {
             </p>
           </div>
         ) : slotExpired ? (
-          <div role="status" style={{ marginTop: 'var(--space-4)' }}>
-            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--text-lg)' }}>
+          <div role="status" className={styles.section}>
+            <h2 className={styles.sectionTitle}>
               This slot is no longer available
             </h2>
             <p>
@@ -113,8 +112,8 @@ export function IntakePage() {
             </p>
           </div>
         ) : appointment.intake ? (
-          <div role="status" style={{ marginTop: 'var(--space-4)' }}>
-            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--text-lg)' }}>
+          <div role="status" className={styles.section}>
+            <h2 className={styles.sectionTitle}>
               Intake already submitted
             </h2>
             <p>You’ve already sent your answers for this appointment.</p>
@@ -123,7 +122,7 @@ export function IntakePage() {
             </p>
           </div>
         ) : (
-          <div style={{ marginTop: 'var(--space-4)' }}>
+          <div className={styles.section}>
             <IntakeForm
               slotId={slot.id}
               appointmentId={appointment.id}

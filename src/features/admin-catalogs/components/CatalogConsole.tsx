@@ -430,7 +430,7 @@ export function CatalogConsole() {
                       <td>
                         <code>{item.slug}</code>
                       </td>
-                      {!realTab && <td>{item.usageCount}</td>}
+                      {!realTab && <td><bdi dir="ltr">{item.usageCount}</bdi></td>}
                       <td>
                         {item.active
                           ? t('adminCatalogs.status.active', 'Active')

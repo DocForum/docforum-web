@@ -135,7 +135,7 @@ export function BookingFlow({ slot, doctorId, doctorName }: Props) {
       <div className={styles.panel} role="status">
         <h1 ref={bookedHeadingRef} tabIndex={-1} className={styles.heading}>You&apos;re booked</h1>
         <p className={styles.lead}>
-          {doctorName} · {slotWhen} ({timeZone})
+          {doctorName} · <bdi dir="ltr">{slotWhen} ({timeZone})</bdi>
         </p>
         <p className={styles.body}>
           Your intake is saved and the appointment is confirmed. You can check in from your appointments list on the
@@ -171,7 +171,7 @@ export function BookingFlow({ slot, doctorId, doctorName }: Props) {
         <p className={styles.eyebrow}>Booking</p>
         <h1 className={styles.heading}>{doctorName}</h1>
         <p className={styles.slot}>
-          <strong>{slotWhen}</strong>
+          <strong dir="ltr">{slotWhen}</strong>
           <span className={styles.zone}>Times shown in your time zone ({timeZone}).</span>
         </p>
       </header>

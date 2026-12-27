@@ -85,3 +85,9 @@
     justify-self: start;
   }
 }
+
+.amount,
+.date {
+  direction: ltr;
+  unicode-bidi: isolate;
+}

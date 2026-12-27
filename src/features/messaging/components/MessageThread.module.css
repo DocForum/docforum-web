@@ -138,3 +138,8 @@
   color: var(--color-danger);
   margin: 0;
 }
+
+.time {
+  direction: ltr;
+  unicode-bidi: isolate;
+}

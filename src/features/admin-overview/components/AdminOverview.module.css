@@ -36,21 +36,21 @@
   gap: 0.4rem;
   padding: 1.1rem 1.2rem;
   border: 1px solid var(--border, #dfe5e1);
-  border-left-width: 4px;
+  border-inline-start-width: 4px;
   border-radius: 0.6rem;
   background: var(--surface, #fff);
 }
 
 .attention {
-  border-left-color: #b06b00;
+  border-inline-start-color: #b06b00;
 }
 
 .clear {
-  border-left-color: #2f6f4f;
+  border-inline-start-color: #2f6f4f;
 }
 
 .unavailable {
-  border-left-color: #9aa5a0;
+  border-inline-start-color: #9aa5a0;
   background: var(--surface-muted, #f6f7f6);
   color: var(--text-muted, #52605a);
 }
@@ -97,4 +97,9 @@
   .grid {
     grid-template-columns: 1fr;
   }
+}
+
+.count {
+  direction: ltr;
+  unicode-bidi: isolate;
 }

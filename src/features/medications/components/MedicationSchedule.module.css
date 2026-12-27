@@ -93,7 +93,7 @@
 .doseAmount {
   font-size: var(--text-sm);
   color: var(--color-text-muted);
-  text-align: right;
+  text-align: end;
 }
 
 .verbatim {
@@ -124,11 +124,16 @@
 .completedNote {
   font-size: var(--text-sm);
   color: var(--color-text-faint);
-  text-align: right;
+  text-align: end;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
+}
+
+.doseTime {
+  direction: ltr;
+  unicode-bidi: isolate;
 }
